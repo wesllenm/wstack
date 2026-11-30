@@ -1290,3 +1290,17 @@ bash e ficavam sem veredito, e no modo automático o pedido normal ia ao classif
 Reconhecer cada escrita da flag deixa sempre mais uma de fora, então o hook passou a perguntar se o comando ainda
 depende de expansão: fora de aspas simples comuns, `$`, crase e barra invertida são exatamente o que o bash transforma.
 O custo é que um motivo com `$` entre aspas duplas também cai no pedido; entre aspas simples continua aprovado.
+
+## 2026-11-30: piso configurável da tarefa com repositórios companheiros
+
+**Decisão:** a chave `companion_min_level` do `risk.conf` do projeto define o piso do `classify-diff.sh --companions`
+quando mais de um repositório da tarefa muda código: `TRIVIAL` (sem piso), `SIMPLES`, `COMPLEXA` (o padrão, como era) ou
+`CRITICA`. Abaixo de COMPLEXA a chave afrouxa um gate e só vale no formato com validade das exceções
+(`| vence: AAAA-MM-DD | motivo: <texto>`); vencida, sem data, sem motivo ou com valor fora da lista, é ignorada, o piso
+fica em COMPLEXA e o `SessionStart` avisa. COMPLEXA e CRITICA valem sem validade, porque não afrouxam nada. Com mais de
+uma linha válida, vale a mais alta. Os globs `critical` e `complex` de cada repositório continuam valendo acima do
+piso.
+
+**Por quê:** num projeto que usa o wstack, quase toda tarefa muda os dois repositórios juntos, e o piso fixo em COMPLEXA
+exigia plano completo e aprovação até para um ajuste pequeno. O padrão continua COMPLEXA, porque código mudando em dois
+repositórios costuma ser mudança de contrato entre eles; o projeto que baixa o piso registra o motivo e renova a data.

@@ -59,6 +59,37 @@ out=$(planned ../servico/b.cs)
 grep -qx 'repositório: servico SIMPLES' <<< "$out" || fail planejado-so-companheiro "$(tr '\n' '|' <<< "$out")"
 grep -q 'repositório: app' <<< "$out" && fail planejado-sem-projeto "$(tr '\n' '|' <<< "$out")"
 [ "$(planned a.cs docs/x.md | head -1)" = SIMPLES ] || fail planejado-so-projeto "$(planned a.cs docs/x.md | tr '\n' '|')"
+# piso configurável (companion_min_level, no risk.conf do projeto): uma linha de código em cada repositório é TRIVIAL em
+# cada um, e o piso decide o nível da tarefa; abaixo de COMPLEXA só vale com validade e motivo; mais de uma linha
+# válida, vale a mais alta
+np=0
+for f in 'SIMPLES | vence: 2999-12-31 | motivo: quase toda tarefa toca os dois=SIMPLES' \
+  'TRIVIAL | vence: 2999-12-31 | motivo: x=TRIVIAL' 'CRITICA=CRITICA' 'COMPLEXA=COMPLEXA' \
+  'SIMPLES=COMPLEXA' 'SIMPLES | vence: 2000-01-01 | motivo: x=COMPLEXA' 'SIMPLES | vence: 2999-12-31=COMPLEXA' \
+  'BAIXO | vence: 2999-12-31 | motivo: x=COMPLEXA'; do
+  np=$((np + 1)); par "piso-$np" "companion_min_level = ${f%=*}"
+  printf 'y\n' >> "$P/a.cs"; printf 'y\n' >> "$C/a.cs"
+  got=$(classify | head -1)
+  [ "$got" = "${f##*=}" ] || fail "piso: ${f%=*}" "esperado ${f##*=}, obtido $got: $(classify | tr '\n' '|')"
+done
+par piso-duas 'companion_min_level = TRIVIAL | vence: 2999-12-31 | motivo: x' 'companion_min_level = SIMPLES | vence: 2999-12-31 | motivo: y'
+printf 'y\n' >> "$P/a.cs"; printf 'y\n' >> "$C/a.cs"
+[ "$(classify | head -1)" = SIMPLES ] || fail piso-duas-linhas "$(classify | tr '\n' '|')"
+grep -qF '(piso companion_min_level)' <<< "$(classify)" || fail piso-motivo "$(classify | tr '\n' '|')"
+# só um repositório com código: o piso não entra
+par piso-um 'companion_min_level = CRITICA'
+printf 'y\n' >> "$P/a.cs"
+[ "$(classify | head -1)" = TRIVIAL ] || fail piso-so-projeto "$(classify | tr '\n' '|')"
+# aviso no SessionStart para o piso ignorado; o piso que vale aparece na linha dos companheiros
+par piso-aviso 'companion_min_level = SIMPLES'
+s=$(cd "$P" && CLAUDE_PROJECT_DIR=$P node "$plugin/hooks/companions.mjs" --session)
+grep -qF 'companion_min_level = SIMPLES ignorado: sem data de vencimento' <<< "$s" || fail piso-aviso "$s"
+grep -qF 'no mínimo COMPLEXA quando mais de um muda código' <<< "$s" || fail piso-aviso-padrao "$s"
+par piso-valido 'companion_min_level = SIMPLES | vence: 2999-12-31 | motivo: x'
+s=$(cd "$P" && CLAUDE_PROJECT_DIR=$P node "$plugin/hooks/companions.mjs" --session)
+grep -qF 'no mínimo SIMPLES' <<< "$s" || fail piso-valido-sessao "$s"
+grep -q AVISO <<< "$s" && fail piso-valido-sem-aviso "$s"
+par risco2
 printf 'critical = *a.cs\n' >> "$C/.claude/risk.conf"; gitc "$C" commit -qam crit; printf 'z\n' >> "$C/a.cs"
 [ "$(classify | head -1)" = CRITICA ] || fail risco-critica-do-companheiro "$(classify | tr '\n' '|')"
 grep -q '^motivo: CRITICA .*(servico)$' <<< "$(classify)" || fail risco-motivo-com-nome "$(classify | tr '\n' '|')"

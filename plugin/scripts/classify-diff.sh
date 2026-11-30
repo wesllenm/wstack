@@ -19,7 +19,8 @@ set -uo pipefail
 
 # --companions: a tarefa que muda o projeto e os repositórios da chave companion do risk.conf (companions.mjs). Cada um
 # é classificado com o próprio risk.conf e a base dele; o nível da tarefa é o maior, e no mínimo COMPLEXA quando mais de
-# um repositório muda código (fora de *.md, *.txt e docs/): é mudança de contrato entre eles. Com --paths, o caminho
+# um repositório muda código (fora de *.md, *.txt e docs/): é mudança de contrato entre eles. O piso muda com
+# companion_min_level no risk.conf do projeto (abaixo de COMPLEXA, só com validade: companions.mjs). Com --paths, o caminho
 # previsto que começa pelo caminho do companheiro no risk.conf (../servico/src/x.cs) vai para ele, sem o prefixo;
 # o resto, para o projeto; repositório sem caminho previsto não entra. Saída: 1ª linha = nível da tarefa;
 # "repositório: <nome> <nível>" de cada um; "quente:" e "motivo:" de cada um, com o nome do repositório.
@@ -30,10 +31,13 @@ if [ "${1:-}" = --companions ]; then
   self=$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")
   root=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2> /dev/null && pwd -P) || { echo CRITICA; echo "motivo: CRITICA — raiz do projeto ilegível"; exit 0; }
   planned=0; [ "${1:-}" = --paths ] && { planned=1; shift; }
-  craw=(); cpath=()
+  craw=(); cpath=(); floor_name=COMPLEXA
   if command -v node > /dev/null; then
     while IFS=$'\t' read -r a b; do [ -n "$b" ] && { craw+=("$a"); cpath+=("$b"); }; done \
       < <(CLAUDE_PROJECT_DIR=$root node "$(dirname "$self")/../hooks/companions.mjs" --raw 2> /dev/null)
+    # piso com mais de um repositório mudando código (companion_min_level); saída vazia fica no padrão, ilegível vira CRITICA
+    f=$(CLAUDE_PROJECT_DIR=$root node "$(dirname "$self")/../hooks/companions.mjs" --floor 2> /dev/null)
+    [ -n "$f" ] && floor_name=$f
   elif grep -qE '^[[:space:]]*companion[[:space:]]*=' "$root/.claude/risk.conf" 2> /dev/null; then
     echo CRITICA; echo "motivo: CRITICA — o risk.conf declara companion e não há node para ler a lista"; exit 0
   fi
@@ -67,8 +71,10 @@ if [ "${1:-}" = --companions ]; then
     done
     [ "${#lines_out[@]}" -gt 0 ] || { echo CRITICA; echo "motivo: CRITICA — --paths sem caminhos"; exit 0; }
   fi
-  if [ "$withcode" -gt 1 ] && [ "$top" -lt 2 ]; then
-    top=2; lines_out+=("motivo: COMPLEXA — código mudou em $withcode repositórios da tarefa (companion): contrato entre eles")
+  floor=$(rank "$floor_name")
+  if [ "$withcode" -gt 1 ] && [ "$top" -lt "$floor" ]; then
+    top=$floor; note=''; [ "$floor_name" = COMPLEXA ] || note=' (piso companion_min_level)'
+    lines_out+=("motivo: ${names[$top]} — código mudou em $withcode repositórios da tarefa (companion): contrato entre eles$note")
   fi
   echo "${names[$top]}"; printf '%s\n' "${lines_out[@]}"
   exit 0

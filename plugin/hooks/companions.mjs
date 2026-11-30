@@ -7,12 +7,36 @@
 // Uso: node companions.mjs             imprime o caminho real de cada companheiro válido, um por linha
 //      node companions.mjs --raw       "<caminho do risk.conf><TAB><caminho real>" por companheiro válido
 //      node companions.mjs --session   avisos de companheiro ignorado e a lista dos válidos
+//      node companions.mjs --floor     o piso da tarefa quando mais de um repositório muda código (companion_min_level)
+// Piso: companion_min_level = TRIVIAL | SIMPLES | COMPLEXA | CRITICA, padrão COMPLEXA (mudança de contrato entre os
+// repositórios). Abaixo do padrão afrouxa o gate e só vale no formato com validade do conf-exception.mjs
+// (companion_min_level = SIMPLES | vence: 2027-05-31 | motivo: <texto>); vencido, sem data, sem motivo ou fora da lista,
+// é ignorado com aviso no SessionStart, e o piso fica em COMPLEXA. COMPLEXA e CRITICA valem sem validade. Mais de uma
+// linha válida: vale a mais alta. Os globs critical e complex de cada repositório seguem valendo acima do piso.
 import { existsSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { confValues, projectDir } from './risk-conf.mjs';
 import { GIT_ENV } from './git-repo.mjs';
+import { parseException } from './conf-exception.mjs';
+
+export const LEVELS = ['TRIVIAL', 'SIMPLES', 'COMPLEXA', 'CRITICA'];
+const DEFAULT_FLOOR = 2;
+
+// { level, warnings }
+export function companionFloor() {
+  const ranks = [], warnings = [];
+  for (const raw of confValues('companion_min_level')) {
+    const e = parseException(raw);
+    const shown = `companion_min_level = ${e.value}`.replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 80);
+    const i = LEVELS.indexOf(e.value);
+    if (i < 0) { warnings.push(`${shown} ignorado: o valor precisa ser TRIVIAL, SIMPLES, COMPLEXA ou CRITICA; o piso fica em COMPLEXA.`); continue; }
+    if (i < DEFAULT_FLOOR && !e.valid) { warnings.push(`${shown} ignorado: ${e.problem}; abaixo de COMPLEXA o piso afrouxa o gate e precisa de "| vence: AAAA-MM-DD | motivo: <texto>", e fica em COMPLEXA.`); continue; }
+    ranks.push(i);
+  }
+  return { level: LEVELS[ranks.length ? Math.max(...ranks) : DEFAULT_FLOOR], warnings };
+}
 
 const PATH = /^[A-Za-z0-9._/-]+$/;
 const real = (p) => { try { return realpathSync(p); } catch { return ''; } };
@@ -42,10 +66,15 @@ export function companions(root = projectDir()) {
 const me = (() => { try { return realpathSync(fileURLToPath(import.meta.url)); } catch { return ''; } })();
 const argv1 = (() => { try { return process.argv[1] ? realpathSync(process.argv[1]) : ''; } catch { return ''; } })();
 if (me && me === argv1) {
+  if (process.argv[2] === '--floor') {
+    process.stdout.write(companionFloor().level + '\n');
+    process.exit(0);
+  }
   const { valid, warnings } = companions();
   if (process.argv[2] === '--session') {
-    const lines = warnings.map((w) => `AVISO: ${w}`);
-    if (valid.length) lines.push(`Repositórios companheiros (risk.conf, companion): ${valid.map((c) => c.raw).join(', ')}. Cada um com o próprio risk.conf; o risco da tarefa é o do classify-diff.sh --companions, um commit por repositório, e o Stop verifica todos.`);
+    const floor = companionFloor();
+    const lines = [...warnings, ...floor.warnings].map((w) => `AVISO: ${w}`);
+    if (valid.length) lines.push(`Repositórios companheiros (risk.conf, companion): ${valid.map((c) => c.raw).join(', ')}. Cada um com o próprio risk.conf; o risco da tarefa é o do classify-diff.sh --companions (no mínimo ${floor.level} quando mais de um muda código), um commit por repositório, e o Stop verifica todos.`);
     if (lines.length) process.stdout.write(lines.join('\n') + '\n');
   } else {
     const raw = process.argv[2] === '--raw';

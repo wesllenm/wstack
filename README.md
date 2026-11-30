@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.54.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.55.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -243,7 +243,8 @@ Agente do projeto só substitui com o mesmo nome do agente do plugin.
 
 Tarefa que muda dois repositórios juntos: o projeto declara o outro com `companion = ../<repositório>` no `risk.conf`,
 e cada um mantém o próprio `risk.conf`. O `classify-diff.sh --companions` dá o nível da tarefa (no mínimo COMPLEXA
-quando os dois mudam código), o `Stop` verifica os dois, o checkpoint do commit usa as áreas do repositório dele e o push do outro segue o `risk.conf` dele; cada repositório tem o seu PR, e os dois trazem a mesma ordem de merge.
+quando os dois mudam código; o piso muda com `companion_min_level` no `risk.conf`, e abaixo de COMPLEXA só com
+validade e motivo), o `Stop` verifica os dois, o checkpoint do commit usa as áreas do repositório dele e o push do outro segue o `risk.conf` dele; cada repositório tem o seu PR, e os dois trazem a mesma ordem de merge.
 
 ### Testes antes e depois da produção
 
