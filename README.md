@@ -245,6 +245,52 @@ Tarefa que muda dois repositórios juntos: o projeto declara o outro com `compan
 e cada um mantém o próprio `risk.conf`. O `classify-diff.sh --companions` dá o nível da tarefa (no mínimo COMPLEXA
 quando os dois mudam código), o `Stop` verifica os dois, o checkpoint do commit usa as áreas do repositório dele e o push do outro segue o `risk.conf` dele; cada repositório tem o seu PR, e os dois trazem a mesma ordem de merge.
 
+### Testes antes e depois da produção
+
+As colunas seguem a divisão de Cindy Sridharan (@copyconstruct) entre testar antes da produção e testar em produção
+(deploy, release e pós-release), mostrada por Lauren Tan na palestra "All Code Is Slop (Except Mine)" do AI Engineer
+Code Summit. Cada caixa diz quem cobre a categoria no wstack, com as cores do mapa acima. Em cinza, o que o wstack
+não cobre: fica com o pipeline, a infraestrutura e a operação do projeto.
+
+O wstack age até o merge. Nas colunas de produção, ele orienta o código que vai para lá (flag, canário, telemetria)
+e investiga com o que a produção devolve (perfil, log, trace), sem operar o deploy nem a release.
+
+```mermaid
+flowchart LR
+    subgraph PRE["Pré-produção · até o merge"]
+        direction TB
+        e1["unitário · funcional · componente<br/>aceitação · regressão · mutação<br/>tdd · test-audit<br/>testing-strategy"] ~~~ e2["build · lint · análise estática<br/>testes<br/>edit-check a cada edição<br/>checkpoint-tests<br/>verify-on-stop"] ~~~ e3["cobertura e complexidade<br/>do diff<br/>quality-diff.mjs"] ~~~ e4["benchmark · perfil de CPU<br/>bench-compare.sh"] ~~~ e5["contrato · arquitetura<br/>api-design · blast-radius"]
+        e6["smoke · E2E · UI<br/>playwright-e2e<br/>e2e-critical-review"] ~~~ e7["usabilidade · acessibilidade<br/>frontend · ux"] ~~~ e8["segurança<br/>security-agent<br/>review-critical"] ~~~ e9["fuzz · property-based<br/>verificação formal<br/>pentest<br/>modelagem de ameaças"]
+    end
+    subgraph DEPLOY["Deploy"]
+        direction TB
+        d1["integração com dependência real<br/>testing-strategy"] ~~~ d2["carga<br/>performance · performance-agent"] ~~~ d3["tap compare · shadowing<br/>config · soak"]
+    end
+    subgraph RELEASE["Release"]
+        direction TB
+        r1["feature flag · canário<br/>com rollback automático<br/>continuous-delivery"] ~~~ r2["monitoramento · traffic shaping<br/>rastreio de exceção"]
+    end
+    subgraph POST["Pós-release"]
+        direction TB
+        o1["perfil · logs · tracing<br/>diagnóstico de runtime<br/>observability"] ~~~ o2["teeing · caos · A/B<br/>usuário real · auditoria<br/>plantão"]
+    end
+    PRE ~~~ DEPLOY ~~~ RELEASE ~~~ POST
+
+    classDef trava fill:#fecaca,stroke:#b91c1c,color:#000
+    classDef script fill:#bfdbfe,stroke:#1d4ed8,color:#000
+    classDef skill fill:#bbf7d0,stroke:#15803d,color:#000
+    classDef agente fill:#e9d5ff,stroke:#7e22ce,color:#000
+    classDef fora fill:#e5e7eb,stroke:#6b7280,color:#374151
+    class e2 trava
+    class e3,e4 script
+    class e1,e5,e7,d1,r1,o1 skill
+    class e6,e8,d2 agente
+    class e9,d3,r2,o2 fora
+```
+
+Os testes rodam pelos comandos que o projeto declara (`verify_*` no `.claude/risk.conf`): o wstack garante que eles
+passam antes do commit e do fim do turno, não que existam. Que testes escrever, e com que ferramenta, vem das skills.
+
 ### Agentes
 
 | Agente | Modelo | Papel |
