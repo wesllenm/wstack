@@ -57,9 +57,7 @@ function form(cmd) {
   if (typeof cmd !== 'string' || /[\n\r]/.test(cmd)) return false;
   let m = FREE.exec(cmd);
   if (m) {
-    const [, interp = '', root, name, args] = m;
-    // checkpoint.sh --aprovado publica mudança em caminho protegido: a aprovação é do desenvolvedor, no pedido normal
-    if (name === 'checkpoint.sh' && /(^| )--aprovado( |$)/.test(args ?? '')) return false;
+    const [, interp = '', root, name] = m;
     return (SCRIPTS[name] ?? []).includes(interp) && existsSync(`${root}/scripts/${name}`);
   }
   if ((m = TEST.exec(cmd))) return existsSync(`${m[1]}/tests/${m[2]}`);
@@ -96,11 +94,28 @@ function reviewed() {
   }
 }
 
-export const verdict = (cmd, cwd) => (form(cmd) && atProjectRoot(cwd) && reviewed() ? 'ALLOW' : '');
+// checkpoint.sh --aprovado publica mudança em caminho protegido: a aprovação é do desenvolvedor, no pedido de permissão.
+// Conferido no texto sem aspas, barra invertida, crase nem o $ de $'...' ('--aprovado', "--aprovado", --apro''vado,
+// $'--aprovado' e -``-aprovado chegam ao script como --aprovado), em qualquer comando que cite o checkpoint.sh, e não
+// só na forma fechada. Nunca aprova; fora do modo
+// default (ou sem permission_mode na entrada), nega: no modo automático o pedido é respondido pelo classificador, e em
+// bypassPermissions não há pedido (docs/decisions.md, 2026-11-24, sonda 1).
+function approvedCheckpoint(cmd) {
+  const flat = cmd.replace(/\$(?=')/g, '').replace(/['"\\`]/g, '');
+  return /checkpoint\.sh/.test(flat) && /(?:^|[\s;&|()])--aprovado(?=$|[\s;&|()])/.test(flat);
+}
+
+export function verdict(cmd, cwd, mode) {
+  if (typeof cmd === 'string' && approvedCheckpoint(cmd)) {
+    return mode === 'default' ? ''
+      : `DENY checkpoint.sh --aprovado só com o pedido de permissão ao desenvolvedor, no modo default (modo atual: ${typeof mode === 'string' && /^\w{1,40}$/.test(mode) ? mode : 'ausente'})`;
+  }
+  return form(cmd) && atProjectRoot(cwd) && reviewed() ? 'ALLOW' : '';
+}
 
 let d = '';
 process.stdin.on('data', (c) => (d += c)).on('end', () => {
   let j;
   try { j = JSON.parse(d); } catch { return; }
-  process.stdout.write(verdict(j?.tool_input?.command, String(j?.cwd ?? process.cwd())));
+  process.stdout.write(verdict(j?.tool_input?.command, String(j?.cwd ?? process.cwd()), j?.permission_mode));
 });

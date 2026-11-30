@@ -248,6 +248,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   `security-agent` em CRITICA) e escopo ao diff pequeno. Projeto com Aspire: sai o passo manual da CLI.
 - 0.0.52: o gate de aprendizado do `Stop` não cobra o Registro enquanto um subagente em segundo plano roda
   (`background_tasks` da entrada); cobra no fim de turno depois que ele termina.
+- 0.0.53: corrige a brecha das versões 0.0.50 a 0.0.52 em que `checkpoint.sh '--aprovado'` entre aspas era aprovado
+  pelo `script-allow` sem pedido. Agora a forma com `--aprovado` nunca é aprovada; no modo default cai no pedido ao
+  desenvolvedor, e em outro modo é negada. Projeto em 0.0.50 a 0.0.52: atualizar. O `ref` do marketplace aceita o SHA
+  do commit no lugar da tag.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

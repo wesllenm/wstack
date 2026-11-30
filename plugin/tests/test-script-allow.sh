@@ -29,12 +29,16 @@ proj=$work/projeto
 git init -q "$proj" && git -C "$proj" -c user.email=t@t -c user.name=t commit -q --allow-empty -m base
 mkdir -p "$proj/src" "$work/fora"
 
+# a entrada traz permission_mode, como o Claude Code manda ao PreToolUse: MODE troca o modo (padrão: default), e
+# MODE=ausente tira o campo; o hook que nega sai com código 2, e o caso vira "deny"
 verdict() {
-  jq -cn --arg c "$1" --arg d "${VCWD:-$proj}" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' |
-    env ${NOPROJ:+-u CLAUDE_PROJECT_DIR} ${NOPROJ:-CLAUDE_PROJECT_DIR=$proj} ${PROOT:+CLAUDE_PLUGIN_ROOT=$PROOT} bash "$hook" 2> /dev/null |
-    jq -r '.hookSpecificOutput.permissionDecision // empty' 2> /dev/null
+  local out rc
+  out=$(jq -cn --arg c "$1" --arg d "${VCWD:-$proj}" --arg m "${MODE:-default}" \
+    '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}} + (if $m == "ausente" then {} else {permission_mode:$m} end)' |
+    env ${NOPROJ:+-u CLAUDE_PROJECT_DIR} ${NOPROJ:-CLAUDE_PROJECT_DIR=$proj} ${PROOT:+CLAUDE_PLUGIN_ROOT=$PROOT} bash "$hook" 2> /dev/null); rc=$?
+  if [ "$rc" = 2 ]; then echo deny; else jq -r '.hookSpecificOutput.permissionDecision // empty' <<< "$out" 2> /dev/null; fi
 }
-expect() { # expect <allow|nada> <comando>
+expect() { # expect <allow|deny|nada> <comando>
   local got; got=$(verdict "$2"); got=${got:-nada}
   [ "$got" = "$1" ] || { echo "FALHOU: esperado $1, obtido $got: $2 (cwd ${VCWD:-projeto})"; fails=$((fails + 1)); }
 }
@@ -57,10 +61,25 @@ done
 
 # fora da lista: o que pede aprovação de propósito e o que a origem nunca liberou
 for c in "bash $plug/scripts/enviar-nuvem.sh plano" "bash $plug/scripts/nova-atividade.sh x" "node $plug/scripts/recall.mjs termo" \
-  "node $plug/scripts/otlp-sink.mjs" "bash $plug/scripts/inexistente.sh" "bash $plug/scripts/interrogate.mjs a b" \
-  "bash $plug/scripts/checkpoint.sh --aprovado permissoes 1 motivo" "bash $plug/scripts/checkpoint.sh permissoes 1 x --aprovado"; do
+  "node $plug/scripts/otlp-sink.mjs" "bash $plug/scripts/inexistente.sh" "bash $plug/scripts/interrogate.mjs a b"; do
   expect nada "$c"
 done
+# checkpoint.sh --aprovado publica caminho protegido: nunca aprovado, com ou sem aspas (o bash as tira antes de o script
+# ler o argumento), e em qualquer forma que cite o script; no modo default cai no pedido ao desenvolvedor; em outro modo,
+# ou sem o campo, é negado (no automático o pedido vai ao classificador, em bypassPermissions não há pedido)
+ap=("bash $plug/scripts/checkpoint.sh --aprovado permissoes 1 motivo" "bash $plug/scripts/checkpoint.sh '--aprovado' x 1 m"
+  "bash $plug/scripts/checkpoint.sh \"--aprovado\" x 1 m" "bash $plug/scripts/checkpoint.sh --apro''vado x 1 m"
+  "bash $plug/scripts/checkpoint.sh permissoes 1 x --aprovado" "bash plugin/scripts/checkpoint.sh '--aprovado' x 1 m"
+  "cd /tmp && bash $plug/scripts/checkpoint.sh \"--aprovado\" x 1 m" "bash $plug/scripts/checkpoint.sh \$'--aprovado' x 1 m"
+  "bash $plug/scripts/checkpoint.sh -\`\`-aprovado x 1 m")
+for c in "${ap[@]}"; do
+  MODE=default expect nada "$c"
+  for m in auto bypassPermissions acceptEdits dontAsk plan ausente; do MODE=$m expect deny "$c"; done
+done
+# a palavra em outro argumento, ou em outro script, não é a flag
+MODE=auto expect allow "bash $plug/scripts/checkpoint.sh permissoes 1 'esperando --aprovado-ou-não'"
+MODE=auto expect allow "bash $plug/scripts/checkpoint.sh permissoes 1 \"aprovado\""
+MODE=auto expect allow "bash $plug/scripts/classify-diff.sh --paths src/a.cs"
 # interpretador trocado, ou execução direta onde a origem não liberava
 for c in "node $plug/scripts/classify-diff.sh" "bash $plug/scripts/review-dispatch.mjs" "sh $plug/scripts/classify-diff.sh" \
   "$plug/scripts/checkpoint.sh a 1 b" "$plug/scripts/review-dispatch.mjs" "bash -x $plug/scripts/classify-diff.sh" \
@@ -143,6 +162,12 @@ nonode=$work/semnode; mkdir -p "$nonode"; for b in bash cat dirname jq printf; d
 got=$(jq -cn --arg c "bash $plug/scripts/classify-diff.sh" --arg d "$proj" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' |
   PATH=$nonode CLAUDE_PROJECT_DIR=$proj "$nonode/bash" "$hook" 2> /dev/null)
 [ -z "$got" ] || { echo "FALHOU: sem node o hook aprovou: $got"; fails=$((fails + 1)); }
+# sem node, checkpoint.sh --aprovado (com aspas também) é negado: não dá para ler o modo
+for c in "bash $plug/scripts/checkpoint.sh '--aprovado' x 1 m" "bash $plug/scripts/checkpoint.sh --aprovado x 1 m"; do
+  jq -cn --arg c "$c" --arg d "$proj" '{tool_name:"Bash",cwd:$d,permission_mode:"default",tool_input:{command:$c}}' |
+    PATH=$nonode CLAUDE_PROJECT_DIR=$proj "$nonode/bash" "$hook" > /dev/null 2>&1
+  [ $? = 2 ] || { echo "FALHOU: sem node, não negou: $c"; fails=$((fails + 1)); }
+done
 
 if [ "$fails" -eq 0 ]; then echo "test-script-allow: todos os casos passaram"; exit 0; fi
 echo "test-script-allow: $fails falha(s)"
