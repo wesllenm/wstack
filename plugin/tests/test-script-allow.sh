@@ -71,13 +71,20 @@ ap=("bash $plug/scripts/checkpoint.sh --aprovado permissoes 1 motivo" "bash $plu
   "bash $plug/scripts/checkpoint.sh \"--aprovado\" x 1 m" "bash $plug/scripts/checkpoint.sh --apro''vado x 1 m"
   "bash $plug/scripts/checkpoint.sh permissoes 1 x --aprovado" "bash plugin/scripts/checkpoint.sh '--aprovado' x 1 m"
   "cd /tmp && bash $plug/scripts/checkpoint.sh \"--aprovado\" x 1 m" "bash $plug/scripts/checkpoint.sh \$'--aprovado' x 1 m"
-  "bash $plug/scripts/checkpoint.sh -\`\`-aprovado x 1 m")
+  "bash $plug/scripts/checkpoint.sh -\`\`-aprovado x 1 m"
+  "bash $plug/scripts/checkpoint.sh \$'\\055-aprovado' x 1 m" "bash $plug/scripts/checkpoint.sh \$\"--aprovado\" x 1 m"
+  "bash $plug/scripts/checkpoint.sh \$F x 1 m" "bash $plug/scripts/checkpoint.sh \"\$F\" x 1 m"
+  "bash $plug/scripts/checkpoint.sh \$(printf x) x 1 m" "bash $plug/scripts/checkpoint.sh \\-\\-aprovado x 1 m"
+  "bash $plug/scripts/checkpoint.sh \"x'\" \$\"--aprovado\" \"'\" 1 m")
 for c in "${ap[@]}"; do
   MODE=default expect nada "$c"
   for m in auto bypassPermissions acceptEdits dontAsk plan ausente; do MODE=$m expect deny "$c"; done
 done
-# a palavra em outro argumento, ou em outro script, não é a flag
+# expansão do bash fora de aspas simples, mesmo sem a flag no texto: o hook não sabe no que vira, e nega fora do default
+MODE=auto expect deny "bash $plug/scripts/checkpoint.sh permissoes 1 \"custa \$5\""
+# a palavra em outro argumento, ou em outro script, não é a flag; $ entre aspas simples é literal
 MODE=auto expect allow "bash $plug/scripts/checkpoint.sh permissoes 1 'esperando --aprovado-ou-não'"
+MODE=auto expect allow "bash $plug/scripts/checkpoint.sh permissoes 2 'motivo com \$(id) literal'"
 MODE=auto expect allow "bash $plug/scripts/checkpoint.sh permissoes 1 \"aprovado\""
 MODE=auto expect allow "bash $plug/scripts/classify-diff.sh --paths src/a.cs"
 # interpretador trocado, ou execução direta onde a origem não liberava
@@ -162,8 +169,9 @@ nonode=$work/semnode; mkdir -p "$nonode"; for b in bash cat dirname jq printf; d
 got=$(jq -cn --arg c "bash $plug/scripts/classify-diff.sh" --arg d "$proj" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' |
   PATH=$nonode CLAUDE_PROJECT_DIR=$proj "$nonode/bash" "$hook" 2> /dev/null)
 [ -z "$got" ] || { echo "FALHOU: sem node o hook aprovou: $got"; fails=$((fails + 1)); }
-# sem node, checkpoint.sh --aprovado (com aspas também) é negado: não dá para ler o modo
-for c in "bash $plug/scripts/checkpoint.sh '--aprovado' x 1 m" "bash $plug/scripts/checkpoint.sh --aprovado x 1 m"; do
+# sem node, todo comando que cita o checkpoint.sh é negado: não dá para conferir a flag nem o modo (e o script recusa)
+for c in "bash $plug/scripts/checkpoint.sh '--aprovado' x 1 m" "bash $plug/scripts/checkpoint.sh \$'\\055-aprovado' x 1 m" \
+  "bash $plug/scripts/checkpoint.sh x 1 m"; do
   jq -cn --arg c "$c" --arg d "$proj" '{tool_name:"Bash",cwd:$d,permission_mode:"default",tool_input:{command:$c}}' |
     PATH=$nonode CLAUDE_PROJECT_DIR=$proj "$nonode/bash" "$hook" > /dev/null 2>&1
   [ $? = 2 ] || { echo "FALHOU: sem node, não negou: $c"; fails=$((fails + 1)); }

@@ -252,6 +252,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   pelo `script-allow` sem pedido. Agora a forma com `--aprovado` nunca é aprovada; no modo default cai no pedido ao
   desenvolvedor, e em outro modo é negada. Projeto em 0.0.50 a 0.0.52: atualizar. O `ref` do marketplace aceita o SHA
   do commit no lugar da tag.
+- 0.0.54: o `checkpoint.sh` com `$`, crase ou barra invertida fora de aspas simples comuns conta como `--aprovado`
+  (`$'\055-aprovado'` e `$"--aprovado"` passavam na 0.0.53 sem veredito); sem node, todo comando que cita o
+  script é negado. Projeto em 0.0.53: atualizar.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
