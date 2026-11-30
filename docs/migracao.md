@@ -255,6 +255,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.54: o `checkpoint.sh` com `$`, crase ou barra invertida fora de aspas simples comuns conta como `--aprovado`
   (`$'\055-aprovado'` e `$"--aprovado"` passavam na 0.0.53 sem veredito); sem node, todo comando que cita o
   script é negado. Projeto em 0.0.53: atualizar.
+- 0.0.55: `companion_min_level` no `risk.conf` muda o piso da tarefa com mais de um repositório mudando código
+  (padrão COMPLEXA). Abaixo de COMPLEXA, só no formato com validade:
+  `companion_min_level = SIMPLES | vence: AAAA-MM-DD | motivo: <texto>`.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
