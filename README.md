@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.52.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.53.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -339,8 +339,10 @@ com quem chama cada um; os criados depois, em `docs/decisions.md`.
 
 ## Versões
 
-Cada projeto fixa a versão pela tag no `ref` do marketplace, no seu `.claude/settings.json`. Para publicar uma
-versão:
+Cada projeto fixa a versão no `ref` do marketplace, no seu `.claude/settings.json`, pela tag (`v<versão>`) ou pelo SHA
+completo do commit da tag. A tag pode ser movida no GitHub e o SHA não; o Claude Code aceita SHA no `ref` da fonte do
+marketplace desde a 2.1.324 (referência de marketplace da documentação oficial), e o setup da nuvem e o `--check`
+conferem o plugin instalado pelo commit (`test-cloud-setup.sh`, caso `pin-sha-ok`). Para publicar uma versão:
 1. Subir `version` em `plugin/.claude-plugin/plugin.json` no PR.
 2. Depois do merge, criar a tag na `main` e enviá-la, de uma máquina com permissão de push:
 

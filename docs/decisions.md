@@ -1252,3 +1252,28 @@ poderia ficar errado quando um evento se perde. O agente não grava a entrada do
 
 **Risco aceito:** um subagente em segundo plano que nunca termina adia o gate até o fim da sessão. Campo ausente,
 ilegível ou node indisponível conta como nenhum subagente, e o gate roda.
+
+## 2026-11-30: checkpoint.sh --aprovado entre aspas e fora do modo default
+
+**Decisão:** o `script-allow` confere o `--aprovado` do `checkpoint.sh` no texto do comando sem aspas nem barra
+invertida, em qualquer comando que cite o script, e não só nos argumentos crus da forma fechada. Essa forma nunca é
+aprovada: no modo default (`permission_mode` da entrada do PreToolUse) cai no pedido de permissão ao desenvolvedor; em
+qualquer outro modo, sem o campo ou sem node, o hook nega (exit 2).
+
+**Por quê:** nas versões 0.0.50 a 0.0.52 a recusa testava `(^| )--aprovado( |$)` nos argumentos ainda com aspas, e o
+alfabeto da forma fechada aceita argumento entre aspas. Com `'--aprovado'` ou `"--aprovado"`, o hook devolvia ALLOW
+sem pedido; o bash tirava as aspas, e o script publicava numa ref `wip/` a mudança em caminho protegido, com o push
+dentro do script, fora da vista do push-guard. Um workflow alterado assim roda no Actions com os segredos do
+repositório, e o `branches-ignore: ['wip/**']` não protege, porque no push vale o workflow do commit enviado. O defeito
+foi achado e relatado pelo nTimes. O teste cobria só a forma sem aspas, contra a regra de testar as variações com
+aspas (entrada de 2026-11-24, scripts no plugin aprovados por hook).
+
+**Modos:** só o default garante que o pedido chega a uma pessoa. No automático, o `ask` é respondido pelo
+classificador (sonda 1, entrada de 2026-11-24); em `bypassPermissions` não há pedido. `acceptEdits` também nega: o
+desenvolvedor presente troca para o default para aprovar. O `prove-checkpoint-mode.sh`, com o Claude Code 2.1.332,
+confirma que o campo chega com o modo da sessão.
+
+**Fixar por SHA:** a documentação oficial (referência de marketplace) diz que o `ref` da fonte de um marketplace
+`github` aceita o SHA completo de um commit desde a 2.1.324, e que fixar assim impede que atualizações tirem o projeto
+do commit revisado. O setup da nuvem já conferia o plugin instalado pelo commit quando o `ref` é um SHA. O README
+passa a citar as duas formas; a tag continua sendo o padrão do `/wstack:bootstrap`.
