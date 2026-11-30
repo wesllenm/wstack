@@ -1277,3 +1277,16 @@ confirma que o campo chega com o modo da sessão.
 `github` aceita o SHA completo de um commit desde a 2.1.324, e que fixar assim impede que atualizações tirem o projeto
 do commit revisado. O setup da nuvem já conferia o plugin instalado pelo commit quando o `ref` é um SHA. O README
 passa a citar as duas formas; a tag continua sendo o padrão do `/wstack:bootstrap`.
+
+## 2026-11-30: checkpoint.sh com expansão do bash conta como --aprovado
+
+**Decisão:** o `script-allow` trata como `--aprovado` o comando que cita o `checkpoint.sh` e tem `$`, crase ou barra
+invertida fora de aspas simples comuns, além da flag no texto sem aspas. Essa forma nunca é aprovada: no modo default
+cai no pedido ao desenvolvedor, e em outro modo é negada. Sem node, todo comando que cita o script é negado, já que o
+próprio `checkpoint.sh` recusa sem node.
+
+**Por quê:** na 0.0.53, `$'\055-aprovado'` (escape octal) e `$"--aprovado"` (aspas de locale) viravam `--aprovado` no
+bash e ficavam sem veredito, e no modo automático o pedido normal ia ao classificador. O nTimes relatou as duas formas.
+Reconhecer cada escrita da flag deixa sempre mais uma de fora, então o hook passou a perguntar se o comando ainda
+depende de expansão: fora de aspas simples comuns, `$`, crase e barra invertida são exatamente o que o bash transforma.
+O custo é que um motivo com `$` entre aspas duplas também cai no pedido; entre aspas simples continua aprovado.

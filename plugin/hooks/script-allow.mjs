@@ -95,20 +95,33 @@ function reviewed() {
 }
 
 // checkpoint.sh --aprovado publica mudança em caminho protegido: a aprovação é do desenvolvedor, no pedido de permissão.
-// Conferido no texto sem aspas, barra invertida, crase nem o $ de $'...' ('--aprovado', "--aprovado", --apro''vado,
-// $'--aprovado' e -``-aprovado chegam ao script como --aprovado), em qualquer comando que cite o checkpoint.sh, e não
-// só na forma fechada. Nunca aprova; fora do modo
-// default (ou sem permission_mode na entrada), nega: no modo automático o pedido é respondido pelo classificador, e em
-// bypassPermissions não há pedido (docs/decisions.md, 2026-11-24, sonda 1).
+// Vale para qualquer comando que cite o checkpoint.sh (no texto sem aspas, barra invertida nem crase), e não só para a
+// forma fechada. Conta como --aprovado o comando em que a flag aparece no texto sem aspas ('--aprovado', "--aprovado" e
+// --apro''vado chegam ao script como --aprovado) e também o que o bash ainda expande: $, crase ou barra invertida fora
+// de aspas simples comuns ($'\055-aprovado', $"--aprovado", variável, substituição de comando, escape), porque o texto
+// não diz no que isso vira. Nunca aprova; fora do modo default (ou sem permission_mode na entrada), nega: no modo
+// automático o pedido é respondido pelo classificador, e em bypassPermissions não há pedido (docs/decisions.md,
+// 2026-11-24, sonda 1).
+function expands(cmd) { // $, crase ou barra invertida fora de aspas simples comuns (dentro delas, o bash não expande)
+  let quote = '';
+  for (const c of cmd) {
+    if (quote === "'") { if (c === "'") quote = ''; continue; }
+    if (c === '$' || c === '`' || c === '\\') return true;
+    if (c === '"') quote = quote ? '' : '"';
+    else if (c === "'" && !quote) quote = "'";
+  }
+  return false;
+}
 function approvedCheckpoint(cmd) {
-  const flat = cmd.replace(/\$(?=')/g, '').replace(/['"\\`]/g, '');
-  return /checkpoint\.sh/.test(flat) && /(?:^|[\s;&|()])--aprovado(?=$|[\s;&|()])/.test(flat);
+  const flat = cmd.replace(/['"\\`]/g, '');
+  if (!/checkpoint\.sh/.test(flat)) return false;
+  return expands(cmd) || /(?:^|[\s;&|()])--aprovado(?=$|[\s;&|()])/.test(flat);
 }
 
 export function verdict(cmd, cwd, mode) {
   if (typeof cmd === 'string' && approvedCheckpoint(cmd)) {
     return mode === 'default' ? ''
-      : `DENY checkpoint.sh --aprovado só com o pedido de permissão ao desenvolvedor, no modo default (modo atual: ${typeof mode === 'string' && /^\w{1,40}$/.test(mode) ? mode : 'ausente'})`;
+      : `DENY checkpoint.sh com --aprovado, ou com expansão do bash que pode virar --aprovado, só com o pedido de permissão ao desenvolvedor, no modo default (modo atual: ${typeof mode === 'string' && /^\w{1,40}$/.test(mode) ? mode : 'ausente'})`;
   }
   return form(cmd) && atProjectRoot(cwd) && reviewed() ? 'ALLOW' : '';
 }
