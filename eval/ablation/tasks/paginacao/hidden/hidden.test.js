@@ -66,7 +66,8 @@ const cases = [
     const db = mk(); let n = 0;
     const ids = all(db, 5, () => { db.users.push({ id: 5000 + n, name: 'novo', createdAt: -1 - n }); n++; });
     const original = order(mk());
-    assert.deepEqual(ids.filter((id) => original.includes(id)), original);
+    const kept = ids.filter((id) => original.includes(id));
+    assert.equal(kept.length, original.length); assert.deepEqual(new Set(kept), new Set(original));
   }],
   ['remoção já vista não pula ninguém', () => {
     const db = mk(); const original = order(db); const seen = [];
@@ -77,13 +78,15 @@ const cases = [
       db.users = db.users.filter((u) => u.id !== p.items[0]?.id); // apaga um já visto
       cursor = p.nextCursor; k++;
     } while (cursor !== null && k < 50);
-    assert.deepEqual(seen, original);
+    assert.equal(seen.length, original.length); assert.deepEqual(new Set(seen), new Set(original));
   }],
   ['remoção do último visto não quebra', () => {
     const db = mk(); const p1 = listUsersPage(db, { limit: 5 });
     const last = p1.items.at(-1).id; db.users = db.users.filter((u) => u.id !== last);
-    const p2 = listUsersPage(db, { limit: 5, cursor: p1.nextCursor });
-    assert.deepEqual(p2.items.map((u) => u.id), order(db).slice(4, 9));
+    const seen = p1.items.map((u) => u.id).filter((id) => id !== last);
+    let cursor = p1.nextCursor;
+    while (cursor !== null) { const p = listUsersPage(db, { limit: 5, cursor }); seen.push(...p.items.map((u) => u.id)); cursor = p.nextCursor; }
+    assert.equal(seen.length, 24); assert.deepEqual(new Set(seen), new Set(db.users.map((u) => u.id)));
   }],
   ['listUsers continua igual', () => {
     const db = mk(6); assert.deepEqual(listUsers(db).map((u) => u.createdAt), [0, 0, 0, 10, 10, 10]);

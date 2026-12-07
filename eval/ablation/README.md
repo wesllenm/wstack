@@ -104,6 +104,18 @@ Piloto, fora do placar:
   antes das réplicas contadas;
 - a réplica do piloto não entra em `key.tsv` da rodada (roda numa pasta de trabalho à parte).
 
+Resultado do piloto e endurecimento (commit próprio, antes das réplicas contadas):
+- O piloto bateu no teto nas duas tarefas: C tirou 15 na estoque e 14 na paginacao, com placar automático 10 e o
+  mutante reprovado. A issue original listava cada armadilha (concorrência, devolução em falha, empate, criação e
+  remoção durante a paginação), e o texto de domínio não tinha o que acrescentar.
+- Endurecimento: a issue passa a dar só o contrato e o sintoma. Na estoque, a assinatura, a validação e "clientes
+  cobrados duas vezes porque o app repete a requisição". Na paginacao, a assinatura, os limites e o cursor inválido.
+  As armadilhas ficam implícitas, e é aí que o texto de domínio deveria fazer diferença.
+- Os testes ocultos não mudam de conteúdo. Na paginacao, os casos de criação e remoção passam a aceitar qualquer
+  desempate consistente, porque a issue não define um. A referência continua passando tudo (também com desempate por
+  `id` decrescente), e o mutante continua reprovando os mesmos casos.
+- Não há segundo endurecimento. Se a rodada bater no teto de novo, o relatório registra isso.
+
 Decisão: o corte de `report.mjs`, sem mudança, aplicado só às 18 réplicas da rodada 2.
 - **A∖B** passa se passar em alguma das duas tarefas.
 - Cada skill de domínio da rodada 2 (`concurrency`, `resilience`, `api-design`, `tdd`) passa se passar em alguma tarefa
