@@ -9,6 +9,8 @@ version=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([0-9A-Za-z.+-]*\)".*/
 echo "wstack ${version:-?} carregado."
 
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+# Projeto com o wstack: o CLAUDE.md e as skills citam scripts "do plugin"; sem a pasta, quem lê o procura com find /
+[ -e .claude/risk.conf ] && echo "Scripts do plugin: $plugin/scripts"
 git rev-parse --is-inside-work-tree > /dev/null 2>&1 || exit 0
 
 # Sem safe.bareRepository=explicit (que o git só respeita a partir do 2.38), um repositório bare montado pela

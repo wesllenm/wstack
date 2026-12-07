@@ -90,10 +90,14 @@ sessão de um projeto adotante. O wstack não tem `CLAUDE.md` próprio.
     da `lead`.
 
   Contra a `main`, o lint acusa 10 mensagens e o `test-verify-on-stop.sh` falha em 4 casos.
-- **Script do plugin citado sem caminho que o leitor consiga resolver (pendente).** Um subagente de revisão leu, no
+- **Script do plugin citado sem caminho que o leitor consiga resolver.** Um subagente de revisão leu, no
   `CLAUDE.md` do modelo, que o nível de risco "vem do `classify-diff.sh` do plugin". Sem `${CLAUDE_PLUGIN_ROOT}`, ele
-  procurou o script em `~/.claude/plugins/cache` e com `find /`. Proposta: o lint passa a exigir caminho resolvível, ou
-  a linha sai do modelo.
+  procurou o script em `~/.claude/plugins/cache` e com `find /`. Na 0.0.57:
+  - o `SessionStart` diz `Scripts do plugin: <pasta>` no projeto com o wstack, e o `test-hook-commands.sh` confere essa
+    linha;
+  - a linha do modelo aponta para essa saída e diz que o subagente recebe o nível do `lead`.
+
+  O que fica sem garantia: a saída do `SessionStart` não chega ao subagente.
 
 ## Backlog: o que dá para impor e ainda é texto
 

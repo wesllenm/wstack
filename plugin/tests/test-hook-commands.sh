@@ -92,6 +92,10 @@ for p in "$proj" "$work/vazio"; do
   out=$(printf '{"session_id":"s1"}' | env -u CLAUDE_CODE_REMOTE CLAUDE_PLUGIN_ROOT="$plugin" CLAUDE_PROJECT_DIR="$p" sh -c "$ss" 2> /dev/null | head -1)
   [ "$out" = "wstack $ver carregado." ] || { echo "FALHOU: SessionStart em $p não disse a versão: '$out'"; fails=$((fails + 1)); }
 done
+# Projeto com o wstack: o SessionStart diz a pasta dos scripts do plugin. O CLAUDE.md do modelo cita o classify-diff.sh
+# "do plugin", e sem o caminho um subagente o procurou com find / (docs/auditoria-texto.md)
+out=$(printf '{"session_id":"s1"}' | env -u CLAUDE_CODE_REMOTE CLAUDE_PLUGIN_ROOT="$plugin" CLAUDE_PROJECT_DIR="$proj" sh -c "$ss" 2> /dev/null)
+printf '%s\n' "$out" | grep -qxF "Scripts do plugin: $plugin/scripts" || { echo "FALHOU: SessionStart não disse a pasta dos scripts: '$out'"; fails=$((fails + 1)); }
 
 # TaskCompleted: o ask não vale fora do PreToolUse; ausente, o checkpoint-tests recusa fechar a tarefa (código 2)
 tc=$(jq -r '.hooks.TaskCompleted[].hooks[].command | select(contains("checkpoint-tests.sh"))' "$hooks")
