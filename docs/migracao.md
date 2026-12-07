@@ -262,7 +262,8 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   `achados:`, `aprendizado:`, `pedidos:` e `princípios:`, nessa ordem; o `- ` de lista é aceito) e passa a trazer o
   formato e os valores da sessão na mensagem. As linhas antigas não são conferidas. Projeto que escreve o Registro em
   outro formato: ajustar a linha da próxima tarefa. Skills e agentes ficaram menores (auditoria do texto em
-  `docs/auditoria-texto.md`).
+  `docs/auditoria-texto.md`). O `review-dispatch.mjs` passa a achar a referência de stack no plugin quando o projeto
+  não tem cópia (antes o `stack_refs` saía sempre vazio).
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
