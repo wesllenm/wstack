@@ -43,15 +43,15 @@ sha=$(git "${ident[@]}" commit-tree "$tree" -p HEAD -m "checkpoint: $motivo") ||
 # Caminho protegido (hooks, scripts, settings, workflows, ci...) alterado desde o merge-base com origin/<branch padrão>: a ref wip/ não
 # é publicada (um workflow alterado numa ref wip/ dispararia o GitHub Actions com segredos). Falha da conferência vale o mesmo.
 if ! command -v node > /dev/null; then
-  echo "checkpoint recusado: node ausente, não dá para conferir caminho protegido (registrar 'checkpoint não gravado', skill lead)" >&2
+  echo "checkpoint recusado: node ausente, não dá para conferir caminho protegido (registrar 'checkpoint não gravado' no relatório da tarefa)" >&2
   exit 3
 fi
 protegidos=$(node "$(dirname "${BASH_SOURCE[0]}")/../hooks/protected-paths.mjs" "$sha"); rc=$?
 case $rc in
-  0) [ "$protegidos" = OK ] || { echo "checkpoint recusado: a conferência de caminho protegido não respondeu OK (registrar 'checkpoint não gravado', skill lead)" >&2; exit 3; } ;;
+  0) [ "$protegidos" = OK ] || { echo "checkpoint recusado: a conferência de caminho protegido não respondeu OK (registrar 'checkpoint não gravado' no relatório da tarefa)" >&2; exit 3; } ;;
   1) if [ "$aprovado" = 1 ]; then echo "checkpoint com mudança protegida, publicado com aprovação: $(printf '%s' "$protegidos" | tr '\n' ' ')" >&2
-     else echo "checkpoint com mudança protegida: $(printf '%s' "$protegidos" | tr '\n' ' '); publicar só com aprovação do desenvolvedor, rodando de novo com --aprovado (o Claude Code pede a aprovação) ou registrando 'checkpoint não gravado' (skill lead)" >&2; exit 3; fi ;;
-  *) echo "checkpoint recusado: não foi possível conferir caminho protegido ($protegidos); registrar 'checkpoint não gravado', skill lead" >&2; exit 3 ;;
+     else echo "checkpoint com mudança protegida: $(printf '%s' "$protegidos" | tr '\n' ' '); publicar só com aprovação do desenvolvedor, rodando de novo com --aprovado (o Claude Code pede a aprovação) ou registrando 'checkpoint não gravado' no relatório da tarefa" >&2; exit 3; fi ;;
+  *) echo "checkpoint recusado: não foi possível conferir caminho protegido ($protegidos); registrar 'checkpoint não gravado' no relatório da tarefa" >&2; exit 3 ;;
 esac
 
 suspeitos=()
@@ -64,10 +64,10 @@ while IFS= read -r f; do
   fi
 done < <(GIT_INDEX_FILE="$idx" git diff --cached --name-only --diff-filter=AM HEAD)
 if [ "${#suspeitos[@]}" -gt 0 ]; then
-  echo "checkpoint recusado: arquivo que pode conter segredo (registrar 'checkpoint não gravado', skill lead):" >&2
+  echo "checkpoint recusado: arquivo que pode conter segredo (registrar 'checkpoint não gravado' no relatório da tarefa):" >&2
   printf -- '- %s\n' "${suspeitos[@]}" >&2
   exit 3
 fi
 
-git push origin "$sha:$ref" || { echo "push do checkpoint recusado; registrar 'checkpoint não gravado' (skill lead)" >&2; exit 3; }
+git push origin "$sha:$ref" || { echo "push do checkpoint recusado; registrar 'checkpoint não gravado' no relatório da tarefa" >&2; exit 3; }
 echo "$ref $sha"

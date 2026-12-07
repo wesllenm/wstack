@@ -145,6 +145,27 @@ if [ -z "$sid" ] && [ -f "$LEARN_FILE" ]; then
   exit 2
 fi
 base_file=".claude/.session/$sid.base"
+# Formato da linha de Registro. A mensagem do gate traz o formato e os valores que a transcrição dá (pedidos de hook e
+# skills carregadas), para que a sessão escreva a linha sem depender de texto de skill: com o plugin sem skills, a
+# sessão que recebia "como manda o fechamento.md" procurava o arquivo no disco (eval/ablation, 2026-12-07).
+LEVELS='TRIVIAL|SIMPLES|COMPLEXA|CRITICA|interrompida|investigação'
+REGISTRO_FMT="AAAA-MM-DD — <tarefa em poucas palavras> — <${LEVELS}> — achados: C confirmados, R refutados, X recusados, E escaparam — aprendizado: nenhum | aceitas N (<destino>), rejeitadas N, backlog N — pedidos: N (hooks) — princípios: <skills que mudaram uma decisão, separadas por vírgula | nenhum> (carregadas: N)"
+scripts="$(cd "$(dirname "$0")/.." && pwd)/scripts"
+# caminho da transcrição na entrada do Stop; vazio quando ausente; código diferente de 0 quando node falha ou não é JSON
+transcript_path() {
+  printf '%s' "$input" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{let j;try{j=JSON.parse(d)}catch{process.exit(2)}process.stdout.write(String(j?.transcript_path??"").replace(/^~/,process.env.HOME||"~"))})'
+}
+registro_hint() { # o formato e, com a transcrição legível, os valores desta sessão
+  echo "Linha em '## Registro' de $LEARN_FILE (uma linha só, mais recente embaixo):"
+  echo "  $REGISTRO_FMT"
+  local tp sub=() asks loaded
+  tp=$(transcript_path 2> /dev/null) || return 0
+  [ -n "$tp" ] && [ -f "$tp" ] || return 0
+  [ -d "${tp%.jsonl}/subagents" ] && sub=("${tp%.jsonl}/subagents")
+  asks=$(node "$scripts/permission-asks.mjs" "$tp" ${sub[@]+"${sub[@]}"} 2> /dev/null | sed -n '1s/^pedidos: \([0-9]\+\).*/\1/p')
+  loaded=$(node "$scripts/principles.mjs" "$tp" ${sub[@]+"${sub[@]}"} 2> /dev/null | sed -n 's/^carregadas: //p')
+  [ -z "$asks" ] || echo "Valores desta sessão até agora: — pedidos: $asks (hooks); skills carregadas: ${loaded:-nenhuma} (em princípios:, cite só as que mudaram uma decisão, ou 'nenhum')."
+}
 # Com subagente em segundo plano rodando (background_tasks da entrada do Stop: o Claude Code lista cada tarefa com type e
 # status, e o prove-subagent-events.sh confere isso), o fim de turno é espera por ele, não entrega: o gate de aprendizado
 # fica para o Stop depois que ele termina. Campo ausente, ilegível ou node indisponível conta como nenhum, e o gate roda.
@@ -171,7 +192,8 @@ if [ -n "$sid" ] && [ -f "$base_file" ] && [ -f "$LEARN_FILE" ] && [ "$bg_runnin
       emit learning_blocked
       {
         echo "Aprendizado não registrado: há commit de código nesta sessão depois do último registro em $LEARN_FILE."
-        echo "Faça o passo Aprendizado da skill lead (uma linha em Registro, mesmo que seja 'sem aprendizado') e tente encerrar de novo."
+        echo "Acrescente a linha da tarefa, mesmo sem aprendizado, e tente encerrar de novo."
+        registro_hint
         echo "Se esses commits não são desta sessão (troca de branch, commit manual), peça ao desenvolvedor para regravar $base_file com o HEAD atual."
       } >&2
       exit 2
@@ -188,7 +210,7 @@ if [ -n "$sid" ] && [ -f "$base_file" ] && [ -f "$LEARN_FILE" ] && [ "$bg_runnin
       emit learning_blocked
       {
         echo "Registro sem o campo princípios: a linha desta tarefa em $LEARN_FILE não traz '— princípios: ...'."
-        echo "Rode o principles.mjs como manda o fechamento.md da skill lead e complete a linha; 'princípios: nenhum' é válido quando nenhuma regra mudou decisão."
+        registro_hint
       } >&2
       exit 2
     fi
@@ -214,15 +236,13 @@ if [ -n "$sid" ] && [ -f "$base_file" ] && [ -f "$LEARN_FILE" ] && [ "$bg_runnin
     # entrada válida sem transcript_path, ou o arquivo que não existe, vira aviso.
     # stdout é só o caminho; o stderr vai para outro arquivo (aviso do node na saída viraria caminho falso)
     node_err=$(mktemp)
-    transcript=$(printf '%s' "$input" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{let j;try{j=JSON.parse(d)}catch{process.exit(2)}process.stdout.write(String(j?.transcript_path??""))})' 2> "$node_err"); rc=$?
+    transcript=$(transcript_path 2> "$node_err"); rc=$?
     node_msg=$(tail -1 "$node_err"); rm -f "$node_err"
     [ "$rc" -eq 0 ] || unverified 'princípios: e pedidos:' "não consegui ler transcript_path da entrada do Stop (node saiu com código $rc: node ausente ou entrada que não é JSON${node_msg:+; $node_msg})"
-    transcript=${transcript/#\~/$HOME}
     if [ -z "$transcript" ] || [ ! -f "$transcript" ]; then
       emit registry_unverified
       echo "Aviso: transcrição da sessão indisponível (${transcript:-sem transcript_path}); os campos princípios: e pedidos: foram conferidos só pela presença." >&2
     else
-      scripts="$(cd "$(dirname "$0")/.." && pwd)/scripts"
       subdir="${transcript%.jsonl}/subagents"
       sub=(); [ -d "$subdir" ] && sub=("$subdir")
       line=$(grep 'princípios:' <<< "$added" | tail -1)
@@ -250,11 +270,21 @@ if [ -n "$sid" ] && [ -f "$base_file" ] && [ -f "$LEARN_FILE" ] && [ "$bg_runnin
         emit learning_blocked
         {
           echo "O campo pedidos: da linha de Registro está ausente ou abaixo da transcrição: registrado '${registered:-ausente}', a transcrição tem $asks pedido(s) de hook."
-          echo "O campo é procurado na mesma linha de princípios: (a última linha acrescentada com ele): '— pedidos: N — princípios: ...' numa linha só."
-          echo "Rode o permission-asks.mjs como manda o fechamento.md da skill lead e corrija a linha."
+          echo "Corrija a linha para '— pedidos: $asks (hooks)', na mesma linha de princípios: (a última linha acrescentada com ele)."
         } >&2
         exit 2
       fi
+    fi
+    # por último, o formato da linha nova (os campos já conferidos acima acusam primeiro): data, nível e os campos na ordem
+    fmt="^(- )?[0-9]{4}-[0-9]{2}-[0-9]{2} — .+ — (${LEVELS})( — .*)? — achados: .+ — aprendizado: .+ — pedidos: [0-9]+.* — princípios: .+"
+    if ! grep 'princípios:' <<< "$added" | tail -1 | grep -qE "$fmt"; then
+      emit learning_blocked
+      {
+        echo "A linha de Registro desta tarefa em $LEARN_FILE está fora do formato:"
+        echo "  $(grep 'princípios:' <<< "$added" | tail -1)"
+        registro_hint
+      } >&2
+      exit 2
     fi
   fi
 fi
@@ -292,7 +322,7 @@ if ! { bash -c "$BUILD_CMD" && { [ -z "$LINT_CMD" ] || bash -c "$LINT_CMD"; } &&
   emit verification_failed
   {
     echo "Verificação falhou: a stop condition não foi atingida. Corrija e tente encerrar de novo."
-    echo "Se a falha for preexistente ou um bloqueio real (skill lead, Interrupções), reporte ao desenvolvedor e peça a aprovação da exceção em $BLOCKED (o motivo e a linha '$exception_key'); a gravação pede aprovação dele e vale para um encerramento só."
+    echo "Se a falha for preexistente ou um bloqueio real que você não consegue resolver, reporte ao desenvolvedor e peça a aprovação da exceção em $BLOCKED (o motivo e a linha '$exception_key'); a gravação pede aprovação dele e vale para um encerramento só."
     echo "--- últimas linhas ---"
     tail -n 60 "$log"
   } >&2

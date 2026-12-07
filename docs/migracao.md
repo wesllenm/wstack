@@ -258,6 +258,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.55: `companion_min_level` no `risk.conf` muda o piso da tarefa com mais de um repositório mudando código
   (padrão COMPLEXA). Abaixo de COMPLEXA, só no formato com validade:
   `companion_min_level = SIMPLES | vence: AAAA-MM-DD | motivo: <texto>`.
+- 0.0.56: o gate de aprendizado do `Stop` recusa a linha de Registro nova fora do formato (data `AAAA-MM-DD`, nível,
+  `achados:`, `aprendizado:`, `pedidos:` e `princípios:`, nessa ordem; o `- ` de lista é aceito) e passa a trazer o
+  formato e os valores da sessão na mensagem. As linhas antigas não são conferidas. Projeto que escreve o Registro em
+  outro formato: ajustar a linha da próxima tarefa. Skills e agentes ficaram menores (auditoria do texto em
+  `docs/auditoria-texto.md`).
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
