@@ -13,4 +13,4 @@ Aplicar quando o grupo tocar `**/Migrations/*.cs`. Complementa o "Sempre verific
 - compatibilidade N-1: o binário anterior ainda funciona com o schema novo; migrations antes do código;
 - `snapshot` do modelo coerente com a migration (`dotnet ef migrations has-pending-model-changes` limpo); migration já aplicada em ambiente compartilhado nunca é editada.
 
-Não é achado: o código gerado do `*.Designer.cs` e do `*ModelSnapshot.cs`; estilo do código da migration (a pasta é `generated_code = true`).
+Não é achado: estilo do código da migration (a pasta é `generated_code = true`).

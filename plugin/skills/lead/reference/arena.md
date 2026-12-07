@@ -1,6 +1,6 @@
 # Arena de design
 
-Lido pelo `lead` no planejamento de COMPLEXA ou CRITICA quando o plano tem uma decisão de design cara de reverter: modelagem de domínio (agregados, invariantes, estados), contrato público (API, payload de evento, schema de artefato) ou forma do dado persistido. Decisão que um experimento simples resolve, ou que se desfaz com um refactoring local, não vai para a arena.
+Decisão que um experimento simples resolve, ou que se desfaz com um refactoring local, não vai para a arena.
 
 A arena compara propostas independentes antes da aprovação única. Ela custa vários subagentes, então entra no plano como etapa, com o motivo, e não roda fora do planejamento.
 
@@ -15,7 +15,7 @@ A arena compara propostas independentes antes da aprovação única. Ela custa v
 4. **Divergência demais reenquadra.** Se as propostas respondem a perguntas diferentes (cada uma resolveu outro problema), a pergunta estava mal posta: reescrevê-la com as restrições que faltaram e rodar o passo 2 de novo, uma vez. Na segunda vez, segue com o que veio.
 5. **Juiz independente.** Um `planner` novo, somente leitura, que não gerou nenhuma proposta, recebe a pergunta, os critérios com peso e as propostas (sem dizer qual postura gerou qual), pontua cada uma de 0 a 10 por critério com a evidência e recomenda uma.
 6. **Pontuação do `lead`, sem ver a do juiz.** O `lead` monta a própria tabela critério × proposta, cada célula com a nota e a evidência (trecho da proposta, resultado do protótipo), e escolhe uma antes de abrir a do juiz.
-7. **Comparar as duas.** Escolhas iguais: confirmada. Escolhas diferentes: o `lead` relê as propostas nos critérios em que as notas divergem e manda ao juiz a divergência para ele reler também; o plano mostra as duas tabelas, a divergência e a escolha final com o porquê. Combinar partes de propostas diferentes só quando elas protegem invariantes diferentes; a combinação é uma proposta nova e passa pelos critérios de novo, nas duas pontuações.
+7. **Comparar as duas.** Iguais: confirmada. Diferentes: `lead` e juiz releem os critérios divergentes; o plano mostra as tabelas, a divergência e a escolha com o porquê. Combinar propostas só se protegem invariantes diferentes, e a combinação é pontuada de novo pelos dois.
 8. **Levar ao plano.** O plano apresenta as tabelas, a escolha e o porquê, e a aprovação única decide. A escolha aprovada vai para `docs/decisions.md` do projeto, com as alternativas descartadas e as duas notas (do `lead` e do juiz).
 
 No relatório:

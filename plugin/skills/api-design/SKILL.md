@@ -85,12 +85,3 @@ Quando o frontend consome a API via BFF, tokens não chegam ao navegador. Não e
 ## Exceções e limites
 
 Endpoints de health (`/health`, `/alive`) do Aspire ServiceDefaults ficam fora de versionamento.
-
-## Checklist de saída
-
-- [ ] controller fino (só recebe, chama a service, devolve), sem EF/repositório;
-- [ ] erros em Problem Details via filtro central, sem vazamento interno;
-- [ ] listagens por cursor com limite máximo;
-- [ ] `Idempotency-Key` onde houver efeito externo;
-- [ ] rota sob `/vN` e mudança compatível dentro da versão;
-- [ ] contrato OpenAPI atualizado.

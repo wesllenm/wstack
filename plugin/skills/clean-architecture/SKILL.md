@@ -19,7 +19,7 @@ Ao considerar criar interface, camada, port/adapter ou módulo compartilhado.
 
 ## Padrão
 
-A estrutura padrão é a da skill `vertical-slice`: slice com controller, service e repositório por agregado, sem camadas genéricas. As portas exigidas por esse desenho (`IUnitOfWork`, `I<Agregado>Repository`, exceções de aplicação) ficam em `Common` e são implementadas em `Infrastructure/Persistence`; não contam como "abstração nova" a justificar pelos critérios abaixo. Esta skill não impõe domínio, aplicação e infraestrutura como camadas obrigatórias, e **não autoriza repositório genérico de CRUD**. [ARQ-01] [ARQ-03]
+Padrão: skill `vertical-slice`. Suas portas (`IUnitOfWork`, `I<Agregado>Repository`, exceções de aplicação) não são abstração nova. Esta skill não impõe camadas e **não autoriza repositório genérico de CRUD**. [ARQ-01] [ARQ-03]
 
 ## Quando introduzir uma abstração (port e adapter)
 
@@ -63,6 +63,5 @@ Interfaces exigidas por framework (ex.: `IHostedService`) não contam como abstr
 
 ## Checklist de saída
 
-- [ ] toda abstração nova atende a um dos três critérios, registrado no plano;
-- [ ] interfaces definidas pelo uso;
-- [ ] domínio sem dependência de infraestrutura.
+- [ ] abstração nova com critério no plano e interface pelo uso;
+- [ ] domínio sem infraestrutura.

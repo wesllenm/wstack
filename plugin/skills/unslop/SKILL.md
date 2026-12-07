@@ -19,13 +19,8 @@ Texto técnico bom diz o que mudou, por quê e o que isso causa, com o nome das 
 3. Reler com as seções abaixo, que pegam o que o script não pega.
 4. O texto limpo é o que vai para o commit (`git commit -F <arquivo>`), para o corpo do PR (`-F body=@<arquivo>` no `gh api`, skill `commit`) ou para o arquivo de documentação.
 
-O script só olha palavras e padrões. Ele não lê código entre crases, menção entre aspas duplas nem blocos de código, e ignora as linhas de rodapé do commit (`Co-Authored-By:`, `Refs:` e as outras).
-
 ## Cortar
 
-- **Abertura e fecho vazios:** "Claro!", "Ótima pergunta", "Com certeza", "Espero ter ajudado", "Qualquer dúvida, estou à disposição", "Em resumo", "Em suma".
-- **Autorreferência:** "Este commit adiciona", "Neste PR", "Esta mudança tem como objetivo". O título já é a mudança; o corpo começa pelo motivo.
-- **Muleta de ênfase:** "É importante ressaltar que", "Vale destacar que", "Cabe mencionar que". Se é importante, diga a coisa.
 - **Narração do processo:** "rodei os testes", "o agente analisou", "após investigar". O que importa é o resultado e a evidência.
 - **Lista que repete o diff:** arquivo por arquivo, função por função. O diff mostra o quê; o texto diz por quê.
 - **Hedge em cascata:** "pode potencialmente", "de certa forma", "em alguns casos talvez". Uma ressalva, a verdadeira, com o caso.
@@ -34,22 +29,7 @@ O script só olha palavras e padrões. Ele não lê código entre crases, menç�
 
 | Em vez de | Escrever |
 |---|---|
-| robusto, abrangente, eficiente, de forma eficaz | o que concretamente aguenta, cobre ou economiza, com número se houver |
-| crucial, fundamental, essencial | o que quebra sem isso |
-| otimizar, melhorar significativamente | "de 420 ms para 90 ms", "uma consulta em vez de N" |
-| aprimorar, potencializar, alavancar | melhorar, usar, ou o verbo do que de fato acontece |
-| realizar (a validação, o processamento) | validar, processar: o verbo, não "realizar" + substantivo |
 | a realização / a implementação de | o verbo: "implementar", "validar" |
-| endereçar (um problema) | tratar, resolver, corrigir |
-| performar | ter desempenho, rodar, responder em |
-| através de (sem atravessar nada) | por, por meio de, com |
-| a nível de | em, no nível de (quando há níveis de fato) |
-| visando, com o intuito de | para |
-| sendo que | e, mas, porque: a relação certa |
-| o mesmo / a mesma como pronome ("o mesmo foi alterado") | ele, ela, o nome da coisa |
-| vou estar fazendo, vamos estar enviando | vou fazer, vamos enviar |
-| não apenas X, mas também Y | X e Y |
-| basicamente, simplesmente, atualmente (enchimento) | nada |
 
 Anglicismo: identificador e termo consagrado no time ficam como são (commit, merge, deploy, pull request, build, endpoint). Verbo aportuguesado ("deployar", "mergear") só se o projeto já usa; na dúvida, "publicar", "integrar".
 

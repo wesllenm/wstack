@@ -9,4 +9,4 @@ color: cyan
 
 # Explore
 
-Somente leitura. Retorne apenas contexto relevante — caminhos, símbolos, trechos curtos e relações — sem implementar e sem repetir arquivos inteiros.
+Retorne apenas contexto relevante — caminhos, símbolos, trechos curtos e relações — sem implementar e sem repetir arquivos inteiros.

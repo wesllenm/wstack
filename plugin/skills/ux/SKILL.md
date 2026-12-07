@@ -8,10 +8,6 @@ description: >
 
 # UX
 
-## Objetivo
-
-O usuário sempre sabe o que está acontecendo, o que fazer em seguida e como se recuperar de um erro.
-
 ## Quando aplicar
 
 Tela nova ou alterada, fluxo de formulário (cadastro, upload), fila de trabalho ou de aprovações, ação destrutiva, mensagem de erro, estado vazio. Só nas jornadas dentro do escopo; não redesenhar o produto.
@@ -36,28 +32,17 @@ Aprovação não é destrutiva, mas registra autoria: mostrar quem está aprovan
 
 ### Feedback
 
-- Toda ação tem resposta visível: carregando, sucesso ou erro. [UX-02]
-- Botão de envio desabilitado durante o processamento, para evitar envio duplo. [UX-02]
+- Carregando, sucesso e erro visíveis; envio desabilitado durante o processamento. [UX-02]
 - Estados de carregamento, vazio e erro definidos para cada lista ou painel. [UX-03]
 
 ### Mensagens de erro
 
-- Dizem o que aconteceu e o que fazer, na linguagem do usuário. [UX-04]
-- Erro de campo aparece junto do campo; erro geral aparece no topo do formulário.
 - Nunca mostrar mensagem técnica, código de exceção ou stack trace (mapear o `code` do Problem Details para texto). [UX-04]
 - Preservar o que o usuário digitou quando o envio falhar. [UX-04]
-
-### Prevenção
-
-Validar enquanto o usuário preenche quando a regra for conhecida no cliente; o servidor valida sempre de novo.
 
 ## Greenfield
 
 Definir os componentes de diálogo de confirmação, toast e estado vazio uma vez e reutilizá-los.
-
-## Brownfield
-
-Seguir os componentes e padrões visuais existentes. Não redesenhar telas fora do escopo.
 
 ## Restrições e cuidados
 
@@ -73,8 +58,5 @@ Telas internas de diagnóstico podem ter UX mínima.
 
 ## Checklist de saída
 
-- [ ] ações destrutivas com confirmação que nomeia objeto e consequência;
-- [ ] feedback de carregamento, sucesso e erro;
-- [ ] estados vazio e de erro definidos;
-- [ ] mensagens acionáveis e sem detalhe técnico;
-- [ ] dados do formulário preservados em caso de falha.
+- [ ] confirmação destrutiva com objeto e consequência;
+- [ ] feedback e estados definidos; erro acionável que preserva o formulário.

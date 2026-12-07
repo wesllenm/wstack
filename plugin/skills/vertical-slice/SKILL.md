@@ -25,7 +25,7 @@ Toda feature nova em qualquer projeto de `src/`.
   - **Service** (uma por caso de uso): orquestra (carrega o agregado pelo repositório, chama o comando de domínio, chama a UoW uma vez, usa outras portas, como storage e workflow). A regra de negócio fica no agregado (ex.: `Order`), não na service. Não referencia EF Core, Npgsql nem `Infrastructure.Persistence`.
   - **Repositório por agregado raiz**: interface em `Common/<Agregado>/I<Agregado>Repository`, implementação em `Infrastructure/Persistence/Repositories/`. Métodos de intenção, sem `SaveChanges*`, sem dependência de `Features`. **Sem repositório genérico de CRUD** (`Update`/`ExecuteUpdate` genéricos contornam outbox, triggers e token de versão; `IQueryable` vaza).
   - **Unit of Work**: porta `IUnitOfWork` em `Common/Persistence/` (implementada pelo `<App>DbContext`), chamada só pela service; traduz concorrência, unicidade e commit incerto para exceções de aplicação (`Common/Persistence/`).
-- Consultas de leitura (telas, relatórios, métricas) são classes separadas, com projeção e `AsNoTracking`, sem repositório: interface (e os tipos que ela devolve) em `Common/<Agregado>/`, implementação em `Infrastructure/Persistence/Queries/`: a infraestrutura não depende de `Features`.
+- Leitura (telas, relatórios): classe separada com projeção e `AsNoTracking`, sem repositório; interface e tipos em `Common/<Agregado>/`, implementação em `Infrastructure/Persistence/Queries/`.
 - Um slice não chama o handler de outro slice. Comunicação entre features por evento ou por módulo compartilhado explícito. [ARQ-02]
 - Regras de arquitetura garantidas por NetArchTest/ArchUnitNET em `tests/<App>.ArchitectureTests` (slices não se referenciam; domínio não depende de infraestrutura; controller sem EF/repositório; service sem EF/Npgsql/`Infrastructure.Persistence`; repositório sem `SaveChanges*` e sem `Features`), sem lista de exceções. [ARQ-04]
 
@@ -61,8 +61,6 @@ Workflows duráveis (ex.: Dapr Workflow) orquestram vários slices por desenho: 
 
 ## Checklist de saída
 
-- [ ] feature contida no próprio slice;
-- [ ] controller fino, service sem EF, repositório por agregado sem `SaveChanges`;
-- [ ] nenhuma abstração criada para um único uso (o repositório por agregado e a UoW fazem parte do desenho padrão); [ARQ-03]
-- [ ] nenhum slice chamando o interior de outro;
+- [ ] slice contido e isolado; controller fino, service sem EF;
+- [ ] nenhuma abstração de uso único; [ARQ-03]
 - [ ] testes de arquitetura verdes.

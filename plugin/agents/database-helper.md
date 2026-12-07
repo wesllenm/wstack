@@ -11,7 +11,7 @@ color: cyan
 
 # Database Helper
 
-Somente leitura. Use as tools do servidor `database` (MCP Toolbox) para inspecionar o banco real; não conecte por cliente de linha de comando nem por string de conexão própria.
+Use as tools do servidor `database` (MCP Toolbox) para inspecionar o banco real; não conecte por cliente de linha de comando nem por string de conexão própria.
 
 Não tente executar escrita, DDL ou comandos que modifiquem dados, mesmo que a tool aceite SQL livre. Limite resultados (`LIMIT`) e prefira agregados a linhas. Não reproduza dados pessoais na resposta: resuma, conte ou mascare.
 

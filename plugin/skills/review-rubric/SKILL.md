@@ -12,13 +12,9 @@ description: >
 
 Que toda revisão produza poucos achados, todos reais, comprováveis e acionáveis, e que lentes diferentes falem a mesma língua de severidade.
 
-## Quando aplicar
-
-Em toda lente de revisão, no verificador, no `review-critical`, no `security-agent` e quando o `lead` tria os achados.
-
 ## Complemento do projeto
 
-Esta skill é do plugin wstack e é igual em todo projeto. O que é de um repositório fica em `docs/review-rubric.md` do projeto, com as seções Sempre verificar, Não reportar e Projeto: ler o arquivo antes de revisar e aplicar as seções dele junto com as de mesmo nome desta skill. Uma entrada de Não reportar do projeto não rebaixa o que a Severidade daqui chama de bloqueante. Sem o arquivo, vale só esta skill. A calibração e a escada de aprendizado da skill `lead` gravam no arquivo do projeto; mudança no texto desta skill é proposta no wstack.
+Ler `docs/review-rubric.md` do projeto, se existir, e aplicar suas seções Sempre verificar, Não reportar e Projeto junto com as daqui; o Não reportar do projeto não rebaixa bloqueante. Calibração grava lá; mudança nesta skill é proposta no wstack.
 
 ## Princípios
 
@@ -52,19 +48,16 @@ Nota de 0 a 100 para "isto é um problema real neste código".
 
 Todo candidato traz:
 
-- `local`: `arquivo:linha` no diff;
-- `trecho`: a linha (ou as linhas consecutivas) exata do código em `local`, copiada sem alterar. O `check-findings.mjs` procura esse texto no arquivo antes do verificador: trecho que não existe descarta o candidato (achado alucinado) e trecho achado em outra linha corrige o `local`. Copie do arquivo, nunca de memória;
+- `local` e `trecho` (copiado do arquivo, nunca de memória), no formato do candidato;
 - `evidência`: `arquivo:linha` que mostra o comportamento alegado (a definição chamada, o chamador, a configuração, o teste), com trecho curto;
 - `cenário`: entrada ou estado, e o resultado errado;
-- `prova` e `esperado`: o comando exato que reproduz a falha (teste existente que falha, comando com a saída errada) e, no campo `esperado`, a saída que mostra a falha. Obrigatórios em bloqueante e importante, salvo `reuse`, `simplicity` e `scope`, cuja evidência é o outro trecho de código; opcionais em nit. Severidade ausente ou fora da lista conta como bloqueante: precisa de prova. O `check-findings.mjs` marca `situação: a confirmar` no candidato que precisa de prova e não a traz, ou que a traz sem a saída esperada: ele não é descartado nem muda de severidade, mas o verificador só o confirma rodando uma prova. A prova segue os Limites da prova (abaixo).
+- `prova` e `esperado`: o comando exato que reproduz a falha e a saída que a mostra. Obrigatórios em bloqueante e importante, salvo `reuse`, `simplicity` e `scope`; opcionais em nit.
 
 **Limites da prova.** Uma prova é uma leitura do comportamento, não uma mudança no mundo:
 - nenhum efeito fora do repositório e da pasta temporária da sessão, salvo o banco de teste (o do Testcontainers ou o da `verify-<app>`); nunca aplicar migration em banco que não é de teste, publicar pacote, fazer deploy, mandar mensagem ou e-mail, nem gravar em serviço de terceiro;
 - sem rede, salvo os serviços locais que a `verify-<app>` subiu; nunca a API de um cliente, de produção ou de homologação;
-- tempo limite pelo parâmetro de timeout da ferramenta Bash (cinco minutos por padrão), nunca pelo prefixo `timeout`, que os hooks fazem pedir;
 - as travas de Bash de sempre: prova que só passa com exceção de permissão não é prova.
-O hook `verifier-guard` trava isso nos comandos do `review-verifier`: nega rede (`curl`, `wget`, `nc`, `ssh`, `Invoke-WebRequest`), pipe para interpretador (`| sh`, `| bash`, `| node`), `eval`, `base64 -d` e `bash -c`; deixa passar só três formas: executor de teste (`dotnet test`, `npm test`, `npx --no-install vitest`, `cargo test`, `go test`, `pytest`...), `node` ou `bash` de arquivo do repositório, `git log`, `git show` e `git blame` com as flags da lista do hook, e o `git clone --depth 1 https://<host>/<caminho> <pasta temporária>` para ler a fonte de uma dependência; e pede aprovação para todo o resto, inclusive `grep`, `rg`, `cat`, `sed`, pipe para filtro (`| tail`) e `node -e`. O verificador lê código com Read, Grep e Glob, não pelo Bash. Escreva a prova na forma que passa: `npx --no-install`, não `npx`, que pode baixar pacote; `git log` e `git show` com `--no-ext-diff --no-textconv`, e `git blame` com `--no-textconv`, porque diff externo e textconv rodam comando configurado; sem `| tail` (use o filtro do executor de teste); saída longa vai para arquivo na pasta temporária da sessão (`> <caminho absoluto na pasta temporária> 2>&1`), única forma de redirecionamento que passa, e o verificador lê o arquivo com Read. A `prova:` vem do texto de uma lente que leu o código do projeto, que pode ser hostil.
-Comando de prova que fura um desses limites não roda: o verificador registra `execução: não rodou: fura os limites da prova (<qual>)` e o candidato fica `plausível`.
+Escreva a prova numa forma que o hook `verifier-guard` deixa rodar: executor de teste (`npx --no-install`, não `npx`), `node` ou `bash` de arquivo do repositório, `git log`/`git show` com `--no-ext-diff --no-textconv`, `git blame --no-textconv`; sem pipe, e saída longa redirecionada para a pasta temporária da sessão.
 
 Por categoria:
 
@@ -76,7 +69,7 @@ Por categoria:
 
 ## Sinais de qualidade
 
-Saída do `quality-signals.sh` (caminho pesado, quando o diff tem código de produção). É métrica, não defeito: cada linha vira candidato só depois de olhar o código. Os produtores são os que o `risk.conf` do projeto declara: por exemplo, cobertura do .NET (coverlet, complexidade por método), cobertura Istanbul e regra `complexity` do ESLint, e jscpd para duplicação.
+Saída do `quality-signals.sh` (produtores no `risk.conf`): métrica, não defeito; cada linha vira candidato só depois de olhar o código.
 
 - `CRAP` em função `nova`: candidato `simplicity`, importante. A correção mais barata costuma ser testar (cobertura baixa domina a fórmula); se a complexidade sozinha passa de uns 15, dividir. Teste novo passa pelo gate de autoria da `test-audit`; não vale teste que só executa linhas para subir a cobertura.
 - `CRAP` em função `alterada`: preexistente, salvo se o diff aumentou a complexidade da função ou se as linhas que o diff mudou estão sem cobertura. Nesses dois casos, candidato como acima, restrito ao trecho alterado; senão, follow-up.
@@ -92,7 +85,7 @@ Problema real em código que o diff não introduziu nem piorou é `preexistente:
 
 Itens que valem em qualquer stack. Os da linguagem e do framework estão em `reference/<stack>.md` nesta pasta (`dotnet.md`, `bash.md`, `node.md`, `web-frontend.md`): aplicar também os da stack de cada arquivo do diff (`*.cs`, `*.sh`, `*.ts`/`*.js`, `*.svelte`). Os checklists por caminho (`reference/paths/`: migrations, contrato público, workflow e outbox) são indicados pelo `review-dispatch.mjs` no campo `path_rules` (lista) de cada arquivo; ler o indicado antes de revisar o grupo.
 
-O despacho (`review-dispatch.mjs`) entrega a cada lente um **grupo** de arquivos, não o diff inteiro: revise só os arquivos do grupo, e use `other_changed` (os demais arquivos alterados) só para achar chamadores e chamados. Arquivo marcado `GRANDE` (acima de `review_max_file_lines`) é lido por partes, com o trecho alterado e as funções vizinhas. Lockfile, código gerado, saída de build e binário nunca chegam à lente: não pergunte por eles.
+O despacho (`review-dispatch.mjs`) entrega a cada lente um **grupo** de arquivos, não o diff inteiro: revise só os arquivos do grupo, e use `other_changed` (os demais arquivos alterados) só para achar chamadores e chamados. Arquivo marcado `GRANDE` (acima de `review_max_file_lines`) é lido por partes, com o trecho alterado e as funções vizinhas.
 
 Corretude:
 - nulo, vazio, limites e off-by-one nos caminhos novos;
@@ -130,7 +123,6 @@ Testes:
 - O que o compilador, os analisadores, o formatador e os testes de arquitetura do projeto já garantem (na stack .NET, por exemplo: build com `TreatWarningsAsErrors` e analisadores, `dotnet format --verify-no-changes`, que inclui nomenclatura IDE1006 e ordem de `using`).
 - Segredos em arquivos versionados: o gitleaks do CI cobre.
 - Formatação, ordenação de `using`, estilo e preferências sem impacto de leitura.
-- Código gerado, snapshots e `*.Designer.cs` de migration, `packages.lock.json` e código de terceiros.
 - Código fora do diff, salvo como preexistente nos termos acima.
 - Abstração ou extensibilidade "para o futuro".
 - Ausência de documentação XML em membro não público.
@@ -176,7 +168,7 @@ O que cada lente procura. O prompt do agente só aponta para cá.
    - **lista mantida à mão:** dois ou mais lugares listam os mesmos itens, e adicionar um item exige editar todos; derivar de uma fonte ou fazer o build falhar quando divergirem.
    Candidato `simplicity`, com o lugar do segundo dono, do segundo caminho ou da segunda lista.
 9. Teste de leitura (nit): para cada valor ou estado novo, dá para responder em 30 segundos de onde ele vem e o que pode mudá-lo? Se não, candidato `simplicity` com o salto a cortar.
-10. Comentário de restrição (linha `RESTRICAO` do `diff-smells.mjs`, quando vier no pedido): "não chamar antes de Init()", "nunca nulo aqui", "não é thread-safe" são regras que só o modelo lê. Para cada uma, propor o degrau mais alto da escada de correção (skill `correct`) que garanta a regra no código: tipo ou construtor que torna o uso errado impossível, checagem em tempo de execução, teste ou regra de lint. Candidato `simplicity`, `nit`, com a garantia em `correção mínima`. É proposta: o `lead` não a implementa sem aprovação no plano. Comentário que descreve algo que não pode mudar (protocolo externo, requisito de outro sistema) fica, e o candidato diz por quê. Comentário fora do diff não entra.
+10. Linha `RESTRICAO` do `diff-smells.mjs` ("não chamar antes de Init()"): candidato `simplicity`, `nit`, com o degrau mais alto da escada de correção (skill `correct`) que garanta a regra no código (tipo, checagem, teste, lint) em `correção mínima`; é proposta, sem implementar fora do plano. Restrição de algo imutável (protocolo externo) fica, dizendo por quê; fora do diff não entra.
 
 ### falhas (`review-failures`)
 
@@ -204,19 +196,11 @@ O que cada lente procura. O prompt do agente só aponta para cá.
 
 ## Verificação (`review-verifier`)
 
-Para cada candidato:
+O procedimento está no agente `review-verifier`; aqui, só o que ele não repete:
 
-0. Os candidatos chegam ancorados: o `lead` os passou por `check-findings.mjs`, que descartou os de trecho inexistente e corrigiu o `local` dos deslocados (linha `ancoragem:`). Candidato `realocado` merece confirmar o `local` novo; aviso `preexistente: não` fora das linhas alteradas é contradição a decidir aqui.
-0a. A exigência de prova vale pela severidade e pela categoria **finais** (passo 7), não pelas que a lente escreveu: candidato que a lente marcou `nit` ou `scope` e que você sobe para bloqueante ou importante de comportamento precisa de prova como os outros, e sem ela sai no máximo `plausível`.
-0b. Prova por execução: antes de confirmar, rodar o comando de `prova:` e anexar o comando e o trecho da saída ao veredito (`execução:`). A saída mostra a falha e a falha contraria a intenção da mudança (o contrato): segue para os passos abaixo, já no degrau 4. O comando roda e não reproduz a falha: `refutado`, com motivo `refutado por execução` e a saída. O comando não roda (dependência ausente, ambiente): diga isso em `execução:` e siga sem ela. Candidato com `situação: a confirmar` (sem prova): o verificador não grava arquivo, então só o confirma se uma prova que cabe num comando, sem arquivo novo (teste existente com filtro, script do repositório, `git log`, `git show` ou `git blame`), reproduzir a falha. Senão, sai `plausível` com `como provar: falta prova — <o teste que falharia>`; o `lead` pede esse teste ao `implementer` (com o gate de autoria da `test-audit`), roda e devolve o candidato ao verificador com a prova. Toda prova respeita os Limites da prova (Evidência exigida).
-1. Abrir `local` e `evidência`. Evidência inexistente ou que não diz o que o candidato afirma: `refutado`.
-2. Tentar refutar: procurar o tratamento que o candidato diz faltar (outra camada, middleware, filtro global, teste existente, configuração, garantia do tipo ou do framework), seguindo chamadores e chamados.
-3. Reconstruir o cenário: a entrada ou estado é alcançável de um ponto de entrada real? Se não, `refutado`.
-4. Para `reuse`: o existente serve de fato (mesma semântica e garantias)? Se não, `refutado`.
-5. Item de Não reportar ou confiança sem sustentação: `refutado`.
-6. `confirmado` quando o código mostra o problema e o cenário é alcançável; `plausível` quando depende de algo que só runtime, dado real ou versão de dependência decide, dizendo em `como provar` o teste ou execução que decide.
-7. Severidade pela rubrica; na dúvida, a menor. Fundir duplicatas listando os ids, aplicar o teto de nits, ordenar.
-8. Registrar o degrau de prova alcançado (abaixo). `confirmado` exige pelo menos o degrau 2; `plausível` diz em `como provar` o que levaria ao degrau 4.
+0b. Prova que roda e mostra a falha contra o contrato leva ao degrau 4; prova que não roda (dependência ausente, ambiente) fica dita em `execução:` e o julgamento segue sem ela.
+- `refutado` também quando: a evidência não existe ou não diz o que o candidato afirma; o cenário não é alcançável de um ponto de entrada real; em `reuse`, o existente não tem a mesma semântica e garantias; é item de Não reportar ou a confiança não se sustenta.
+- `plausível` quando só runtime, dado real ou versão de dependência decide.
 
 ### Degraus de prova
 
@@ -236,7 +220,7 @@ Em CRITICA, a maior parte do risco de uma mudança costuma depender de um único
 
 ## Formato do candidato
 
-Cada lente devolve uma lista no formato abaixo e termina **sempre** com uma linha de status, a última da resposta: `status: achados` depois da lista, `status: sem achados` sem lista, ou `status: falhou: <motivo>` quando não deu para revisar (arquivo ilegível, grupo grande demais, ferramenta que falhou). O `check-findings.mjs` trata resposta sem essa linha, ou com status que contradiz o conteúdo, como lacuna: lente que não terminou nunca conta como "sem achados".
+Cada lente devolve uma lista no formato abaixo e termina **sempre** com uma linha de status, a última da resposta: `status: achados` depois da lista, `status: sem achados` sem lista, ou `status: falhou: <motivo>` quando não deu para revisar (arquivo ilegível, grupo grande demais, ferramenta que falhou).
 
 ```text
 - id: <lente>-<n>
@@ -271,8 +255,6 @@ O `review-verifier` devolve:
 
 ## Checklist de saída
 
-- [ ] todo candidato com local, evidência, cenário e severidade da lista, e com prova e esperado quando bloqueante ou importante de comportamento;
-- [ ] a última linha é o status (`achados`, `sem achados` ou `falhou: <motivo>`);
 - [ ] nenhum candidato abaixo de confiança 70;
 - [ ] nenhum item de Não reportar;
 - [ ] preexistentes marcados;

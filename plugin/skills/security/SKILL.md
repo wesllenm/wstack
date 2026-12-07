@@ -41,13 +41,6 @@ Sempre que o diff tocar uma das superfícies abaixo.
 - Criptografar em repouso quando sensível [PRV-02]
 - Definir tempo de retenção (arquivos, logs, rastreio de LLM) [PRV-03]
 
-## Princípios
-
-- Least privilege: permissão mínima necessária
-- Fail secure: erro deve negar acesso, não concedê-lo [SEC-01]
-- Validar server-side — nunca confiar no client
-- Defense in depth: múltiplas camadas
-
 ## Greenfield
 
 Autorização por política nomeada desde o primeiro endpoint; varredura de segredos e dependências no CI desde o primeiro PR.
@@ -74,7 +67,5 @@ Não aplicar para endpoints internos sem autenticação por design (health check
 
 ## Checklist de saída
 
-- [ ] superfícies tocadas verificadas;
-- [ ] nenhum segredo ou dado pessoal em código, log, prompt ou arquivo gerado;
-- [ ] conteúdo do negócio tratado como dado;
-- [ ] testes de negação presentes.
+- [ ] superfícies verificadas; nada sensível exposto;
+- [ ] negócio como dado; testes de negação.

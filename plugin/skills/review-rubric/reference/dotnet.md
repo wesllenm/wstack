@@ -23,10 +23,6 @@ Observabilidade:
 
 Performance (categorias do diff): contagem de comandos e de chamadas nos testes; `bench-compare.sh` quando houver `quente:` (skill `performance`).
 
-Camada determinística de referência (o `lead` e o `risk.conf` são donos; aqui só o que a revisão assume):
-- build com `TreatWarningsAsErrors`, `AnalysisLevel` recomendado e `EnforceCodeStyleInBuild`; `dotnet format --verify-no-changes`; `<App>.ArchitectureTests`; `dotnet list <App>.slnx package --vulnerable --include-transitive`; gitleaks no CI. Stryker.NET quando o projeto o configurar; sem ferramenta local, não há mutante para triar.
-- `SonarAnalyzer.CSharp` (licença SSAL) e `Meziantou.Analyzer` só entram por decisão do projeto em `docs/decisions.md`, o segundo com perfil enxuto e depois de limpar o residual: não cobrar do revisor o que esses analisadores cobririam.
-- Sinais de qualidade (`quality-signals.sh`): produtor `cobertura` com `coverlet.collector` sobre o filtro da suíte rápida (`Category!=Integration&Category!=E2E`), mais `jscpd` com `--format csharp`; async aparece com o nome do método. Linha no `risk.conf` é decisão do `lead`.
-- Em `ask`: `.editorconfig`, `Directory.Build.props`, `GlobalSuppressions.cs`, `*.ruleset` e os projetos de teste de arquitetura.
+Camada determinística que a revisão assume (dona: `risk.conf`): build com `TreatWarningsAsErrors` e analisadores, `dotnet format --verify-no-changes`, testes de arquitetura, pacotes vulneráveis, gitleaks; Stryker.NET, Sonar e Meziantou só se o projeto adotar (sem mutante, nada a triar); sinais por coverlet e `jscpd --format csharp`. Em `ask`: `.editorconfig`, `Directory.Build.props`, `GlobalSuppressions.cs`, `*.ruleset`, testes de arquitetura.
 
 Não é achado (o analisador, o formatador ou o contrato já cobrem): `var` vs tipo explícito, ordem de `using`, nomenclatura (IDE1006), `ConfigureAwait(false)` em código de aplicação ASP.NET, XML doc em membro não público, `record` vs `class` por gosto, `sealed` ausente sem uso medido.

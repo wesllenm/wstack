@@ -4,12 +4,7 @@ Para comportamento que só aparece com o processo rodando: vazamento de memória
 
 Sem diff de produção não há classificação nem commit de código. Instrumentação temporária vive na pasta temporária da sessão ou numa worktree descartável, e sai na limpeza (`limpeza.md`).
 
-1. **Capturar um sinal do processo rodando**, o mais barato que responde à pergunta, e guardar comando e arquivo na pasta temporária da sessão. Em .NET:
-   - `dotnet-counters monitor` (ou `collect`) para GC, alocação, thread pool, exceções e contadores do ASP.NET;
-   - `dotnet-trace collect` para CPU e eventos (perfil de amostragem, `--profile cpu-sampling`);
-   - `dotnet-dump collect` e `dotnet-dump analyze` (`dumpheap -stat`, `gcroot`, `clrstack -all`, `syncblk`) para memória e travamento;
-   - logs estruturados e traces do OpenTelemetry ou do Application Insights, pelo correlation id (skill `observability`).
-   Em outra stack, o equivalente: perfil de CPU, heap snapshot, dump de threads, traces.
+1. **Capturar o sinal mais barato do processo rodando** que responde à pergunta, com comando e arquivo na pasta temporária. Em .NET: `dotnet-counters` (GC, thread pool, exceções), `dotnet-trace --profile cpu-sampling` (CPU), `dotnet-dump analyze` (`dumpheap -stat`, `gcroot`, `clrstack -all`, `syncblk`), traces pelo correlation id (skill `observability`); em outra stack, o equivalente.
 2. **Reduzir o artefato ao achado principal.** Dump, trace e log grandes são analisados por um subagente (`performance-agent`), que lê o arquivo e devolve só o achado: o tipo que mais cresce e quem o segura, a pilha que domina a CPU, a thread bloqueada e o que ela espera. O artefato não entra no contexto principal.
 3. **Provar o mecanismo** com instrumentação temporária (log, contador, evento no ponto suspeito) ou uma reprodução controlada (carga, sequência de chamadas, falha injetada) que faz o sinal aparecer e sumir sob comando. Sinal que não se reproduz fica como hipótese, com o rótulo `palpite` ou `inferida` da escada da `review-rubric`.
 4. **Mapear para o código:** arquivo, símbolo e a linha que aloca, bloqueia ou agenda, com `arquivo:linha` aberto, e o caminho do ponto de entrada até ela.

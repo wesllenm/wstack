@@ -8,24 +8,11 @@ description: >
 
 # Event-Driven
 
-## Objetivo
-
-Processamento assíncrono que não perde o que importa e não duplica efeito.
-
-## Quando aplicar
-
-Integração assíncrona, publicação ou consumo de mensagens, jobs em fila, fluxos de longa duração.
-
 ## Quando não aplicar
 
 Não introduzir mensageria para transação simples dentro de um único serviço sem benefício concreto (desacoplamento real, absorção de pico, integração lenta). Fluxo de longa duração com etapas encadeadas sobre a mesma entidade é **workflow** (motor de workflow durável), não coreografia de eventos.
 
 ## Padrões
-
-### Evento ou comando
-
-- Evento: fato passado, nome no passado (`OrderPlaced`, `PaymentConfirmed`), publicado sem saber quem consome.
-- Comando: pedido a um destinatário específico (`SendInvoice`), nome no imperativo.
 
 ### Mensageria
 
@@ -62,10 +49,6 @@ Só quando um fluxo atravessa serviços e precisa de compensação. Com motor de
 
 Broker e componentes de mensageria declarados na orquestração local do projeto (ex.: componentes Dapr no AppHost do Aspire).
 
-## Brownfield
-
-Seguir o broker, as convenções de nome e o formato de envelope existentes. Não introduzir outbox em eventos não críticos só por consistência.
-
 ## Restrições e cuidados
 
 Webhook de entrada não processa síncrono: valida assinatura, grava (idempotente) e publica. [SEC-08]
@@ -82,8 +65,6 @@ Notificações em tempo real do frontend (ex.: SignalR) são best-effort e não 
 
 ## Checklist de saída
 
-- [ ] evento classificado como crítico ou não crítico;
-- [ ] outbox nos críticos;
-- [ ] consumidor idempotente;
-- [ ] retry limitado e DLQ;
-- [ ] payload compatível com a versão anterior e sem dados pessoais.
+- [ ] crítico classificado, com outbox;
+- [ ] consumidor idempotente, retry e DLQ;
+- [ ] payload compatível e sem dados pessoais.

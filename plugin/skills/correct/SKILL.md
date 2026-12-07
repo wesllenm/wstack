@@ -13,7 +13,7 @@ argument-hint: <a correção, nas palavras do desenvolvedor> | historico
 
 ## Por quê
 
-A escada de correção da skill `lead` (seção Aprendizado) promove já na primeira vez o que o desenvolvedor precisou apontar: a atenção dele é o recurso que não escala. Mas o passo Aprendizado só roda no fim da tarefa, e a correção feita no meio se perde numa compactação, num reinício da VM ou numa interrupção. Esta skill grava a correção no momento em que ela acontece e deixa a escolha do degrau pronta para o fim da tarefa.
+A escada de correção da `lead` (seção Aprendizado) promove já na primeira vez o que o desenvolvedor apontou, mas só roda no fim da tarefa; a correção do meio se perde numa compactação ou interrupção. Esta skill grava na hora e deixa o degrau pronto.
 
 ## O que conta como correção
 
@@ -41,7 +41,7 @@ Não conta: resposta a uma pergunta do plano, decisão nova de produto (é mudan
 
    `- AAAA-MM-DD — <fato> — ocorrência: primeira | ignorada (<onde está>) | repetida (<onde ficou>) — degrau: N (<destino>) — estado: aplicado | proposta`
 
-   O `SESSION.md` é arquivo de aprendizado para o gate do Stop (gravar nele não dispara build) e sobrevive à compactação.
+   O `SESSION.md` sobrevive à compactação.
 6. **Aplicar o que pode ser aplicado agora.** Degraus 3 a 5 em arquivo do projeto são adição pequena de texto: fazer na hora e marcar `aplicado`. Degraus 1 e 2, mudança em hook ou `settings.json`, e qualquer texto de skill, agente ou hook do plugin wstack ficam como `proposta` e vão para o relatório, para aprovação (seção Aprendizado da `lead`). Ao aplicar um degrau 1 ou 2 já aprovado, rodar a checagem nova contra o caso que motivou a correção e ver que ela falha nele.
 7. **Responder em até três linhas**, sem repetir a explicação do desenvolvedor:
 

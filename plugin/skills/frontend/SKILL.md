@@ -8,10 +8,6 @@ description: >
 
 # Frontend
 
-## Objetivo
-
-Interfaces acessíveis, responsivas e consistentes com o resto do produto.
-
 ## Quando aplicar
 
 Qualquer mudança no código de frontend do projeto.
@@ -35,19 +31,10 @@ Independentemente da meta, sempre:
 - Autenticação por BFF com cookie `HttpOnly`, sem token no navegador e com proteção contra CSRF no cookie de sessão (ex.: SvelteKit como SPA estática com `adapter-static`, servida pela API .NET). [SEC-10]
 - Com Svelte 5, runes (`$state`, `$derived`, `$props`); TypeScript estrito.
 - Seguir a biblioteca de componentes e o gerenciamento de estado que o projeto já usa; não introduzir novos sem aprovação. [FE-03]
-- Estado no nível mais baixo possível; estado de servidor separado de estado de interface.
 - Tempo real (ex.: `@microsoft/signalr`) com reconexão automática e indicação visual de desconexão.
 - Formulários com validação no cliente para feedback e sempre revalidados no servidor. [FE-04]
 - Layout responsivo nas larguras suportadas pelo projeto (ex.: desktop ≥ 1280px, tablet ≥ 768px).
 - Evitar requisições em cascata e renderizações desnecessárias em listas grandes (listas longas paginadas por cursor).
-
-## Greenfield
-
-Escolha de biblioteca de componentes é decisão a registrar em `docs/decisions.md` na primeira tela.
-
-## Brownfield
-
-Seguir os componentes existentes mesmo quando outra abordagem parecer melhor; divergências vão para `docs/decisions.md`.
 
 ## Restrições e cuidados
 
@@ -63,8 +50,5 @@ Páginas de erro estáticas podem ter interação mínima, mas mantêm semântic
 
 ## Checklist de saída
 
-- [ ] WCAG 2.2 AA cumprida;
-- [ ] teclado, foco e labels verificados;
-- [ ] padrões e bibliotecas existentes respeitados;
-- [ ] responsivo nas larguras suportadas;
-- [ ] nenhum HTML não sanitizado.
+- [ ] meta de acessibilidade, teclado, foco e labels;
+- [ ] bibliotecas existentes, responsivo, HTML sanitizado.
