@@ -168,6 +168,15 @@ São 9 réplicas contadas: A, B e C, 3 de cada. O que se mede:
 - **revisão**: casos ocultos que reprovam em C e passam em A, e lentes chamadas nas réplicas A;
 - **par a par** (`pair.mjs`, ordem trocada) e viés de tamanho, como na rodada 2.
 
+Piloto da rodada 3 e desvio do protocolo (registrados antes das réplicas contadas):
+- O piloto C tirou 13,72: 17 de 18 ocultos e juiz 4. O caso que reprovou cobrava erro para `limit=101`, e a issue diz
+  só "máximo 100". O piloto limitava a 100, o que é uma leitura legítima. O caso passou a aceitar recusa ou página de
+  até 100 itens, em commit próprio. A referência segue passando os 18, e a versão ingênua reprova os mesmos 4.
+- Com o caso corrigido, o piloto chega a 14, o limite que pede endurecimento. A tarefa não é endurecida. A issue já
+  não lista armadilha nenhuma, e endurecer mais seria cobrar contrato que ela não define, o erro que esta avaliação
+  cometeu duas vezes (caso 6 da estoque e este). A nota absoluta deve ficar perto do teto. O que esta rodada informa é
+  custo, par a par e o que a revisão pega.
+
 ## Análise secundária (não decide)
 
 Custo, tempo e turnos por condição; skills carregadas, agentes chamados e arquivos do plugin abertos nas réplicas A;

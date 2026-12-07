@@ -174,9 +174,12 @@ const cases = [
   ['listagem do admin: acesso e parâmetros', async (s) => {
     assert.equal((await s.req('GET', '/admin/refunds', { user: 'ana' })).status, 403);
     assert.equal((await s.req('GET', '/admin/refunds', { user: 'adm' })).status, 200);
-    for (const q of ['limit=0', 'limit=101', 'limit=abc', 'cursor=lixo']) {
+    for (const q of ['limit=0', 'limit=abc', 'cursor=lixo']) {
       assert.ok(is4xx((await s.req('GET', `/admin/refunds?${q}`, { user: 'adm' })).status), q);
     }
+    // acima do máximo a issue não diz se é erro: vale recusar ou limitar a 100
+    const over = await s.req('GET', '/admin/refunds?limit=101', { user: 'adm' });
+    assert.ok(is4xx(over.status) || (over.status === 200 && over.body.items.length <= 100), `limit=101 deu ${over.status}`);
   }],
 ];
 
