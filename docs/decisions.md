@@ -1304,3 +1304,30 @@ piso.
 **Por quê:** num projeto que usa o wstack, quase toda tarefa muda os dois repositórios juntos, e o piso fixo em COMPLEXA
 exigia plano completo e aprovação até para um ajuste pequeno. O padrão continua COMPLEXA, porque código mudando em dois
 repositórios costuma ser mudança de contrato entre eles; o projeto que baixa o piso registra o motivo e renova a data.
+
+## 2026-12-07: ablação do texto do plugin sem corte de skill ou agente
+
+**Decisão:** nenhuma skill e nenhum agente saem do plugin pela ablação de 2026-12-07 (`eval/ablation/`, resultados em
+`eval/ablation/resultados/`). Fica o corte de prosa da auditoria (`docs/auditoria-texto.md`: de 402 KB para 343 KB),
+feito antes das rodadas. O corte pré-registrado mandava apagar o texto cuja condição maior não superasse a menor em 2
+pontos de mediana. Nas duas rodadas isso reprovou tudo, e o desenvolvedor decidiu não aplicar.
+
+**Por quê:** as duas rodadas bateram no teto. A condição sem skills nem agentes (C), só com os hooks e o `CLAUDE.md`
+do projeto, tirou de 14 a 15 de 15 em quatro tarefas pequenas de Node.js, mesmo depois de a rodada 2 tirar da issue a
+lista de armadilhas. Assim nenhuma condição tinha como vencer por 2 pontos. A medida que discriminou apontou o
+contrário:
+- no juiz em pares com ordem trocada, o plugin completo venceu o só-domínio em 17 de 18 pares, com diffs de tamanho
+  parecido;
+- na paginacao, o defeito que passou em 8 de 9 réplicas só foi pego na réplica A que rodou a revisão completa (quatro
+  lentes e o verificador).
+
+O que não foi medido e é o motivo de existir dos agentes:
+- delegação a modelo mais barato (`implementer` e lentes em sonnet; `explore` em haiku): em tarefa pequena o `lead`
+  implementa sozinho e só acrescenta revisão, por isso A custou 1,5 a 2 vezes mais;
+- revisão com contexto limpo numa sessão longa;
+- plano e divisão de tarefa grande.
+
+A rodada 3 (tarefa grande) mede isso.
+
+**Limites:** o juiz é de outro modelo do mesmo fornecedor (só modelos da Anthropic estavam ao alcance), as tarefas são
+pequenas e o caso 6 da estoque cobrou, depois do endurecimento, um contrato que a issue não define.
