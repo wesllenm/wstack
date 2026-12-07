@@ -149,7 +149,7 @@ Os agentes e as skills desta skill são do plugin wstack: na ferramenta Agent, `
   - `review-verifier` confirmar achado bloqueante, ou deixar achado bloqueante como plausível sem conseguir confirmar nem refutar;
   - `implementer` sinalizar incerteza;
 - nível COMPLEXA (muitos arquivos, vários domínios), conceito novo de domínio, integração externa nova ou concorrência, sem nenhum critério acima, não acionam o `review-critical`: o `lead` informa esses pontos às lentes como foco da revisão;
-- `security-agent` para superfícies de segurança (inclui prompt injection, ferramentas de agente, webhooks e tokens de provedor de código);
+- `security-agent` para superfícies de segurança (inclui prompt injection, ferramentas de agente, webhooks e tokens de provedor de código); fora da CRITICA, chamado com `model: sonnet` na ferramenta Agent, e na CRITICA no modelo do agente;
 - `database-reviewer` para mudanças de banco relevantes;
 - `database-helper` para qualquer consulta ao banco real (schema, índices, planos de execução, cardinalidade, estatísticas), via MCP Toolbox. O `lead` não consulta o banco diretamente: delega e recebe só o resumo;
 - diff que cria ou altera acesso a banco: `database-helper` aplica a skill `query-plan`, e o que depende de regra do motor vai ao `database-reviewer` (`revisao.md`, Banco);
@@ -192,7 +192,7 @@ Devolver o ambiente como encontrou, menos o que vai para o commit. No Início, r
 
 ## Delegação
 
-Delegar não é obrigatório: para mudanças pequenas, implementar diretamente custa menos que montar contrato e reconstituir contexto. Delegue quando a tarefa for delimitada, quando o output for verboso ou quando a revisão precisar de contexto independente.
+Em TRIVIAL e SIMPLES, implementar direto custa menos que montar contrato e reconstituir contexto. Em COMPLEXA e CRITICA, a implementação vai ao `implementer` por sprint contract, uma fatia por contrato: o `lead` escreve o esboço e o contrato, integra, roda os gates e revisa, e só edita código para integrar ou corrigir achado pequeno. Implementando sozinho, o `lead` (opus) respondeu por metade do custo de uma tarefa CRITICA medida (`docs/decisions.md`, 2026-12-07). Delegue também quando o output for verboso ou quando a revisão precisar de contexto independente.
 
 Todo subagente parte de contexto zero. O conteúdo do prompt de delegação, a precedência entre convenções do projeto e skills, o modelo de sprint contract, o retorno esperado, o isolamento em worktree e a segunda sessão para tarefa independente estão em `${CLAUDE_PLUGIN_ROOT}/skills/lead/reference/delegacao.md`. Revisores nunca recebem a justificativa do implementer.
 

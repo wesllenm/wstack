@@ -267,6 +267,8 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.57: no projeto com o wstack, o `SessionStart` diz a pasta dos scripts do plugin (`Scripts do plugin: <pasta>`), e
   o modelo do `CLAUDE.md` aponta para essa linha onde cita o `classify-diff.sh`. Projeto com `CLAUDE.md` já gerado:
   trocar a linha do nível de risco pela do modelo.
+- 0.0.58: em COMPLEXA e CRITICA, o `lead` delega a implementação ao `implementer` por sprint contract em vez de
+  implementar sozinho; fora da CRITICA, o `security-agent` roda em sonnet. Medição em `docs/decisions.md`, 2026-12-07.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

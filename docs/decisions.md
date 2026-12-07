@@ -1345,3 +1345,19 @@ e o timeout do gateway; C tratou o retry nas 3 e o timeout em 1; B não tratou n
 empate da nota vem de os testes não cobrirem o que a issue não define, e não de as condições serem equivalentes. A
 revisão foi a única parte que mostrou valor concreto nas três rodadas. A economia prometida pela delegação não apareceu
 porque o `lead` não delegava a implementação. O ajuste está na entrada seguinte.
+
+## 2026-12-07: lead delega a implementação em COMPLEXA e CRITICA
+
+**Decisão:** em COMPLEXA e CRITICA, a implementação vai ao `implementer` (sonnet) por sprint contract, uma fatia por
+contrato. O `lead` escreve o esboço e o contrato, integra, roda os gates e revisa. Em TRIVIAL e SIMPLES ele continua
+implementando direto. Fora da CRITICA, o `security-agent` é chamado com `model: sonnet`; na CRITICA, `security-agent`
+e `review-critical` ficam em opus.
+
+**Por quê:** na rodada 3 da ablação (tarefa reembolso, CRITICA), o `lead` implementou sozinho em opus. Isso deu cerca de
+US$ 1,6 de um total de 3,1 a 3,5 por réplica, contra 1,66 da condição sem plugin. As lentes em opus custaram de 0,75 a
+1,15, e as lentes em sonnet custaram 0,2. Os dois problemas reais que a revisão achou (estorno em dobro no retry e
+timeout do gateway) vieram de lentes em sonnet. Três réplicas não bastam para tirar o opus da CRITICA, onde está o
+risco.
+
+**Como se confere:** três réplicas A da mesma tarefa com o plugin ajustado, comparando custo, uso do `implementer`,
+testes ocultos e a conferência do código. O resultado fica nesta entrada, e se o custo não cair o texto volta.
