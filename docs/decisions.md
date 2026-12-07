@@ -1368,3 +1368,22 @@ custaram 3,54 e 3,76, como antes. As três passaram os 18 testes ocultos, com ju
 contrato, da integração e de mais revisão sem tirar trabalho do opus, e a instrução foi seguida em 1 de 3 réplicas. A
 troca do `security-agent` para sonnet fora da CRITICA não foi medida (a tarefa é CRITICA) e voltou junto. A redução de
 custo do plugin fica sem caminho medido: o que custa é o `lead` em opus e as lentes em opus da CRITICA.
+
+## 2026-12-07: ablação do texto disponível para o projeto que adota o wstack
+
+O que se decidiu: a skill `no-prose` (só por `/no-prose`) e o `scripts/ablation.mjs` levam ao projeto que adota o
+plugin o método das três rodadas acima: impor por código o que dá, e medir o resto do texto por ablação cega com as
+condições A, B por tarefa, C e uma por pedaço de texto sem domínio (`leave_out`). A ideia vem do `/no-prose` do pstack
+e dos controles do `eval.md` dele (controle negativo, leave-one-out, pass^k, piloto, ordem trocada no par a par,
+viés de tamanho); o `eval/ablation/` do wstack continua medindo o texto do próprio plugin.
+
+Por quê: as rodadas mostraram que o que muda o resultado no projeto é o texto dele, não só o do plugin, e que o
+desenho do teste erra fácil. O script fixa no código o que deu errado aqui: teste oculto que cobra contrato que a
+issue não define (estoque, caso 6; reembolso, `limit=101`), juiz par a par que segue o tamanho do diff (17 de 17 na
+rodada 3), placar no teto que não discrimina (as três rodadas), réplica que acha o material da avaliação. O relatório
+acusa teto, viés de tamanho, vazamento e réplica sem isolamento, e a skill manda ler as armadilhas e o código das
+réplicas antes de apagar texto no teto.
+
+O que muda: nada no projeto até ele criar `.claude/ablation.json`. O script fica fora da lista do `script-allow`,
+porque cada réplica é uma sessão paga. O isolamento por namespace de montagem exige root; sem ele, a réplica roda
+marcada no relatório.
