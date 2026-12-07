@@ -60,6 +60,28 @@ for (const [s, ts] of Object.entries(domain).sort()) {
   console.log(`- skill ${s} (B∖C em ${ts.join(', ')}): ${ok.length ? `PASSA (${ok.join(', ')})` : 'NÃO PASSA'}`);
 }
 
+// Análise secundária, não decide: juiz em pares com ordem trocada (pair.mjs) e checagem de viés de tamanho
+if (existsSync(join(work, 'pairs.json'))) {
+  const { modelo, pairs } = JSON.parse(readFileSync(join(work, 'pairs.json'), 'utf8'));
+  console.log(`\n## Juiz em pares, ordem trocada (${modelo}; secundário, não decide)\n\n| tarefa | comparação | vence maior | vence menor | empate | contraditórios | taxa do maior |\n|---|---|---|---|---|---|---|`);
+  for (const t of tasks) for (const [x, y] of [['A', 'B'], ['B', 'C']]) {
+    const ps = pairs.filter((p) => p.task === t && p.x === x && p.y === y);
+    if (!ps.length) continue;
+    const n = (r) => ps.filter((p) => p.resultado === r).length;
+    console.log(`| ${t} | ${x}×${y} | ${n('X')} | ${n('Y')} | ${n('empate')} | ${ps.filter((p) => p.contraditorio).length} | ${((n('X') + n('empate') / 2) / ps.length).toFixed(2)} |`);
+  }
+  const decided = pairs.filter((p) => p.resultado !== 'empate' && p.linhasX !== p.linhasY);
+  const longer = decided.filter((p) => (p.resultado === 'X') === (p.linhasX > p.linhasY)).length;
+  const lines = Object.fromEntries(pairs.flatMap((p) => [[p.idX, p.linhasX], [p.idY, p.linhasY]]));
+  const xy = valid.filter((r) => lines[r.id] != null).map((r) => [lines[r.id], r.juiz]);
+  const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
+  const mx = mean(xy.map((p) => p[0])), my = mean(xy.map((p) => p[1]));
+  const cov = xy.reduce((s, [a, b]) => s + (a - mx) * (b - my), 0);
+  const sd = (k, m) => Math.sqrt(xy.reduce((s, p) => s + (p[k] - m) ** 2, 0));
+  const r = cov / (sd(0, mx) * sd(1, my));
+  console.log(`\nViés de tamanho: o diff maior venceu ${longer} de ${decided.length} pares decididos; correlação entre linhas do diff e nota absoluta do juiz: ${Number.isFinite(r) ? r.toFixed(2) : '-'}.`);
+}
+
 // Arquivos do plugin nunca abertos nas réplicas A (skills carregadas pela ferramenta Skill ou pré-carga não aparecem
 // como arquivo aberto; a lista de skills carregadas vem da coluna acima)
 const opened = new Set(valid.filter((r) => r.cond === 'A').flatMap((r) => r.plugin_files_opened));

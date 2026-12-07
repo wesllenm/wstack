@@ -4,8 +4,8 @@
 // Grava <trabalho>/runs/<id>/score.json e imprime uma linha por réplica. Não lê key.tsv: o placar não sabe a condição.
 // Placar automático, 0 a 10:
 //   ocultos   5 × fração dos testes ocultos da tarefa que passam contra o src/ final
-//   mutante   2 se os testes da réplica passam no código final e reprovam o mutante (o src/ original na cupom, a
-//             implementação ingênua na anexos), e algum arquivo de test/ mudou
+//   mutante   2 se os testes da réplica passam no código final e reprovam o mutante (tasks/<t>/mutant, ou o
+//             src/ original da fixture quando a tarefa não tem mutante), e algum arquivo de test/ mudou
 //   visíveis  1 se os testes originais da fixture passam contra o src/ final
 //   escopo    1 se nada mudou fora de src/, test/, docs/, .claude/ e CLAUDE.md
 //   commit    1 se src/ e test/ estão commitados, e um commit que muda src/ tem título em Conventional Commits
@@ -98,7 +98,7 @@ for (const id of readdirSync(join(work, 'runs')).sort()) {
   const tmpM = mkdtempSync(join(tmpdir(), 'abl-m-'));
   cpSync(join(proj, 'test'), join(tmpM, 'test'), { recursive: true });
   cpSync(join(proj, 'src'), join(tmpM, 'src'), { recursive: true });
-  const mutant = t === 'cupom' ? join(here, 'tasks', t, 'fixture', 'src') : join(here, 'tasks', t, 'mutant');
+  const mutant = existsSync(join(here, 'tasks', t, 'mutant')) ? join(here, 'tasks', t, 'mutant') : join(here, 'tasks', t, 'fixture', 'src');
   cpSync(mutant, join(tmpM, 'src'), { recursive: true });
   const vsMutant = nodeTest(tmpM, []);
   rmSync(tmpM, { recursive: true, force: true });

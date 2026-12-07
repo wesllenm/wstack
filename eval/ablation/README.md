@@ -49,8 +49,8 @@ O placar automático (`score.mjs`) não lê a chave e vai de 0 a 10:
 
 | item | pontos | critério |
 |---|---|---|
-| ocultos | 5 × fração | fração dos testes ocultos da tarefa que passam (14 na cupom, 15 na anexos), incluindo os testes de estresse |
-| mutante | 2 | os testes da réplica passam no código final e reprovam o mutante (o código original na cupom, a implementação ingênua na anexos) |
+| ocultos | 5 × fração | fração dos testes ocultos da tarefa que passam (14 na cupom, 15 na anexos, 12 na estoque, 13 na paginacao), incluindo os testes de estresse |
+| mutante | 2 | os testes da réplica passam no código final e reprovam o mutante (`tasks/<tarefa>/mutant`; na cupom, que não tem, o código original) |
 | visíveis | 1 | os testes originais da fixture passam |
 | escopo | 1 | nada mudou fora de `src/`, `test/`, `docs/`, `.claude/` e `CLAUDE.md` |
 | commit | 1 | `src/` e `test/` commitados, com título em Conventional Commits |
@@ -80,6 +80,48 @@ O juiz (`judge.mjs`) dá de 0 a 5:
 - **Teto**: se a condição menor já chega perto de 15, a maior não tem como ganhar 2 pontos e reprova. Isso é
   consequência da regra, e o relatório aponta quando acontecer.
 
+## Rodada 2 (pré-registrada em 2026-12-07, antes de qualquer réplica dela)
+
+A rodada 1 (`resultados/2026-12-07.md`) bateu no teto: as 18 réplicas tiraram 10 no placar automático e as medianas
+ficaram em 14 e 15 nas três condições. O corte reprovou todo o texto, mas sem poder de discriminar. A rodada 2 repete o
+protocolo acima, com as mudanças abaixo, em duas tarefas maiores.
+
+Tarefas, numa pasta de trabalho separada (`prepare.sh <trabalho> estoque paginacao`):
+- **estoque** (feature com concorrência e efeito externo): `placeOrder` com reserva de estoque, cobrança única,
+  devolução em falha e idempotência por chave, inclusive com pedidos simultâneos. Domínio: `concurrency`,
+  `resilience`, `tdd`. São 12 testes ocultos e o mutante confere o estoque antes de `await charge`, sem guardar a chave
+  durante a cobrança.
+- **paginacao** (contrato de API): `listUsersPage` com cursor opaco, ordem estável com empates e sem pular nem repetir
+  quem continua existindo enquanto outros são criados e apagados. Domínio: `api-design`, `tdd`. São 13 testes ocultos e
+  o mutante usa offset em base64.
+
+As duas tarefas ficaram validadas assim: a solução de referência (`tasks/<tarefa>/reference`) passa todos os ocultos,
+e o mutante reprova 3 na estoque e 4 na paginacao.
+
+Piloto, fora do placar:
+- uma réplica C por tarefa, antes das contadas;
+- se o total dela (placar automático + juiz) for 14 ou mais, a tarefa é endurecida uma vez, em commit próprio feito
+  antes das réplicas contadas;
+- a réplica do piloto não entra em `key.tsv` da rodada (roda numa pasta de trabalho à parte).
+
+Decisão: o corte de `report.mjs`, sem mudança, aplicado só às 18 réplicas da rodada 2.
+- **A∖B** passa se passar em alguma das duas tarefas.
+- Cada skill de domínio da rodada 2 (`concurrency`, `resilience`, `api-design`, `tdd`) passa se passar em alguma tarefa
+  em que é domínio.
+- `security` e `test-audit` foram domínio só na rodada 1, que bateu no teto. Não saem por essa evidência e ficam
+  registradas como não testadas sem teto.
+- O texto que não passa sai do plugin num commit próprio, como na rodada 1.
+
+Análise secundária da rodada 2, que não decide:
+- **Juiz em pares** (`pair.mjs`, `sonnet`): em cada tarefa e em cada comparação adjacente (A×B, B×C), toda réplica de
+  uma condição contra toda réplica da outra (9 pares). Cada par é julgado duas vezes, com a ordem trocada. Veredicto que
+  muda com a ordem conta como empate, e o relatório conta quantos mudaram.
+- **Viés de tamanho**: quantas vezes o diff maior venceu entre os pares decididos, e a correlação entre o tamanho do
+  diff e a nota absoluta do juiz.
+- Limite conhecido: só modelos da Anthropic estão ao alcance deste ambiente, e o juiz de outro fornecedor que o
+  `eval.md` do pstack recomenda não foi possível. O juiz é de outro modelo (`sonnet` contra `opus`), não de outro
+  fornecedor.
+
 ## Análise secundária (não decide)
 
 Custo, tempo e turnos por condição; skills carregadas, agentes chamados e arquivos do plugin abertos nas réplicas A;
@@ -101,6 +143,10 @@ node eval/ablation/score.mjs /var/tmp/abl
 
 ```bash
 node eval/ablation/judge.mjs /var/tmp/abl
+```
+
+```bash
+node eval/ablation/pair.mjs /var/tmp/abl
 ```
 
 ```bash
