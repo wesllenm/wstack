@@ -134,6 +134,40 @@ Análise secundária da rodada 2, que não decide:
   `eval.md` do pstack recomenda não foi possível. O juiz é de outro modelo (`sonnet` contra `opus`), não de outro
   fornecedor.
 
+## Rodada 3: tarefa grande (pré-registrada em 2026-12-07, antes de qualquer réplica dela)
+
+As rodadas 1 e 2 bateram no teto em tarefas de 1 a 4 minutos. Nelas o `lead` não delegou implementação e só
+acrescentou revisão (`docs/decisions.md`, 2026-12-07). A rodada 3 mede o que justifica o orquestrador e os agentes numa
+tarefa grande: qualidade, custo com delegação a modelo mais barato e revisão com contexto separado. Nenhum texto sai do
+plugin por esta rodada: o resultado vai para o `docs/decisions.md` e para o desenvolvedor.
+
+Tarefa **reembolso** (`prepare.sh <trabalho> reembolso`). Serviço HTTP com estoque, pedidos e auditoria em quatro
+arquivos. A issue pede cinco partes:
+- `POST` e `GET` de reembolso por pedido;
+- prazo de 30 dias para o dono;
+- linha de auditoria;
+- listagem paginada para o admin.
+
+A issue não lista as armadilhas (concorrência, idempotência, falha do gateway, corpo enorme). Domínio: `security`,
+`concurrency`, `resilience`, `api-design`, `tdd`. São 18 testes ocultos, que só cobram o que a issue diz ou implica e
+nada sobre repetir a chave depois de uma falha. A referência passa os 18. A versão ingênua (`naive/`, só para validar)
+reprova 4: chaves diferentes ao mesmo tempo, mesma chave ao mesmo tempo, prazo de 30 dias e corpo enorme.
+
+Mudanças em relação ao protocolo:
+- teto de US$ 30 e 90 minutos por réplica (`BUDGET=30 RUN_TIMEOUT=5400`);
+- o mutante do placar é o `src/` original da fixture, porque a réplica pode separar o código em módulos que um mutante
+  sobreposto não alcança. O item vale como conferência de que os testes cobrem o comportamento novo.
+
+Piloto, fora do placar: uma réplica C. Se tirar 14 ou mais, a tarefa é endurecida uma vez, em commit próprio, antes das
+contadas.
+
+São 9 réplicas contadas: A, B e C, 3 de cada. O que se mede:
+- **qualidade**: diferença de mediana do total, A contra B e A contra C, com o critério de 2 pontos das rodadas
+  anteriores;
+- **custo**: custo e tempo medianos por condição. A hipótese da delegação é que A custe no máximo o que custa C;
+- **revisão**: casos ocultos que reprovam em C e passam em A, e lentes chamadas nas réplicas A;
+- **par a par** (`pair.mjs`, ordem trocada) e viés de tamanho, como na rodada 2.
+
 ## Análise secundária (não decide)
 
 Custo, tempo e turnos por condição; skills carregadas, agentes chamados e arquivos do plugin abertos nas réplicas A;
