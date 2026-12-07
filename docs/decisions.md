@@ -1361,3 +1361,10 @@ risco.
 
 **Como se confere:** três réplicas A da mesma tarefa com o plugin ajustado, comparando custo, uso do `implementer`,
 testes ocultos e a conferência do código. O resultado fica nesta entrada, e se o custo não cair o texto volta.
+
+**Resultado (o texto voltou na 0.0.59):** três réplicas A da tarefa reembolso com o texto novo. Uma delegou ao
+`implementer`, rodou sete lentes mais o verificador e custou US$ 10,44 em 36 minutos. As outras duas não delegaram e
+custaram 3,54 e 3,76, como antes. As três passaram os 18 testes ocultos, com juiz 4. Delegar acrescentou o custo do
+contrato, da integração e de mais revisão sem tirar trabalho do opus, e a instrução foi seguida em 1 de 3 réplicas. A
+troca do `security-agent` para sonnet fora da CRITICA não foi medida (a tarefa é CRITICA) e voltou junto. A redução de
+custo do plugin fica sem caminho medido: o que custa é o `lead` em opus e as lentes em opus da CRITICA.

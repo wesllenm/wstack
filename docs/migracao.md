@@ -269,6 +269,8 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   trocar a linha do nível de risco pela do modelo.
 - 0.0.58: em COMPLEXA e CRITICA, o `lead` delega a implementação ao `implementer` por sprint contract em vez de
   implementar sozinho; fora da CRITICA, o `security-agent` roda em sonnet. Medição em `docs/decisions.md`, 2026-12-07.
+- 0.0.59: volta o texto da 0.0.58 (delegação e modelo do `security-agent`): a medição mostrou custo três vezes maior
+  na réplica que delegou, e as outras duas ignoraram a instrução. Nada a fazer no projeto.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
