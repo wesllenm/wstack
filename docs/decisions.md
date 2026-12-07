@@ -1331,3 +1331,11 @@ A rodada 3 (tarefa grande) mede isso.
 
 **Limites:** o juiz é de outro modelo do mesmo fornecedor (só modelos da Anthropic estavam ao alcance), as tarefas são
 pequenas e o caso 6 da estoque cobrou, depois do endurecimento, um contrato que a issue não define.
+
+**Rodada 3 (tarefa grande, `eval/ablation/resultados/2026-12-07-rodada3.md`):** a tarefa reembolso, de cinco partes,
+também bateu no teto: 18 de 18 testes ocultos e total 14 em A, B e C. A custou US$ 3,46 de mediana, contra 1,66 de C e
+0,89 de B. O `lead` não delegou a implementação e chamou quatro lentes, duas em opus, por isso a delegação a modelo mais
+barato não reduziu custo. As lentes levaram a 10 a 13 edições por réplica e acharam problemas reais fora dos testes
+(timeout do gateway; retry que estorna de novo quando o gateway estornou e a resposta falhou), mas nenhuma medida da
+avaliação separou esse ganho. O par a par desta rodada acompanhou o tamanho do diff (17 de 17) e não conta. Nenhuma
+mudança no plugin decorre daqui sem decisão do desenvolvedor.
