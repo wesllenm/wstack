@@ -50,7 +50,5 @@ Com Dapr, chamadas locais ao sidecar usam a resiliência do próprio Dapr.
 
 ## Checklist de saída
 
-- [ ] timeout em toda chamada externa;
-- [ ] retry só em idempotente, sem empilhamento;
-- [ ] limites de iteração aplicados;
-- [ ] falha observável (log/trace) e testada.
+- [ ] timeouts, retry idempotente sem empilhar, limites de iteração;
+- [ ] falha observável e testada.

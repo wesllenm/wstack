@@ -258,6 +258,22 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.55: `companion_min_level` no `risk.conf` muda o piso da tarefa com mais de um repositório mudando código
   (padrão COMPLEXA). Abaixo de COMPLEXA, só no formato com validade:
   `companion_min_level = SIMPLES | vence: AAAA-MM-DD | motivo: <texto>`.
+- 0.0.56: o gate de aprendizado do `Stop` recusa a linha de Registro nova fora do formato (data `AAAA-MM-DD`, nível,
+  `achados:`, `aprendizado:`, `pedidos:` e `princípios:`, nessa ordem; o `- ` de lista é aceito) e passa a trazer o
+  formato e os valores da sessão na mensagem. As linhas antigas não são conferidas. Projeto que escreve o Registro em
+  outro formato: ajustar a linha da próxima tarefa. Skills e agentes ficaram menores (auditoria do texto em
+  `docs/auditoria-texto.md`). O `review-dispatch.mjs` passa a achar a referência de stack no plugin quando o projeto
+  não tem cópia (antes o `stack_refs` saía sempre vazio).
+- 0.0.57: no projeto com o wstack, o `SessionStart` diz a pasta dos scripts do plugin (`Scripts do plugin: <pasta>`), e
+  o modelo do `CLAUDE.md` aponta para essa linha onde cita o `classify-diff.sh`. Projeto com `CLAUDE.md` já gerado:
+  trocar a linha do nível de risco pela do modelo.
+- 0.0.58: em COMPLEXA e CRITICA, o `lead` delega a implementação ao `implementer` por sprint contract em vez de
+  implementar sozinho; fora da CRITICA, o `security-agent` roda em sonnet. Medição em `docs/decisions.md`, 2026-12-07.
+- 0.0.59: volta o texto da 0.0.58 (delegação e modelo do `security-agent`): a medição mostrou custo três vezes maior
+  na réplica que delegou, e as outras duas ignoraram a instrução. Nada a fazer no projeto.
+- 0.0.60: skill `no-prose` (só por `/no-prose`) e `scripts/ablation.mjs`: o projeto mede o próprio texto (CLAUDE.md,
+  gotchas, skills e agentes do projeto) por ablação cega. Opcional: criar `.claude/ablation.json` e as tarefas em
+  `.claude/ablation/tasks/` quando quiser medir.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

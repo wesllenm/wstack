@@ -17,9 +17,7 @@ Toda migration, novo índice, mudança de tipo, constraint, dados de referência
 
 ## Princípios
 
-- Toda mudança considera schema, código de acesso, dados existentes, migration, compatibilidade, volume, locks e rollback.
 - Migrations EF Core geradas com `dotnet ef migrations add` e revisadas como código: ler o SQL com `dotnet ef migrations script <anterior> <nova>` (vai para a pasta temporária) antes de aceitar. [DAT-10]
-- Uma migration por mudança lógica, com nome descritivo.
 - Para incompatibilidades, usar expansão-contração: adicionar (nullable/default) → código escreve nos dois/lê do novo → backfill → contrair numa release posterior. [DAT-01]
 - Quando o MCP Toolbox estiver configurado, confirmar schema, índices, cardinalidade e planos no banco real (via `database-helper`) em vez de inferir só pelo código.
 - Índice recomendado pela skill `query-plan` entra por aqui: migration própria, expansão-contração quando necessário e plano antes e depois como evidência. [DAT-06]
@@ -30,12 +28,12 @@ Schema nasce com: chaves `uuid` (v7 gerado na aplicação, fora de código de wo
 
 ## Brownfield
 
-Migrations já aplicadas no sistema existente permanecem como estão (ver Restrições).
+Migrations aplicadas não mudam (ver Restrições).
 
 ## Restrições e cuidados
 
 - Nunca editar migration já aplicada em ambiente compartilhado (greenfield ou brownfield); corrigir com nova migration. [DAT-09]
-- Não aplicar migration produtiva, alteração destrutiva ou mudança de dados reais automaticamente (`dotnet ef database update` fica em `permissions.ask`). [DAT-10]
+- Não aplicar migration produtiva, alteração destrutiva ou mudança de dados reais automaticamente (`dotnet ef database update` pede aprovação: nenhuma regra do `settings.json` nem o hook `dotnet-allow` o liberam). [DAT-10]
 - Migration destrutiva (drop de coluna/tabela, mudança de tipo com perda) sempre bloqueia para humano e aciona `review-critical`. [DAT-08]
 - Postgres: `CREATE INDEX` em tabela grande usa `CONCURRENTLY` (exige `migrationBuilder.Sql` fora de transação, `suppressTransaction: true`); `ALTER TABLE ... ADD COLUMN` com default volátil reescreve a tabela; `ALTER COLUMN TYPE` costuma reescrever e travar. Migration com `suppressTransaction` (CONCURRENTLY) se aplica por `IMigrator`, `dotnet ef database update`, bundle ou script NÃO idempotente com `psql -v ON_ERROR_STOP=1`; `migrations script --idempotent` embrulha o comando em `DO $EF$` e o CONCURRENTLY falha (25001), e sem `ON_ERROR_STOP` a migration é registrada sem o índice.
 - Tabelas de outra ferramenta (ex.: state store do Dapr) não são gerenciadas pelo EF.
@@ -52,8 +50,5 @@ Banco descartável de teste pode ser recriado; isso não vale para nenhum ambien
 
 ## Checklist de saída
 
-- [ ] SQL da migration lido;
-- [ ] compatível com a release anterior;
-- [ ] locks e volume avaliados (`database-reviewer`);
-- [ ] ida e volta testadas;
-- [ ] nada aplicado fora do ambiente local/teste.
+- [ ] SQL lido; compatível com N-1; locks e volume avaliados;
+- [ ] ida e volta testadas; nada aplicado fora de local/teste.

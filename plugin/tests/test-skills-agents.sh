@@ -166,6 +166,21 @@ for (const f of all(plugin)) {
   text.split('\n').forEach((line, i) => { if (ORIGIN.test(line)) fail(`${path.relative(plugin, f)}:${i + 1}: nome de projeto no plugin (use um nome neutro)`); });
 }
 
+// A mensagem de hook ou script chega a uma sessão que pode não ter a skill (projeto que tira skills, override, plugin
+// sem skills): ela diz o que fazer, sem mandar ler texto de skill. Com "como manda o fechamento.md da skill lead", a
+// sessão sem skills procurou o arquivo no disco (eval/ablation, 2026-12-07). Comentário pode citar a skill; o
+// enviar-nuvem.sh monta o prompt de uma sessão lead na nuvem, que tem a skill.
+const SKILL_TEXT = /skill lead|como manda|\b(fechamento|aprendizado|pipeline|revisao|nuvem|delegacao|limpeza|sessao|paralelo|lote|arena)\.md\b/;
+for (const dir of ['hooks', 'scripts']) {
+  for (const e of fs.readdirSync(path.join(plugin, dir))) {
+    if (!/\.(sh|mjs)$/.test(e) || e === 'enviar-nuvem.sh') continue;
+    fs.readFileSync(path.join(plugin, dir, e), 'utf8').split('\n').forEach((line, i) => {
+      if (/^\s*(#|\/\/)/.test(line) || !SKILL_TEXT.test(line)) return;
+      fail(`${dir}/${e}:${i + 1}: mensagem manda ler texto de skill; diga o que fazer na própria mensagem`);
+    });
+  }
+}
+
 if (fails === 0) { console.log(`test-skills-agents: todos os casos passaram (${files.length} arquivos)`); process.exit(0); }
 console.log(`test-skills-agents: ${fails} falha(s)`);
 process.exit(1);

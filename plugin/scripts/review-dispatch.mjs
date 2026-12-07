@@ -9,7 +9,8 @@
 // Saída: JSON (padrão) ou resumo em texto. Código: 0 ok, 2 uso errado, 3 falha ao ler o diff ou a configuração.
 import { readFileSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join, posix } from 'node:path';
+import { join, posix, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { validValues } from '../hooks/conf-exception.mjs';
 
 function die(code, msg) { console.error(`review-dispatch: ${msg}`); process.exit(code); }
@@ -98,8 +99,11 @@ const isUserExcluded = ((ms) => (p) => ms.some((m) => m(p)))(userExclude.map(mat
 const isUserIncluded = ((ms) => (p) => ms.some((m) => m(p)))(userInclude.map(matcher));
 const ruleMatchers = pathRules.map((r) => ({ ...r, m: matcher(r.glob) }));
 
-// referência de stack por extensão; só vale se o bootstrap gerou o arquivo para a stack do projeto
+// referência de stack por extensão: a cópia do projeto em .claude/skills/review-rubric/reference, se ele tiver uma
+// (override), senão a do plugin (caminho absoluto). Nada cria a cópia do projeto: sem o plugin como alternativa, o
+// stack_refs saía sempre vazio.
 const REF_DIR = '.claude/skills/review-rubric/reference';
+const PLUGIN_REF_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'review-rubric', 'reference');
 const STACK_BY_EXT = [
   [/\.razor(\.cs)?$/i, ['blazor', 'dotnet']], [/\.(cs|cshtml|csproj|props|targets)$/i, ['dotnet']],
   [/\.(tsx|jsx|svelte|vue)$/i, ['web-frontend', 'node']], [/\.(ts|js|mjs|cjs|mts|cts)$/i, ['node']],
@@ -107,7 +111,9 @@ const STACK_BY_EXT = [
 ];
 function stackRefs(p) {
   const hit = STACK_BY_EXT.find(([re]) => re.test(p));
-  return hit ? hit[1].map((s) => `${REF_DIR}/${s}.md`).filter((f) => existsSync(join(root, f))) : [];
+  if (!hit) return [];
+  return hit[1].map((s) => (existsSync(join(root, REF_DIR, `${s}.md`)) ? `${REF_DIR}/${s}.md` : join(PLUGIN_REF_DIR, `${s}.md`)))
+    .filter((f) => existsSync(f.startsWith('/') ? f : join(root, f)));
 }
 
 // ---------- arquivos alterados ----------

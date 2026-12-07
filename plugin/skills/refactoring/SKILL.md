@@ -7,22 +7,9 @@ description: >
 
 # Refactoring
 
-## Objetivo
-
-Deixar o código tocado pela tarefa mais fácil de entender e mudar, sem alterar comportamento observável.
-
 ## Quando aplicar
 
 Nomes ruins, duplicação real, baixa coesão, acoplamento ou complexidade que afete a tarefa em curso. Refatoração ampla é tarefa própria, pedida e aprovada como tal.
-
-## Processo
-
-1. identificar o comportamento protegido;
-2. obter testes ou caracterização que o cubram;
-3. fazer uma mudança pequena (renomear, extrair, mover, inline);
-4. executar os testes;
-5. manter ou desfazer;
-6. repetir.
 
 ## Princípios
 
@@ -31,14 +18,6 @@ Nomes ruins, duplicação real, baixa coesão, acoplamento ou complexidade que a
 - duplicação acidental em dois slices é aceitável (skill `vertical-slice`); extrair só o que muda pelos mesmos motivos;
 - contratos públicos, schema e JSON Schema publicado não mudam em refatoração;
 - API interna substituída: migrar todos os chamadores e apagar a antiga no mesmo commit, sem alias, wrapper ou sobrecarga de compatibilidade para chamador interno (o próximo agente copia o alias que encontrar). Contrato público segue a skill `api-design`; nome persistido ou registrado (enum gravado como texto, workflow e activity do Dapr, tipo de evento do outbox) segue `db-evolution` e o versionamento do motor de workflow, que mantêm o antigo até drenar.
-
-## Greenfield
-
-Refatorar continuamente no passo REFACTOR do TDD.
-
-## Brownfield
-
-Respeitar convenções existentes e não reescrever fora do escopo. Problemas fora do escopo vão para `docs/gotchas.md`.
 
 ## Restrições e cuidados
 
@@ -54,7 +33,5 @@ Renomeação local trivial dispensa caracterização se o compilador garante a c
 
 ## Checklist de saída
 
-- [ ] comportamento protegido por teste;
-- [ ] mudanças pequenas e verificadas;
-- [ ] nenhum contrato alterado;
-- [ ] commit separado da mudança de comportamento.
+- [ ] comportamento protegido; passos pequenos verificados;
+- [ ] contratos intactos; commit separado.

@@ -61,7 +61,7 @@ Se um teste existente falhar após a mudança, a hipótese padrão é regressão
 
 Um teste justifica seu custo protegendo comportamento, regressão plausível ou contrato com significado independente. Teste que precisa mudar numa reorganização de código que preserva comportamento é suspeito, mas não automaticamente removível.
 
-Antes de julgar um candidato, leia o teste completo e o código de produção dono, o ponto de entrada, chamadores, chamados, implementações irmãs, testes sobrepostos, o roteamento de CI e o histórico relevante (`git log`, `git blame`). Leia `CLAUDE.md` e as regras escopadas primeiro. Quando o teste afirma comportamento de uma dependência, inspecione o código ou os tipos da dependência diretamente.
+Antes de julgar, leia o teste inteiro, o código dono e seus vizinhos, testes sobrepostos, o roteamento de CI e o histórico (`git blame`); teste sobre dependência pede ler a dependência.
 
 ## Descoberta (modo auditoria)
 
@@ -118,10 +118,9 @@ Não editar código ou testes enquanto a suíte estiver rodando no mesmo checkou
 
 1. Rode os menores testes do dono e dos irmãos: `dotnet test <projeto> --filter "FullyQualifiedName~<Dono>"`.
 2. Para greps de código ou asserções de plano removidos, rode o script, build ou dry-run que é dono do contrato real.
-3. Rode `dotnet format --verify-no-changes` focado e `git diff --check`.
-4. Rode o gate de mudanças do projeto (build, testes relevantes, lint).
-5. Inspecione `git diff --numstat` e reporte produção e tooling separados de testes e suporte de teste.
-6. Após as edições finais, a revisão da skill `lead` (seção Revisão) é obrigatória; remoção de teste de contrato, segurança ou arquitetura aciona `review-critical`.
+3. Rode o gate de mudanças do projeto (build, testes relevantes, lint).
+4. Inspecione `git diff --numstat` e reporte produção e tooling separados de testes e suporte de teste.
+5. Após as edições finais, a revisão da skill `lead` (seção Revisão) é obrigatória; remoção de teste de contrato, segurança ou arquitetura aciona `review-critical`.
 
 ## Entrega e continuação
 

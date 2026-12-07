@@ -1,6 +1,6 @@
 # Review — Sempre verificar, frontend web (exemplos em Svelte 5 / SvelteKit)
 
-Aplicar às linhas do diff no código de frontend (`*.svelte`, `*.svelte.ts`, `*.ts`), além de `node.md`. Os itens supõem SvelteKit como SPA estática servida pela API, Svelte 5 com runes, Vitest + Testing Library + axe (jsdom) e E2E em navegador real; em outra stack, usar o equivalente. Metas de acessibilidade e larguras suportadas em `.claude/project.md` (ex.: WCAG 2.2 AA, desktop ≥ 1280 px e tablet ≥ 768 px). Em Svelte, não cobrar hooks, `key` de JSX nem `<Profiler>`.
+Aplicar às linhas do diff no código de frontend (`*.svelte`, `*.svelte.ts`, `*.ts`), além de `node.md`. Supõe SPA SvelteKit (Svelte 5, Vitest + axe, E2E em navegador); em outra stack, o equivalente. Metas de acessibilidade e larguras em `.claude/project.md`. Em Svelte, não cobrar hooks, `key` de JSX nem `<Profiler>`.
 
 Segurança do cliente (texto vindo do servidor, de integração ou de pessoa é dado hostil):
 - `{@html}`, `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `eval`, `new Function`, `localStorage`/`sessionStorage`, `document.cookie`, `document.write`, URL absoluta ou `//host` literal no código e `target="_blank"` sem `rel`: quando o projeto os recusa por lint ou teste de regras, contornar (comentário, concatenação, colchetes) ou enfraquecer a regra é candidato bloqueante; sem a regra, cada uso novo é candidato;
@@ -20,11 +20,11 @@ Svelte 5 e estado:
 
 Acessibilidade e UX (WCAG 2.2 AA):
 - HTML semântico (botão é `button`, link é `a`, títulos em ordem, `<caption>` e `scope` em tabela); todo campo com label e erro ligado por `aria-describedby`/`aria-invalid`; foco movido ao `h1` na troca de rota e devolvido ao fechar diálogo (diálogo de confirmação com `<dialog>` nativo: `Esc`, `close` espontâneo, foco inicial em Cancelar); `aria-live` com moderação;
-- aviso `a11y_*` do compilador é erro; contraste 4.5:1 (texto) e 3:1 (componente); alvo ≥ 24×24 px; sem rolagem horizontal na menor largura suportada; componente em coluna estreita decide colunas por `@container`, não por `@media`;
+- contraste 4.5:1 (texto) e 3:1 (componente); alvo ≥ 24×24 px; sem rolagem horizontal na menor largura suportada; componente em coluna estreita decide colunas por `@container`, não por `@media`;
 - tela nova sem teste axe nos estados principais e sem E2E quando for fluxo crítico (`testing-strategy`).
 
 Performance (skill `performance`, camada 2): lista ou tela nova sem teste de contagem de requisições por página (E2E) ou de chamadas no simulador de `fetch` (Vitest); mesma requisição disparada por dois componentes; requisições em cascata que poderiam ser paralelas; reconsulta de toda a cadeia de cursores a cada ciclo de polling (a atualização reconsulta só a primeira página).
 
-Camada determinística (o `lead` é dono): `svelte-check --fail-on-warnings`, `eslint-plugin-svelte` (`no-at-html-tags` como erro), `prettier-plugin-svelte`, compilador com `a11y_*` como erro, Vitest (unit e build/CSP) e E2E com axe (`color-contrast` e `target-size` ligados à mão). Introduzir biblioteca de componentes ou estado global exige decisão (`docs/decisions.md`, skill `frontend`).
+Camada determinística: `svelte-check --fail-on-warnings`, `eslint-plugin-svelte` (`no-at-html-tags`), Prettier, `a11y_*` como erro, Vitest e E2E com axe (`color-contrast`, `target-size`). Biblioteca de componentes ou estado global exige decisão (skill `frontend`).
 
 Não é achado: classe CSS e ordem de propriedades, escolha de token de cor sem violar contraste, componente que poderia ser dividido sem segundo uso, falta de animação, nome de evento interno, e qualquer aviso `a11y_*` (já é erro no build).

@@ -152,7 +152,7 @@ printf 'codigo\n' >> "$proj/a.txt" && gitc commit -qam codigo
 expect 2 aprendizado-bloqueia 'Aprendizado não registrado'
 printf -- '- registro\n' >> "$proj/docs/review-calibration.md" && gitc commit -qam registro
 expect 2 aprendizado-sem-principios 'Registro sem o campo princípios'
-printf -- '- registro — princípios: nenhum (carregadas: 0)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 0 — princípios: nenhum (carregadas: 0)\n' >> "$proj/docs/review-calibration.md"
 expect 0 aprendizado-principios-pendente
 gitc commit -qam registro-principios
 expect 0 aprendizado-registrado
@@ -167,28 +167,40 @@ tr=$work/sessao.jsonl
 } > "$tr"
 gitc rev-parse HEAD > "$proj/.claude/.session/s1.base"
 printf 'codigo2\n' >> "$proj/a.txt" && gitc commit -qam codigo2
-printf -- '- t — princípios: ok (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 0 — princípios: ok (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 TRANSCRIPT=$tr expect 2 principios-conteudo-falso 'NÃO CARREGADA: ok'
 expect 0 principios-sem-transcricao-so-campo
 sed -i '$d' "$proj/docs/review-calibration.md"
-printf -- '- t — pedidos: 1 — princípios: security (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 — princípios: security (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 TRANSCRIPT=$tr expect 2 principios-skill-nao-carregada 'NÃO CARREGADA: security'
 sed -i '$d' "$proj/docs/review-calibration.md"
-printf -- '- t — pedidos: 0 — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 0 — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 TRANSCRIPT=$tr expect 2 pedidos-abaixo 'a transcrição tem 1 pedido'
 sed -i '$d' "$proj/docs/review-calibration.md"
-printf -- '- t — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 TRANSCRIPT=$tr expect 2 pedidos-ausente "registrado 'ausente'"
 grep -q 'mesma linha de princípios:' "$work/err" || fail_msg 'pedidos-ausente: mensagem não diz onde o campo é procurado'
 sed -i '$d' "$proj/docs/review-calibration.md"
-printf -- '- t — pedidos: 1 (path-guard 1) — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 (path-guard 1) — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 TRANSCRIPT=$tr expect 0 campos-conferem
 sed -i '$d' "$proj/docs/review-calibration.md"
 # a linha completa no formato da skill lead, com a triagem das lições (aceitas, rejeitadas, backlog) no aprendizado:
 printf -- '- 2026-11-26 — t — SIMPLES — achados: 1 confirmados, 0 refutados, 0 recusados, 0 escaparam — aprendizado: aceitas 1 (gotcha), rejeitadas 1, backlog 1 (proposta (escada 2)) — pedidos: 1 (path-guard 1) — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 TRANSCRIPT=$tr expect 0 registro-com-triagem
 sed -i '$d' "$proj/docs/review-calibration.md"
-printf -- '- t — pedidos: 1 — princípios: nenhum (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+# sem a linha, a mensagem traz o formato e os valores da transcrição, sem mandar ler texto de skill (o plugin pode
+# estar sem skills; eval/ablation)
+TRANSCRIPT=$tr expect 2 registro-ausente-formato-e-valores 'Aprendizado não registrado'
+grep -q 'AAAA-MM-DD — <tarefa' "$work/err" && grep -qE 'pedidos: 1 \(hooks\); skills carregadas: .*tdd' "$work/err" \
+  || fail_msg 'registro-ausente-formato-e-valores: mensagem sem o formato ou sem os valores da transcrição'
+! grep -qE 'skill lead|fechamento\.md' "$work/err" || fail_msg 'registro-ausente-formato-e-valores: mensagem manda ler texto de skill'
+printf -- '- 2026-12-07 — t — achados: 0 — aprendizado: nenhum — pedidos: 1 — princípios: nenhum (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+TRANSCRIPT=$tr expect 2 registro-sem-nivel 'fora do formato'
+sed -i '$d' "$proj/docs/review-calibration.md"
+printf -- '- 07/12/2026 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 — princípios: nenhum (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+TRANSCRIPT=$tr expect 2 registro-data-fora-do-formato 'fora do formato'
+sed -i '$d' "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 — princípios: nenhum (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 TRANSCRIPT=$tr expect 0 principios-nenhum
 # transcrição indisponível: aviso, não bloqueio (só a presença do campo vale)
 TRANSCRIPT=$work/nao-existe.jsonl expect 0 transcricao-ausente-aviso 'Aviso: transcrição da sessão indisponível'
@@ -203,7 +215,7 @@ real_node=$(command -v node)
 mkdir -p "$work/node-falante"
 printf '#!/bin/sh\necho "(node) aviso de depreciação" >&2\nexec "%s" "$@"\n' "$real_node" > "$work/node-falante/node"
 chmod +x "$work/node-falante/node"
-printf -- '- t — pedidos: 1 — princípios: ok (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 — princípios: ok (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 PATH="$work/node-falante:$PATH" TRANSCRIPT=$tr expect 2 node-com-aviso-confere 'NÃO CARREGADA: ok'
 sed -i '$d' "$proj/docs/review-calibration.md"
 # sem session_id, com o gate adotado: bloqueia em vez de pular o gate de aprendizado
@@ -224,7 +236,7 @@ rm -f "$blk"
 RAW_INPUT='{"session_id":"../../x"}' expect 2 session-id-invalido 'fora do formato esperado'
 rm -f "$blk"
 # a exceção não libera divergência de conteúdo: isso o agente corrige na linha
-printf -- '- t — pedidos: 1 — princípios: ok (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 — princípios: ok (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 printf 'qualquer coisa\nsessão: s1\n' > "$blk"
 TRANSCRIPT=$tr expect 2 excecao-nao-libera-conteudo 'NÃO CARREGADA: ok'
 rm -f "$blk"; sed -i '$d' "$proj/docs/review-calibration.md"
@@ -288,7 +300,7 @@ mkdir -p "$proj/docs" && printf '# Calibração\n' > "$proj/docs/calibracao.md" 
 gitc rev-parse HEAD > "$proj/.claude/.session/s1.base"
 printf 'codigo\n' >> "$proj/a.txt" && gitc commit -qam codigo
 expect 2 doc-calibration-bloqueia 'último registro em docs/calibracao.md'
-printf -- '- registro — princípios: nenhum (carregadas: 0)\n' >> "$proj/docs/calibracao.md" && gitc commit -qam registro
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 0 — princípios: nenhum (carregadas: 0)\n' >> "$proj/docs/calibracao.md" && gitc commit -qam registro
 expect 0 doc-calibration-registrado
 # doc_state: mudança só na pendência versionada não é código, e o build (que falharia) não roda; sem a chave, roda
 for c in 'doc_state = docs/onde-paramos.md' '# sem doc_state'; do
@@ -326,7 +338,7 @@ tr2=$work/sessao-corte.jsonl
   use 2026-11-28T10:05:00Z e1 Edit "$cal"
   use 2026-11-28T10:06:00Z b2 Bash ''; ask 2026-11-28T10:06:01Z 'push-guard: caminho protegido' b2
 } > "$tr2"
-printf -- '- t — pedidos: 1 (path-guard 1) — princípios: nenhum (carregadas: 0)\n' >> "$cal"
+printf -- '- 2026-12-07 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 (path-guard 1) — princípios: nenhum (carregadas: 0)\n' >> "$cal"
 TRANSCRIPT=$tr2 expect 0 pedidos-ate-a-linha
 # sem a edição na transcrição (linha gravada por outro caminho), conta tudo
 grep -v '"e1"' "$tr2" > "$tr2.sem" && TRANSCRIPT=$tr2.sem expect 2 pedidos-sem-edicao-conta-tudo 'a transcrição tem 2 pedido'

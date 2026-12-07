@@ -11,10 +11,9 @@ argument-hint: <a mudança planejada ou o diff: símbolos, arquivos, commits>
 
 # Blast radius
 
-Responde "o que esta mudança pode quebrar que não está no diff" antes de escrever o código, e prova o fato do qual a
-segurança dela depende. O `lead` roda esta skill no plano (`reference/pipeline.md`); o resultado entra no sprint
-contract e vira ponto de foco das lentes, e em CRITICA o `review-critical` recebe o fato de segurança para tentar
-quebrá-lo depois do código. A evidência de cada afirmação usa a escada da `review-rubric` (Degraus de prova).
+Responde "o que esta mudança pode quebrar fora do diff" antes do código e prova o fato de segurança. Roda no plano
+do `lead` (`reference/pipeline.md`); alimenta o sprint contract, as lentes e, em CRITICA, o `review-critical`.
+Evidência pela escada da `review-rubric` (Degraus de prova).
 
 ## Passos
 
@@ -41,11 +40,9 @@ quebrá-lo depois do código. A evidência de cada afirmação usa a escada da `
      nem em contrato.
    Risco de probabilidade alta, ou de custo dado ou contrato, vai para o plano com a prova; os outros ficam como
    ponto de foco das lentes.
-5. **Provar o fato de segurança** rodando um teste ou script contra o código real (degrau 4), ou conduzindo na
-   aplicação pela `verify-<app>` (degrau 5). Antes do código, a prova é o teste que vai falhar se o fato não valer.
-   Quem o escreve é o `implementer`: ele é o **primeiro item** do sprint contract (critério de aceitação e teste
-   nomeados, com o gate de autoria da `test-audit`), escrito e rodado antes do código da fatia. O veredito do fato sai
-   quando a implementação o roda; o `lead` copia o comando e o resultado para esta resposta e para o relatório.
+5. **Provar o fato de segurança** com teste ou script no código real (degrau 4) ou pela `verify-<app>` (degrau 5).
+   O teste que falha se o fato não valer é o **primeiro item** do sprint contract (gate de autoria da `test-audit`),
+   escrito pelo `implementer` antes do código; o `lead` copia comando e resultado para esta resposta e o relatório.
 6. **Responder** no formato abaixo.
 
 ## Resposta

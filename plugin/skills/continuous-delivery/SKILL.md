@@ -65,7 +65,7 @@ Seguir o pipeline existente; mudanças nele são tarefa própria.
 
 ## Restrições e cuidados
 
-A aprovação do plano não autoriza deploy, publicação, push nem alteração em produção (`aspire publish/deploy`, `azd`, `kubectl apply` ficam em `permissions.ask`).
+A aprovação do plano não autoriza deploy, publicação, push nem alteração em produção. O template põe `kubectl apply` e `helm install/upgrade` em `permissions.ask`; `aspire publish/deploy` e `azd` não estão lá, e rodá-los depende da aprovação do desenvolvedor.
 
 ## Testes obrigatórios
 
@@ -74,12 +74,3 @@ Pipeline verde no PR; em expansão-contração, teste de compatibilidade N-1, in
 ## Exceções e limites
 
 Hotfix segue o mesmo fluxo, com prioridade, nunca commit direto em `main`.
-
-## Checklist de saída
-
-- [ ] trabalho numa branch de feature;
-- [ ] versão N-1 compatível com o schema e os contratos da versão N;
-- [ ] nada destrutivo na mesma release que deixa de usar o recurso;
-- [ ] entrega atrás de feature flag (ou exceção no `plan.md`);
-- [ ] publicação com autorização do tech lead presa ao SHA e canário com rollback automático;
-- [ ] pipeline verde.

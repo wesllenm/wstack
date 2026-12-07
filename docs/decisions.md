@@ -1304,3 +1304,86 @@ piso.
 **Por quê:** num projeto que usa o wstack, quase toda tarefa muda os dois repositórios juntos, e o piso fixo em COMPLEXA
 exigia plano completo e aprovação até para um ajuste pequeno. O padrão continua COMPLEXA, porque código mudando em dois
 repositórios costuma ser mudança de contrato entre eles; o projeto que baixa o piso registra o motivo e renova a data.
+
+## 2026-12-07: ablação do texto do plugin sem corte de skill ou agente
+
+**Decisão:** nenhuma skill e nenhum agente saem do plugin pela ablação de 2026-12-07 (`eval/ablation/`, resultados em
+`eval/ablation/resultados/`). Fica o corte de prosa da auditoria (`docs/auditoria-texto.md`: de 402 KB para 343 KB),
+feito antes das rodadas. O corte pré-registrado mandava apagar o texto cuja condição maior não superasse a menor em 2
+pontos de mediana. Nas duas rodadas isso reprovou tudo, e o desenvolvedor decidiu não aplicar.
+
+**Por quê:** as duas rodadas bateram no teto. A condição sem skills nem agentes (C), só com os hooks e o `CLAUDE.md`
+do projeto, tirou de 14 a 15 de 15 em quatro tarefas pequenas de Node.js, mesmo depois de a rodada 2 tirar da issue a
+lista de armadilhas. Assim nenhuma condição tinha como vencer por 2 pontos. A medida que discriminou apontou o
+contrário:
+- no juiz em pares com ordem trocada, o plugin completo venceu o só-domínio em 17 de 18 pares, com diffs de tamanho
+  parecido;
+- na paginacao, o defeito que passou em 8 de 9 réplicas só foi pego na réplica A que rodou a revisão completa (quatro
+  lentes e o verificador).
+
+O que não foi medido e é o motivo de existir dos agentes:
+- delegação a modelo mais barato (`implementer` e lentes em sonnet; `explore` em haiku): em tarefa pequena o `lead`
+  implementa sozinho e só acrescenta revisão, por isso A custou 1,5 a 2 vezes mais;
+- revisão com contexto limpo numa sessão longa;
+- plano e divisão de tarefa grande.
+
+A rodada 3 (tarefa grande) mede isso.
+
+**Limites:** o juiz é de outro modelo do mesmo fornecedor (só modelos da Anthropic estavam ao alcance), as tarefas são
+pequenas e o caso 6 da estoque cobrou, depois do endurecimento, um contrato que a issue não define.
+
+**Rodada 3 (tarefa grande, `eval/ablation/resultados/2026-12-07-rodada3.md`):** a tarefa reembolso, de cinco partes,
+também bateu no teto: 18 de 18 testes ocultos e total 14 em A, B e C. A custou US$ 3,46 de mediana, contra 1,66 de C e
+0,89 de B. O `lead` não delegou a implementação e chamou quatro lentes, duas em opus, por isso a delegação a modelo mais
+barato não reduziu custo. As lentes levaram a 10 a 13 edições por réplica e acharam problemas reais fora dos testes
+(timeout do gateway; retry que estorna de novo quando o gateway estornou e a resposta falhou), mas nenhuma medida da
+avaliação separou esse ganho. O par a par desta rodada acompanhou o tamanho do diff (17 de 17) e não conta. Nenhuma
+mudança no plugin decorre daqui sem decisão do desenvolvedor.
+
+**Conferência do código da rodada 3:** lendo o `src/` final, A tratou nas 3 réplicas o retry depois de estorno incerto
+e o timeout do gateway; C tratou o retry nas 3 e o timeout em 1; B não tratou nenhum dos dois em nenhuma réplica. O
+empate da nota vem de os testes não cobrirem o que a issue não define, e não de as condições serem equivalentes. A
+revisão foi a única parte que mostrou valor concreto nas três rodadas. A economia prometida pela delegação não apareceu
+porque o `lead` não delegava a implementação. O ajuste está na entrada seguinte.
+
+## 2026-12-07: lead delega a implementação em COMPLEXA e CRITICA
+
+**Decisão:** em COMPLEXA e CRITICA, a implementação vai ao `implementer` (sonnet) por sprint contract, uma fatia por
+contrato. O `lead` escreve o esboço e o contrato, integra, roda os gates e revisa. Em TRIVIAL e SIMPLES ele continua
+implementando direto. Fora da CRITICA, o `security-agent` é chamado com `model: sonnet`; na CRITICA, `security-agent`
+e `review-critical` ficam em opus.
+
+**Por quê:** na rodada 3 da ablação (tarefa reembolso, CRITICA), o `lead` implementou sozinho em opus. Isso deu cerca de
+US$ 1,6 de um total de 3,1 a 3,5 por réplica, contra 1,66 da condição sem plugin. As lentes em opus custaram de 0,75 a
+1,15, e as lentes em sonnet custaram 0,2. Os dois problemas reais que a revisão achou (estorno em dobro no retry e
+timeout do gateway) vieram de lentes em sonnet. Três réplicas não bastam para tirar o opus da CRITICA, onde está o
+risco.
+
+**Como se confere:** três réplicas A da mesma tarefa com o plugin ajustado, comparando custo, uso do `implementer`,
+testes ocultos e a conferência do código. O resultado fica nesta entrada, e se o custo não cair o texto volta.
+
+**Resultado (o texto voltou na 0.0.59):** três réplicas A da tarefa reembolso com o texto novo. Uma delegou ao
+`implementer`, rodou sete lentes mais o verificador e custou US$ 10,44 em 36 minutos. As outras duas não delegaram e
+custaram 3,54 e 3,76, como antes. As três passaram os 18 testes ocultos, com juiz 4. Delegar acrescentou o custo do
+contrato, da integração e de mais revisão sem tirar trabalho do opus, e a instrução foi seguida em 1 de 3 réplicas. A
+troca do `security-agent` para sonnet fora da CRITICA não foi medida (a tarefa é CRITICA) e voltou junto. A redução de
+custo do plugin fica sem caminho medido: o que custa é o `lead` em opus e as lentes em opus da CRITICA.
+
+## 2026-12-07: ablação do texto disponível para o projeto que adota o wstack
+
+O que se decidiu: a skill `no-prose` (só por `/no-prose`) e o `scripts/ablation.mjs` levam ao projeto que adota o
+plugin o método das três rodadas acima: impor por código o que dá, e medir o resto do texto por ablação cega com as
+condições A, B por tarefa, C e uma por pedaço de texto sem domínio (`leave_out`). A ideia vem do `/no-prose` do pstack
+e dos controles do `eval.md` dele (controle negativo, leave-one-out, pass^k, piloto, ordem trocada no par a par,
+viés de tamanho); o `eval/ablation/` do wstack continua medindo o texto do próprio plugin.
+
+Por quê: as rodadas mostraram que o que muda o resultado no projeto é o texto dele, não só o do plugin, e que o
+desenho do teste erra fácil. O script fixa no código o que deu errado aqui: teste oculto que cobra contrato que a
+issue não define (estoque, caso 6; reembolso, `limit=101`), juiz par a par que segue o tamanho do diff (17 de 17 na
+rodada 3), placar no teto que não discrimina (as três rodadas), réplica que acha o material da avaliação. O relatório
+acusa teto, viés de tamanho, vazamento e réplica sem isolamento, e a skill manda ler as armadilhas e o código das
+réplicas antes de apagar texto no teto.
+
+O que muda: nada no projeto até ele criar `.claude/ablation.json`. O script fica fora da lista do `script-allow`,
+porque cada réplica é uma sessão paga. O isolamento por namespace de montagem exige root; sem ele, a réplica roda
+marcada no relatório.

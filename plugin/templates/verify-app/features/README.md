@@ -1,9 +1,7 @@
 # Mapa de features de {{APP}}
 
 Atualizado em {{DATA}}. Um arquivo por feature visível ao usuário, começando pelas três a cinco principais (das rotas,
-comandos, menus ou documentação). O `map-staleness.mjs` do plugin avisa no início da sessão quando a superfície
-(`feature_surface` no `.claude/risk.conf`) mudou depois da última mudança nesta pasta; aí a seção Manutenção da skill
-(`/verify-{{APP}} manutenção`) põe o mapa em dia.
+comandos, menus ou documentação).
 
 | Feature | Arquivo |
 |---|---|

@@ -36,9 +36,7 @@ Não se aplica a SQL de migration (DDL); isso é da skill `db-evolution` e do `d
 
 ## Divisão de trabalho
 
-- `database-helper` (Haiku): passos 0 a 5 e veredito preliminar. Devolve métricas, não planos brutos.
-- `database-reviewer` (Opus): passo 6 nos comandos sinalizados e veredito final. Consulta a documentação oficial quando a referência não cobrir o caso.
-- `lead`: decide o que vira ajuste no escopo, o que vira recomendação e o que interrompe.
+`database-helper`: passos 0 a 5 e veredito preliminar; `database-reviewer`: passo 6 e veredito final; `lead`: decide ajuste, recomendação ou interrupção.
 
 ## Arquivos de referência
 
@@ -55,7 +53,7 @@ No código:
 
 - pacotes (`Npgsql.EntityFrameworkCore.PostgreSQL`, `Pgvector.EntityFrameworkCore`) e versões em `Directory.Packages.props`;
 - imagem do Postgres na orquestração local (ex.: AppHost do Aspire, Compose), com a tag;
-- configuração de exemplo (`appsettings.json` sem segredos); nunca ler `.env`.
+- configuração de exemplo (`appsettings.json` sem segredos).
 
 No banco real (via `database-helper`):
 
@@ -73,7 +71,7 @@ Listar cada comando de banco tocado pelo diff: arquivo, método e se é leitura 
 
 ### 2. Capturar o SQL real
 
-- **EF Core**: rodar os testes de integração que exercitam o código com log de comandos ligado (`LogTo` filtrado para `DbLoggerCategory.Database.Command`, com `EnableSensitiveDataLogging` só em teste), gravando na pasta temporária da sessão. Alternativa pontual: `ToQueryString()` num teste. Verificar também quantos comandos cada operação gera; N+1 aparece aqui, não no plano. [PRF-04]
+- **EF Core**: log de comandos dos testes de integração (`reference/ef-core.md`) na pasta temporária, ou `ToQueryString()` num teste; contar os comandos por operação (N+1 aparece aqui, não no plano). [PRF-04]
 - **SQL bruto**: usar o SQL do código e registrar o tipo .NET de cada parâmetro e o tipo Npgsql resultante (`NpgsqlDbType`).
 
 ### 3. Escolher valores de parâmetro representativos
@@ -94,12 +92,12 @@ Antes de interpretar, consultar `pg_class.reltuples` e `pg_stat_user_tables` das
 
 | Tipo | Comando |
 |---|---|
-| Leitura | `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` com `SET statement_timeout` antes; `EXPLAIN (GENERIC_PLAN)` (16+) para ver o plano genérico do comando parametrizado (não combina com `ANALYZE`) |
+| Leitura | `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` com `SET statement_timeout` antes; plano genérico por `PREPARE` + `EXPLAIN EXECUTE` sob `SET plan_cache_mode = force_generic_plan`, em conexão descartável (`GENERIC_PLAN` não serve pelo Npgsql nem pelo MCP Toolbox: `reference/postgresql.md`) |
 | Escrita | `EXPLAIN (FORMAT JSON)` sem `ANALYZE` |
 
 Nunca executar o comando de escrita para obter plano real. Usar os mesmos tipos da aplicação: literal com cast explícito para o tipo do parâmetro (`'...'::uuid`, `'...'::timestamptz`, `'[...]'::vector`).
 
-**Sem MCP (nuvem).** Quando o `.mcp.json` aponta para um Postgres que só existe com o ambiente local no ar, na nuvem o MCP falha com `CONNECTION_CLOSED`. Sem MCP, subir um Postgres descartável (Testcontainers num teste temporário fora do repositório, ou a imagem do ambiente local) com as migrations aplicadas, gerar volume sintético coerente com a meta de `.claude/project.md` e rodar por `psql` o `EXPLAIN (ANALYZE, BUFFERS)` em plano personalizado e em plano genérico (`PREPARE` com `SET plan_cache_mode = force_generic_plan`). O veredito vale como plano real, e o relatório diz que veio do banco descartável; contêiner e arquivos temporários saem no fim.
+**Sem MCP (nuvem, `CONNECTION_CLOSED`).** Subir um Postgres descartável (Testcontainers fora do repositório ou a imagem local) com as migrations e volume sintético na meta de `.claude/project.md`, e rodar por `psql` o `EXPLAIN (ANALYZE, BUFFERS)` custom e genérico. Vale como plano real, com a origem no relatório; contêiner e temporários saem no fim.
 
 Planos brutos (JSON) vão para a pasta temporária da sessão. O retorno ao `lead` traz só as métricas: operadores principais, linhas estimadas e reais, linhas removidas por filtro, buffers (shared hit/read), duração e avisos (sort em disco, `Rows Removed by Filter` alto).
 
@@ -171,18 +169,10 @@ Esta skill não substitui testes de comportamento. Quando um ajuste corrigir pro
 ## Exceções e limites
 
 - Lookup por chave primária ou índice único em tabela pequena e estável pode ser marcado **ok** sem plano, com a justificativa. [DAT-05]
-- Sem MCP Toolbox conectado ou sem permissão de plano: usar o banco descartável do passo 5; sem ele, veredito **não conclusivo** e limitação no relatório.
 
 ## Checklist de saída
 
 - [ ] motor, versão e configuração conferidos com `.claude/architecture.md`;
-- [ ] todos os comandos tocados pelo diff inventariados;
-- [ ] SQL real capturado pelo log do EF Core;
-- [ ] volume das tabelas conferido;
-- [ ] plano obtido com valores comuns e raros;
-- [ ] sinais gerais e regras do motor e da versão avaliados;
-- [ ] toda recomendação com evidência de plano e link oficial;
-- [ ] ajustes medidos antes e depois;
-- [ ] índices recomendados, não criados;
-- [ ] planos brutos fora do repositório;
-- [ ] veredito por comando no relatório.
+- [ ] cada comando do diff com SQL real, volume conferido e plano com valores comuns e raros;
+- [ ] recomendação com plano antes e depois e link oficial; índice recomendado, não criado;
+- [ ] planos brutos fora do repositório; veredito por comando no relatório.

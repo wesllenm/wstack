@@ -4,7 +4,7 @@ Os exemplos supõem SvelteKit como SPA estática (`adapter-static`), Svelte 5 co
 
 ## Camada 1 — regras estáticas
 
-`svelte-check --fail-on-warnings`, `eslint-plugin-svelte` e o compilador (avisos `a11y_*` viram erro no `vite.config.ts`) rodam no check e no lint do frontend. Regra nova de performance entra no `eslint.config.js` (arquivo protegido).
+`svelte-check --fail-on-warnings`, `eslint-plugin-svelte` e o compilador (avisos `a11y_*` viram erro no `vite.config.ts`) rodam no check e no lint do frontend. Regra nova de performance entra no `eslint.config.js` (mudança aprovada no plano; o template não bloqueia).
 
 ## Camada 2 — contagem nos testes
 
@@ -14,7 +14,7 @@ Os exemplos supõem SvelteKit como SPA estática (`adapter-static`), Svelte 5 co
 
 ## Camada 3 — tamanho do bundle
 
-Total comprimido por tipo (js, css), determinístico, pode virar achado (TAMANHO: +5% e +2 KB) e aceita orçamento. Medido pelo `bundle-size.sh` do plugin sobre a pasta de build (com `adapter-static`, o build é `build/`, não `dist/`); o script emite o TSV comum e é do `lead` (não editar daqui). Linhas do `risk.conf` (exemplo, com o frontend em `<frontend>`):
+Medido pelo `bundle-size.sh` do plugin sobre a pasta de build. Linhas do `risk.conf` (exemplo, com o frontend em `<frontend>`):
 
 ```ini
 hot    = <frontend>/src/* -> Bundle

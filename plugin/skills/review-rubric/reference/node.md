@@ -9,9 +9,9 @@ Aplicar às linhas do diff em `*.ts`, `*.js` e `*.mjs`. Código de tela tem a re
 - `Number` para dinheiro; data sem fuso explícito;
 - merge de objeto vindo do servidor ou do usuário sem checar chaves (prototype pollution); `JSON.parse` sem tratar exceção;
 - em script `.mjs`: `fs.*Sync` em laço sobre muitos arquivos aceitável, mas `process.env` lido sem validação, comando montado por concatenação de string (usar argv), caminho vindo de entrada sem normalização e `child_process` com `shell: true`;
-- `any` explícito ou `as` que cala o compilador (com `no-explicit-any` como erro no projeto, contornar a regra é achado; `@ts-expect-error` precisa de motivo);
+- `as` que cala o compilador;
 - dependência nova em `package.json`: versão exata, `--ignore-scripts`, licença conferida; dependência nova em `dependencies` (vai para produção ou para o cliente) sem aprovação registrada é achado.
 
-Camada determinística (o `lead` e o `risk.conf` são donos): check de tipos (`svelte-check` ou `tsc`), lint (ESLint com `recommendedTypeChecked`, `prettier --check`), `npm test` (Vitest, inclusive teste de arquitetura do front quando houver) e `npm audit --audit-level=high` no CI. StrykerJS só se o projeto adotar. Sinais de qualidade (`quality-signals.sh`), se ligados: cobertura Istanbul (`vitest run --coverage` com reporter `json`) + ESLint `complexity` com máximo 0 + `jscpd`. Em `ask`: `eslint.config.js`, `tsconfig.json`, `vite.config.ts`, `.prettierrc*`.
+Camada determinística (dona: `risk.conf`): `tsc` ou `svelte-check`, ESLint `recommendedTypeChecked`, Prettier, Vitest, `npm audit --audit-level=high`; StrykerJS só se adotado; sinais por Istanbul, ESLint `complexity` e `jscpd`. Em `ask`: `eslint.config.js`, `tsconfig.json`, `vite.config.ts`, `.prettierrc*`.
 
 Não é achado (o ESLint, o Prettier e o `svelte-check` já cobrem): ponto e vírgula, aspas, ordem de import, `let` que poderia ser `const`, nome de variável curto em escopo pequeno, `for` vs `map` sem impacto de leitura, falta de JSDoc.

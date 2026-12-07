@@ -10,11 +10,9 @@ disable-model-invocation: true
 
 # Bootstrap do wstack
 
-Roda uma vez por repositório (e de novo para conferir um repositório que já adotou: o script lista o que falta). Os
-hooks, scripts, skills e agentes são do plugin e não são copiados; o projeto recebe só a configuração e os documentos
-que ele mantém. Sem `.claude/risk.conf`, o plugin fica inerte no repositório, salvo as travas de segurança. Na nuvem,
-num projeto que ainda não adotou o wstack, o `setup.sh` do plugin já instalou a maior tag publicada: é a versão deste
-plugin, e a mesma que o modelo fixa, então a sessão seguinte ao merge não troca de versão.
+Roda uma vez por repositório (de novo, lista o que falta). O projeto recebe só configuração e documentos; hooks,
+scripts, skills e agentes ficam no plugin. Sem `.claude/risk.conf`, só as travas de segurança valem. Na nuvem, o
+`setup.sh` já instalou a tag que o modelo fixa.
 
 ## 1. Diagnóstico (somente leitura)
 
@@ -28,9 +26,8 @@ Antes de propor qualquer arquivo, responder pelo repositório, não pelo desenvo
 - Domínios de negócio e seus globs; caminhos críticos de verdade (autenticação, autorização, segredos, dados pessoais,
   custo de IA, migrations, contratos públicos) e o que pede plano completo (`complex`).
 - Superfície do usuário (API, web, CLI) e se a aplicação sobe localmente: decide se gera a `verify-<app>`.
-- Nuvem: `bash ${CLAUDE_PLUGIN_ROOT}/cloud/setup.sh --plan` mostra stacks detectadas, o que instalaria e os hosts.
-- O que o bootstrap criaria e os conflitos: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh --plan` (com `--app <nome>`
-  se houver aplicação). Não grava nada.
+- Nuvem: `bash ${CLAUDE_PLUGIN_ROOT}/cloud/setup.sh --plan`.
+- Arquivos e conflitos: `bash ${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh --plan` (com `--app <nome>` se houver aplicação).
 - Revisão por outro fornecedor (`interrogate_cmd`, revisão de COMPLEXA e CRITICA): quais CLIs de modelo de outro
   fornecedor existem na máquina (`command -v` de cada uma) e se o repositório é de cliente, com contrato ou política
   sobre mandar código para terceiros. O diagnóstico só levanta; ligar é decisão do desenvolvedor, na proposta.
@@ -72,24 +69,20 @@ de produto, arquitetura, segurança ou escopo que não dê para inferir.
 
 ## 3. Execução
 
-1. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh [--projeto <nome>] [--app <nome>] [--ref <ref>]` (pede aprovação
-   de propósito: grava no projeto). Ele acrescenta ao `.gitignore` o estado local do workflow, cria os arquivos que não
-   existem e lista como `existe:` ou `link:` o que não tocou. Código 1 é esperado quando havia arquivos.
+1. `bash ${CLAUDE_PLUGIN_ROOT}/scripts/bootstrap.sh [--projeto <nome>] [--app <nome>] [--ref <ref>]`. Código 1 é
+   esperado quando havia arquivos.
 2. Preencher cada `<...>` dos arquivos criados com o que o diagnóstico achou, nunca com exemplo genérico:
    - `CLAUDE.md`: comandos e fatos que o código não mostra (curto: o arquivo é lido em toda sessão);
    - `.claude/risk.conf`: `critical`, `complex`, `domain`, `verify_*` e, quando couber, `allow_module`, `edit_check`,
      `checkpoint`, `feature_surface`, `cloud_*`; descomentar só o que se aplica. As exceções (`allow_module`,
-     `review_exclude`, `smell_exclude`) saem no formato com validade, `<valor> | vence: AAAA-MM-DD | motivo: <texto>`,
-     com vencimento de até seis meses e o motivo da proposta aprovada: exceção sem data é ignorada;
+     `review_exclude`, `smell_exclude`) vencem em até seis meses, com o motivo da proposta aprovada;
    - `.claude/settings.json`: os comandos de build, teste e lint do `CLAUDE.md` no `allow` como regra exata (sem `:*`),
      o `ask` e o `deny` da stack (aplicar migration, publicar pacote, deploy) e o `WebFetch(domain:...)` da documentação
-     oficial dos motores em uso; cada glob de `Edit(...)` novo no `ask` ou `deny` precisa de regra no path-guard do
-     plugin (pedir no wstack, não acrescentar só aqui);
-   - revisão por outro fornecedor: se aprovada, `interrogate_cmd = <nome> <comando>` no `.claude/risk.conf`, com a CLI
-     em modo não interativo, lendo da entrada padrão, sem ferramentas de escrita nem de execução, e a chave dela fora
-     do repositório (variável de ambiente; na nuvem, credencial do ambiente e o host do fornecedor liberado na rede).
-     Rodar uma vez com um pacote de teste (`node ${CLAUDE_PLUGIN_ROOT}/scripts/interrogate.mjs <pacote> <saída>`) e ver
-     sair 0. Aprovada ou não, a escolha vai para `docs/decisions.md` do projeto, com o motivo;
+     oficial dos motores em uso;
+   - revisão por outro fornecedor: se aprovada, `interrogate_cmd = <nome> <comando>` no `.claude/risk.conf`: CLI não
+     interativa, lendo da entrada padrão, sem ferramentas de escrita nem execução, chave fora do repositório. Testar com
+     `node ${CLAUDE_PLUGIN_ROOT}/scripts/interrogate.mjs <pacote> <saída>` (sai 0). Ligada ou não, a escolha vai para
+     `docs/decisions.md` com o motivo;
    - `.claude/project.md` (a tabela Domínios, que a skill `lead` lê) e `.claude/architecture.md`;
    - `verify-<app>`: escrever a receita real nas seis seções do modelo (Launch, Doctor, Drive, Evidence, Cleanup,
      Helpers), o mapa de `features/` com as três a cinco features principais, cada uma nas quatro seções do
@@ -98,11 +91,9 @@ de produto, arquitetura, segurança ou escopo que não dê para inferir.
      Cleanup.
 3. Arquivo que já existia: mesclar à mão o que o modelo traz e ele não tem (no `settings.json`: `agent`,
    `worktree.baseRef`, o marketplace fixado, `enabledPlugins`, as regras de `Edit` do `ask` e do `deny`), sem apagar o
-   que é do projeto. Depois de criado, `.claude/settings.json` e `.claude/risk.conf` pedem aprovação a cada edição: é
-   a trava funcionando. Projeto que já tem lugar para decisões, armadilhas, calibração, rubrica ou pendência aponta as
-   chaves `doc_*` do `risk.conf` para esses arquivos em vez de criar os do modelo; com o `risk.conf` existente antes de
-   rodar o `bootstrap.sh`, ele já cria os modelos no destino e troca as citações do caminho padrão (o import
-   `@docs/gotchas.md` do `CLAUDE.md` incluído). Num `CLAUDE.md` que já existia, o import vai à mão.
+   que é do projeto. Projeto que já tem lugar para decisões, armadilhas, calibração, rubrica ou pendência aponta as
+   chaves `doc_*` do `risk.conf` para esses arquivos (definidas antes do `bootstrap.sh`, ele já cria os modelos lá); num `CLAUDE.md` que já existia, o import `@docs/gotchas.md` vai à
+   mão.
 4. Conferir:
    - `jq . .claude/settings.json` (JSON válido);
    - `${CLAUDE_PLUGIN_ROOT}/scripts/classify-diff.sh --paths .claude/settings.json CLAUDE.md` devolve CRITICA, e um
@@ -118,12 +109,3 @@ de produto, arquitetura, segurança ou escopo que não dê para inferir.
 A versão vale pelo `ref` do marketplace `wstack` no `.claude/settings.json` (mudança CRITICA, com aprovação). Na nuvem,
 o `setup.sh` do plugin instala essa referência quando o ambiente monta o container; para valer na sessão em curso,
 rodar `bash ${CLAUDE_PLUGIN_ROOT}/cloud/setup.sh` e abrir sessão nova. Localmente, `/plugin` atualiza o marketplace.
-
-## Checklist de saída
-
-- [ ] Proposta aprovada antes da primeira gravação.
-- [ ] Nenhum arquivo existente sobrescrito; conflitos mesclados à mão ou listados.
-- [ ] Nenhum `<...>` sobrando nos arquivos criados, salvo o que ficou explicitamente a definir no relatório.
-- [ ] Classificador devolve CRITICA para as defesas; gates do Stop rodam.
-- [ ] Revisão por outro fornecedor decidida na proposta e registrada em `docs/decisions.md`, ligada ou não.
-- [ ] Commit na branch de bootstrap; relatório com o plugin fixado e o que ficou para o desenvolvedor.

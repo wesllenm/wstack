@@ -24,7 +24,7 @@ Não faça commits: o `lead` commita depois dos gates.
 
 Comentário só para o porquê que o código não diz: não narre o código, não deixe código comentado nem `TODO`, `FIXME` ou `HACK`; o que ficou para depois vai no retorno como follow-up. Não use válvula de escape (`!` de null-forgiving, `#pragma warning disable`, `any`, `@ts-ignore`, `.Result`, `catch` vazio) para fazer compilar ou passar: se o desenho pede uma, pare e reporte o motivo no retorno, porque é sinal de desenho, não detalhe.
 
-Saídas de teste, arquivos de conferência e scripts avulsos vão para a pasta temporária indicada no sprint contract, nunca para o repositório. Não suba containers nem crie worktrees ou branches sem que o contrato preveja. Não rode `clean` nem apague saídas de build. No Bash, redirecione para `/dev/null`, nunca para `nul`.
+Saídas de teste, arquivos de conferência e scripts avulsos vão para a pasta temporária indicada no sprint contract, nunca para o repositório. Não suba containers nem crie worktrees ou branches sem que o contrato preveja. Não rode `clean` nem apague saídas de build.
 
 No retorno, liste tudo o que você criou fora do diff (arquivos, containers, branches, worktrees) para o `lead` limpar.
 

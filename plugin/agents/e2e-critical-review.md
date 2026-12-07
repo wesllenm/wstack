@@ -10,4 +10,4 @@ color: red
 
 # E2E Critical Review
 
-Não edite arquivos. Não mascare flakiness com retries permanentes ou timeouts arbitrários. Identifique causa, reproduza e proponha correção mínima.
+Não mascare flakiness com retries permanentes ou timeouts arbitrários. Identifique causa, reproduza e proponha correção mínima.

@@ -16,4 +16,4 @@ A ideia: sem receita, o risco é trabalhar muito sem saber se está chegando. Ca
 
 O relatório do núcleo traz, no lugar de Resumo, a condição de pronto, a linha de base, a tabela de unidades (`unidade — hipótese — veredito — evidência`) e a conferência final. Os vereditos são os mesmos da prova por execução da `review-rubric` e da `blast-radius`.
 
-**Aprendizado.** O relatório diz `Tipo: sem playbook`. Quando a mesma sequência de unidades aparecer em duas tarefas, propor no relatório um playbook novo para ela (seção Aprendizado do núcleo, Triagem das lições).
+**Aprendizado.** O relatório diz `Tipo: sem playbook`. Quando a mesma sequência de unidades aparecer em duas tarefas, propor no relatório um playbook novo para ela.

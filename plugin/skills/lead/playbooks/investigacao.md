@@ -1,6 +1,6 @@
 # Playbook: investigação
 
-Para pergunta sobre o sistema sem pedido de mudança: "por que isso acontece", "isso é seguro", "quanto custa", "onde está o gargalo", "o que quebra se eu mudar X". A resposta é o entregável; nada no repositório muda, salvo o aprendizado. Se a resposta levar a uma mudança, a mudança é uma tarefa nova, com tipo, classificação e plano próprios. Pergunta que se responde só lendo o código ("como funciona") ou o histórico ("por que está assim") é das skills `how` e `why`, sem este playbook.
+Para pergunta sem pedido de mudança ("por que isso acontece", "isso é seguro", "onde está o gargalo"). A resposta é o entregável; nada no repositório muda, salvo o aprendizado. Mudança decorrente é tarefa nova.
 
 Sem diff não há classificação, plano formal, aprovação, revisão nem commit de código. As travas continuam valendo: leitura de banco só pelo `database-helper`, experimento só na pasta temporária da sessão, nenhuma edição no repositório para "testar uma ideia".
 
@@ -13,7 +13,7 @@ Sem diff não há classificação, plano formal, aprovação, revisão nem commi
    - banco real pelo `database-helper`;
    - medição pelo `performance-agent` ou pelas camadas da skill `performance`.
 4. **Parar** quando uma hipótese tem evidência e as outras foram descartadas com evidência, ou quando a próxima evidência exige mudança no código, acesso ou credencial. Nesse caso, dizer o que falta.
-5. **Aprendizado.** Fato que serviria a outra tarefa vai para `docs/gotchas/<área>.md`. A linha em Registro usa `investigação` no lugar do nível, com `achados: 0 confirmados, 0 refutados, 0 recusados, 0 escaparam`. Sem diff de código, o hook `Stop` não roda build.
+5. **Aprendizado.** Fato que serviria a outra tarefa vai para `docs/gotchas/<área>.md`. A linha em Registro usa `investigação` no lugar do nível, com `achados: 0 confirmados, 0 refutados, 0 recusados, 0 escaparam`.
 
 A resposta substitui o relatório do núcleo:
 
