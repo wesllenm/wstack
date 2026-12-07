@@ -1339,3 +1339,9 @@ barato não reduziu custo. As lentes levaram a 10 a 13 edições por réplica e 
 (timeout do gateway; retry que estorna de novo quando o gateway estornou e a resposta falhou), mas nenhuma medida da
 avaliação separou esse ganho. O par a par desta rodada acompanhou o tamanho do diff (17 de 17) e não conta. Nenhuma
 mudança no plugin decorre daqui sem decisão do desenvolvedor.
+
+**Conferência do código da rodada 3:** lendo o `src/` final, A tratou nas 3 réplicas o retry depois de estorno incerto
+e o timeout do gateway; C tratou o retry nas 3 e o timeout em 1; B não tratou nenhum dos dois em nenhuma réplica. O
+empate da nota vem de os testes não cobrirem o que a issue não define, e não de as condições serem equivalentes. A
+revisão foi a única parte que mostrou valor concreto nas três rodadas. A economia prometida pela delegação não apareceu
+porque o `lead` não delegava a implementação. O ajuste está na entrada seguinte.
