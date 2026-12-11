@@ -278,6 +278,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   atividade ou nenhuma em andamento, a sessão sugere o lote do backlog que roda em paralelo, e cada item aprovado vira
   uma sessão na nuvem que entrega o PR. Opcional: criar `.claude/fabrica.json` (o bootstrap pergunta a fonte da fila).
   Sem o arquivo, nada muda.
+- 0.0.62: levantamento de pendências é tipo de tarefa da `lead`, com o lote paralelo do `backlog.mjs plan` mesmo sem
+  `.claude/fabrica.json`; o `SessionStart` busca o remoto e avisa da branch atrás ou divergente (`hooks/remote-check.mjs`).
+  Projeto que pôs em `docs/gotchas.md` a regra de buscar o remoto ou de analisar o paralelismo no levantamento: apagar
+  a linha, que passa a repetir o plugin.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.61.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.62.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -83,6 +83,9 @@ você (7), sem passar pelo `lead`.
 Em amarelo, o que é seu; em azul, o que está em andamento; em verde, revisão, prova e o que já passou; em laranja, o
 ciclo de correção. O status vai da sessão do item direto para você (9), sem passar pelo `lead`.
 
+- **Levantamento:** pedido como "o que temos para fazer" é um tipo de tarefa da `lead`, e a resposta traz sempre o lote
+  paralelo pelo mesmo `backlog.mjs plan`, com ou sem `.claude/fabrica.json`. O `SessionStart` busca o remoto antes e
+  avisa da branch atrás ou divergente, para o levantamento não partir de um clone velho.
 - **Fila:** issues do GitHub com um rótulo, um arquivo do repositório (`- [ ] <id>: <título>`) ou um comando que
   devolve JSON (Jira, Azure Boards). Sem fonte configurada, a sessão pergunta.
 - **Paralelo de verdade:** o `backlog.mjs plan` cruza os caminhos estimados de cada item com os arquivos dos PRs
@@ -419,7 +422,7 @@ veredito), escolhidas depois da classificação de risco: o risco decide os gate
 | `PostToolUse` edição | `edit-check` | lint e formatação do arquivo recém-editado |
 | | `iteration-guard` | lembra a regra das três tentativas a cada N edições sem commit |
 | `Stop` | `verify-on-stop` | não encerra com build, formato ou teste vermelho, nem sem registro de aprendizado depois de commit de código (com subagente em segundo plano rodando, o registro é cobrado no fim de turno depois que ele termina); os campos `princípios:` e `pedidos:` do registro são conferidos contra a transcrição da sessão; quando não consegue conferir (script, node ou entrada quebrados), bloqueia em vez de passar, e só libera com a exceção em `.claude/verify-blocked.md`, que só você aprova, vale para a sessão que a gravou e para um encerramento, e aparece para você ao encerrar |
-| `SessionStart` | `session-start`, `sessions.sh`, `map-staleness`, `backlog.mjs`, `cloud-services` | versão em uso, registro da sessão, aviso de mapa de features velho, estado da fábrica de PRs e pedido de analisar o backlog, serviços da nuvem |
+| `SessionStart` | `session-start`, `sessions.sh`, `map-staleness`, `remote-check`, `backlog.mjs`, `cloud-services` | versão em uso, registro da sessão, aviso de mapa de features velho, branch atrás ou divergente do remoto (com fetch), estado da fábrica de PRs e pedido de analisar o backlog, serviços da nuvem |
 | `SessionEnd` | `sessions.sh` | tira a sessão do registro |
 | `Notification` | `notify` | aviso do sistema operacional quando a sessão espera você |
 
