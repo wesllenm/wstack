@@ -57,7 +57,7 @@ Todo candidato traz:
 - nenhum efeito fora do repositório e da pasta temporária da sessão, salvo o banco de teste (o do Testcontainers ou o da `verify-<app>`); nunca aplicar migration em banco que não é de teste, publicar pacote, fazer deploy, mandar mensagem ou e-mail, nem gravar em serviço de terceiro;
 - sem rede, salvo os serviços locais que a `verify-<app>` subiu; nunca a API de um cliente, de produção ou de homologação;
 - as travas de Bash de sempre: prova que só passa com exceção de permissão não é prova.
-Escreva a prova numa forma que o hook `verifier-guard` deixa rodar: executor de teste (`npx --no-install`, não `npx`), `node` ou `bash` de arquivo do repositório, `git log`/`git show` com `--no-ext-diff --no-textconv`, `git blame --no-textconv`; sem pipe, e saída longa redirecionada para a pasta temporária da sessão.
+Escreva a prova numa forma que o hook `verifier-guard` deixa rodar: executor de teste (`npx --no-install`, não `npx`), `node` ou `bash` de arquivo do repositório, `git log`/`git show` com `--no-ext-diff --no-textconv`, `git blame --no-textconv`, `cat`, `head -n`, `tail -n`, `wc -l` e `ls` de um caminho da pasta temporária, e `psql -X -h localhost -c "<sql>"` (ou `-f` de arquivo da pasta temporária) no banco local, sem meta-comando nem `COPY`; sem pipe, e saída longa redirecionada para a pasta temporária da sessão. Na nuvem, o que fica fora dessas formas é recusado em vez de pedir aprovação.
 
 Por categoria:
 

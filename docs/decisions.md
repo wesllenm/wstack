@@ -1425,3 +1425,26 @@ passo esquecido é o que o texto não garante.
 O que muda: o projeto não precisa de nada novo. A linha que o projeto pôs nos gotchas para cobrir a falha pode sair,
 porque o plugin passa a garantir o fetch e a pedir o lote no levantamento. O fetch roda em toda sessão de projeto com o
 wstack, com prazo de 20 s e sem pedir credencial; com o remoto fora, o aviso diz que o estado pode estar velho.
+
+## 2026-12-11: prova do verifier sem pedido de aprovação
+
+O que se decidiu: o `verifier-guard` passa a liberar a leitura da saída da prova na pasta temporária (`cat`, `head -n`,
+`tail -n`, `wc -l`, `ls` de um caminho real dentro dela e fora do projeto) e o `psql` num banco local, na forma
+`[PGPASSWORD=<valor>] psql -X -h localhost|127.0.0.1|::1 [-p] [-U] [-d] [-v ON_ERROR_STOP=1] [-A] [-t] [-q]
+(-c "<sql>" | -f <arquivo da pasta temporária>)`, com saída só para a pasta temporária. O hook lê o SQL (do `-c` ou do
+arquivo) e recusa barra invertida, `COPY`, `PROGRAM`, `pg_read_file` e afins, `lo_import`/`lo_export`, `dblink`,
+`DO`, `EXECUTE`, `CREATE FUNCTION`/`EXTENSION`/`TRIGGER`, `ALTER SYSTEM`, `SET ROLE` e `current_setting`/`set_config`.
+DML e DDL comuns passam: o banco é o de desenvolvimento. Na nuvem (`CLAUDE_CODE_REMOTE=true`), o que pediria
+aprovação ao verifier vira recusa com o motivo e as formas livres. O modelo do `settings.json` move
+`Bash(git branch -D:*)` do `deny` para o `ask`; o resto do `ask` fica.
+
+Por quê: numa sessão de um projeto que adota o wstack, 48 dos 50 pedidos de aprovação vieram do `verifier-guard`: o
+verifier lia a saída com `tail` ou `grep` e provava comportamento de banco com `docker exec ... psql`. Os outros 2
+vieram do `settings.json`. Na nuvem ninguém responde ao pedido, e o verifier ficava parado. O `psql -f` livre foi
+recusado: o meta-comando `\!` roda comando de shell na máquina, `\i` e `\copy` leem arquivo; por isso a barra
+invertida é recusada no SQL inteiro, e `-X` ignora o `~/.psqlrc`. `-h` é obrigatório e local para a prova não tocar
+banco remoto por `PGHOST`. O `docker exec` continua fora: roda qualquer coisa no contêiner.
+
+O que muda: o verifier lê a saída com Read ou com as leituras liberadas e prova banco por teste de integração ou pelo
+`psql` local. A trava continua sendo por texto: uma função já existente no banco que monte SQL dinâmico passa.
+Projeto já criado: o `settings.json` dele não muda sozinho.
