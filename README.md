@@ -57,7 +57,8 @@ flowchart TB
         direction LR
         R1["<b>lentes</b><br/>corretude · simplicidade<br/>falhas · segurança"] ~~~ R2["<b>outro fornecedor</b><br/>interrogate.mjs"] ~~~ R3["<b>CI do projeto</b><br/>suíte · segredos"]
     end
-    R -.->|"5 · CI vermelho ou achado"| FX["<b>corrige</b><br/>na sessão do item,<br/>novo push e volta ao 4"]
+    B <-.-|"↑ 5 · corrige e faz novo push"| FX["<b>volta ao builder</b><br/>a mesma sessão do item"]
+    FX <-.-|"↑ 5 · CI vermelho ou achado"| R
     R -->|"6"| OK["<b>pronto</b><br/>CI verde · 0 achados"]
     OK ==>|"7 · status direto: push e e-mail"| V{{"<b>Você</b><br/>faz o merge"}}
     V ==>|"8"| M["<b>main</b>"]
@@ -72,7 +73,7 @@ flowchart TB
     class R1,R2,R3,OK,M verde
     style B fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:5 5
     style R fill:#f0fdf4,stroke:#86efac,stroke-dasharray:5 5
-    linkStyle 8 stroke:#ea580c,stroke-width:2px
+    linkStyle 8,9 stroke:#ea580c,stroke-width:2px
 ```
 
 Em amarelo, o que é seu; em azul, o que está em andamento; em verde, revisão, prova e o que já passou; em laranja, o
