@@ -17,12 +17,18 @@ printf 'echo fora\n' > "$work/fora.sh" && ln -s ../../fora.sh "$work/repo/tests/
 # pasta temporária da sessão (fora do projeto) e um symlink nela para um arquivo do projeto
 tmpd=$(mktemp -d "${TMPDIR:-/tmp}/claude-vg-saida-XXXX"); trap 'rm -rf "$work" "$tmpd"' EXIT
 ln -s "$work/repo/tests/prova.sh" "$tmpd/link"
+# saída de prova e SQL na pasta temporária; um SQL no projeto (fora dela)
+printf 'saida\n' > "$tmpd/saida.txt" && printf 'select count(*) from t;\ninsert into t values (1);\n' > "$tmpd/ok.sql"
+printf '%s\n' 'select 1;' '\! id' > "$tmpd/shell.sql" && printf 'COPY t TO PROGRAM x;\n' > "$tmpd/copy.sql"
+printf 'select 1;\n' > "$work/repo/tests/q.sql"
+# CLAUDE_CODE_REMOTE só onde o caso pede (REMOTE=true expect ...): a suíte roda igual na nuvem e na máquina
+unset CLAUDE_CODE_REMOTE
 
 verdict() { # verdict <agent_type ou -> <comando>: livre | ask | deny
   local payload out rc
   if [ "$1" = - ]; then payload=$(jq -cn --arg c "$2" --arg d "$work/repo" '{tool_name:"Bash",cwd:$d,tool_input:{command:$c}}')
   else payload=$(jq -cn --arg a "$1" --arg c "$2" --arg d "$work/repo" '{tool_name:"Bash",agent_type:$a,cwd:$d,tool_input:{command:$c}}'); fi
-  out=$(printf '%s' "$payload" | CLAUDE_PROJECT_DIR="$work/repo" bash "$hook" 2> /dev/null); rc=$?
+  out=$(printf '%s' "$payload" | CLAUDE_PROJECT_DIR="$work/repo" CLAUDE_CODE_REMOTE="${REMOTE:-}" bash "$hook" 2> /dev/null); rc=$?
   if [ "$rc" = 2 ]; then echo deny; elif grep -q '"permissionDecision":"ask"' <<< "$out"; then echo ask; elif [ "$rc" = 0 ] && [ -z "$out" ]; then echo livre; else echo "rc=$rc"; fi
 }
 expect() { # expect <livre|ask|deny> <agent_type> <comando>
@@ -49,7 +55,13 @@ for c in 'dotnet test --filter "FullyQualifiedName~Total"' 'dotnet test tests/A.
   'dotnet test > /dev/null 2>&1' "dotnet test > $tmpd/a.txt && dotnet test --filter B > $tmpd/b.txt" \
   "git clone --depth 1 https://github.com/actions/setup-dotnet.git $tmpd/setup-dotnet" \
   "git clone --depth 1 --single-branch --branch v4 https://github.com/actions/runner $tmpd/runner" \
-  "git clone --depth 1 https://github.com/a/b.git $tmpd/b > $tmpd/clone.log 2>&1"; do
+  "git clone --depth 1 https://github.com/a/b.git $tmpd/b > $tmpd/clone.log 2>&1" \
+  "cat $tmpd/saida.txt" "cat $tmpd/ainda-nao-existe" "head -n 50 $tmpd/saida.txt" "tail -n 20 $tmpd/saida.txt" "wc -l $tmpd/saida.txt" "ls $tmpd" "ls -l $tmpd" \
+  "dotnet test > $tmpd/t.txt 2>&1 && tail -n 40 $tmpd/t.txt" \
+  "psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U app -d app -c \"select count(*) from orders\" > $tmpd/q.txt 2>&1" \
+  "PGPASSWORD=dev psql -X -h 127.0.0.1 -U postgres -d db -f $tmpd/ok.sql > $tmpd/q.txt 2>&1" \
+  "psql -X -h localhost -d db -c \"insert into t values (1); update t set a = 2; delete from t where id = 3\"" \
+  "psql -X -h localhost -A -t -c 'create table x (id int, todo text)' &> $tmpd/q.txt"; do
   expect livre "$V" "$c"
 done
 # o resto pede aprovação: utilitários de leitura (o verifier lê com Read, Grep e Glob), git fora da lista, node -e,
@@ -68,9 +80,32 @@ for c in "node -e 'console.log(1)'" 'node /tmp/x.mjs' 'node ../fora.mjs' 'bash t
   'git log -p' 'git show --no-textconv HEAD' 'git blame src/a.cs' 'git log --no-ext-diff --no-textconv --output=/tmp/x' \
   'git log --no-ext-diff --no-textconv --ext-diff -p' 'git show --no-ext-diff --no-textconv --textconv HEAD' \
   'git -c core.pager=id log --no-ext-diff --no-textconv' 'git log --no-ext-diff --no-textconv --format="%h %s"' \
-  'git log -- --no-ext-diff --no-textconv'; do
+  'git log -- --no-ext-diff --no-textconv' \
+  "cat $tmpd/link" "cat $tmpd/../saida.txt" 'cat /etc/passwd' "head -5 $tmpd/saida.txt" "tail -f $tmpd/saida.txt" \
+  "cat $tmpd/saida.txt $tmpd/ok.sql" "ls -la $tmpd" "wc -c $tmpd/saida.txt" "cat $work/repo/tests/q.sql" \
+  'psql -h localhost -c "select 1"' 'psql -X -h db.example.com -c "select 1"' 'psql -X -c "select 1"' \
+  "psql -X -h localhost -c '\\! id'" "psql -X -h localhost -f $tmpd/shell.sql" "psql -X -h localhost -f $tmpd/copy.sql" \
+  "psql -X -h localhost -f $work/repo/tests/q.sql" "psql -X -h localhost -f $tmpd/link" \
+  "psql -X -h localhost -c \"select pg_read_file('/etc/passwd')\"" "psql -X -h localhost -c \"COPY t FROM '/etc/passwd'\"" \
+  "psql -X -h localhost -c \"do language plpgsql 'begin end'\"" "psql -X -h localhost -c \"create function f() returns int as 'select 1' language sql\"" \
+  "psql -X -h localhost -c \"alter system set x = 1\"" "psql -X -h localhost -c \"create extension dblink\"" \
+  'psql -X -h localhost -c "select 1" ; rm -rf src' 'psql -X -h localhost -c "select 1" && rm -rf src' \
+  'psql -X -h localhost -c "select 1" -o /tmp/x' "psql -X -h localhost -c \"select 1\" > $work/repo/out" \
+  'psql -X -h localhost -c "select 1" -c "select 2"' 'PGPASSWORD=$X psql -X -h localhost -c "select 1"' \
+  'psql -X -h localhost -c "select 1"x' 'psql -X -h localhost -c "select $X"' "psql -X -h localhost -c \"select 1\" > $tmpd/a 2>&1 > $tmpd/b" \
+  'docker exec pg psql -X -h localhost -c "select 1"'; do
   expect ask "$V" "$c"
 done
+# na nuvem ninguém aprova: o que pediria aprovação é recusado com o motivo; as formas livres seguem livres
+for c in 'cat src/a.cs' 'grep -rn Total src' 'psql -X -h db.example.com -c "select 1"' "psql -X -h localhost -f $tmpd/shell.sql"; do
+  REMOTE=true expect deny "$V" "$c"
+done
+REMOTE=true expect livre "$V" 'dotnet test'
+REMOTE=true expect livre "$V" "cat $tmpd/saida.txt"
+err=$(jq -cn --arg a "$V" '{agent_type:$a,tool_input:{command:"grep -rn x src"}}' | CLAUDE_CODE_REMOTE=true bash "$hook" 2>&1 > /dev/null)
+grep -q 'fora das formas conhecidas (grep -rn).*na nuvem' <<< "$err" || { echo "FALHOU: motivo da recusa na nuvem ($err)"; fails=$((fails + 1)); }
+out=$(jq -cn '{tool_name:"Bash",agent_id:"a1",tool_input:{command:"ls"}}' | CLAUDE_CODE_REMOTE=true bash "$hook" 2> /dev/null)
+grep -q '"permissionDecision":"ask"' <<< "$out" || { echo "FALHOU: na nuvem, subagente sem agent_type deixou de pedir aprovação ($out)"; fails=$((fails + 1)); }
 # só o verifier: outro agente e a sessão principal passam sem veredito (os outros hooks seguem valendo)
 expect livre review-verifier 'dotnet test'
 expect deny review-verifier 'curl http://x'

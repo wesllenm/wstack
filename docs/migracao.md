@@ -282,6 +282,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   `.claude/fabrica.json`; o `SessionStart` busca o remoto e avisa da branch atrás ou divergente (`hooks/remote-check.mjs`).
   Projeto que pôs em `docs/gotchas.md` a regra de buscar o remoto ou de analisar o paralelismo no levantamento: apagar
   a linha, que passa a repetir o plugin.
+- 0.0.63: o `verifier-guard` libera `cat`, `head -n`, `tail -n`, `wc -l` e `ls` de caminho da pasta temporária e
+  `psql -X -h localhost` com o SQL conferido (sem barra invertida, `COPY`, `PROGRAM`, leitura de arquivo do servidor
+  nem SQL dinâmico); na nuvem, o que pediria aprovação ao verifier é recusado com o motivo. O modelo do `settings.json`
+  passa `Bash(git branch -D:*)` do `deny` para o `ask`. Projeto já criado: mover a linha no próprio
+  `.claude/settings.json` se quiser (o bootstrap não sobrescreve o arquivo).
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

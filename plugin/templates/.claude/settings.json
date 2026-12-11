@@ -46,7 +46,6 @@
       "Bash(git checkout .:*)",
       "Bash(git stash drop:*)",
       "Bash(git stash clear:*)",
-      "Bash(git branch -D:*)",
       "Bash(git worktree remove --force:*)",
       "Bash(git worktree remove -f:*)",
       "Bash(docker system prune:*)",
@@ -81,6 +80,7 @@
       "Read(~/.nuget/NuGet/**)"
     ],
     "ask": [
+      "Bash(git branch -D:*)",
       "Bash(claude --cloud:*)",
       "Bash(rm -rf:*)",
       "Bash(docker builder prune:*)",
