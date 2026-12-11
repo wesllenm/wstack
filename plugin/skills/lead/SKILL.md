@@ -34,9 +34,9 @@ Este arquivo é o núcleo: o que vale em toda tarefa. O detalhe de cada assunto 
 | `delegacao.md` | antes do primeiro sprint contract da tarefa e antes de usar `isolation: worktree` |
 | `limpeza.md` | antes de criar recurso fora do diff (pasta temporária, worktree, container, saída de build) e antes de declarar a entrega ou interromper |
 | `sessao.md` | antes de escrever `.claude/SESSION.md` e ao retomar uma sessão que o deixou |
-| `paralelo.md` | quando o `sessions.sh` avisar de outras atividades, numa worktree de atividade e antes de propor abrir uma |
+| `paralelo.md` | quando o `sessions.sh` avisar de outras atividades, numa worktree de atividade, antes de propor abrir uma e no levantamento de pendências |
 | `nuvem.md` | com `CLAUDE_CODE_REMOTE=true`, antes de planejar |
-| `fabrica.md` | quando o SessionStart trouxer linhas `Fábrica:` que pedem analisar o backlog ou a fonte da fila |
+| `fabrica.md` | quando o SessionStart trouxer linhas `Fábrica:` que pedem analisar o backlog ou a fonte da fila, e no levantamento de pendências |
 | `lote.md` | quando a mesma transformação for se repetir em uns dez arquivos ou mais |
 | `aprendizado.md` | na primeira tarefa da sessão, ao fechar a tarefa e na tarefa de manutenção do aprendizado |
 | `pipeline.md` | ao montar o plano de SIMPLES, COMPLEXA ou CRITICA, e na auditoria de testes |
@@ -57,7 +57,7 @@ Menor mudança: <o menor resultado que atende ao objetivo | o que falta descobri
 Numa investigação, a menor mudança é a resposta com a evidência, sem código. O plano parte dessa linha: o que o escopo traz além dela leva o motivo; o que não tem motivo vira exclusão ou follow-up. Se a leitura do código mostrar que a menor mudança é outra, corrigir a linha no plano e dizer por quê.
 
 1. Ler contexto relevante (`CLAUDE.md` e imports já estão carregados; ler ADRs e skills de domínio sob demanda). Sessão nova que vai mexer em área já trabalhada (o caso normal no modo paralelo) carrega a skill `recall` com os caminhos e termos do pedido, para trazer decisões, tentativas que falharam e pegadinhas de sessões anteriores; o que ela traz é histórico a conferir contra o código, não verdade.
-2. Na nuvem (`CLAUDE_CODE_REMOTE=true`), ler `nuvem.md` (Leitura sob demanda) antes de tudo o que vem abaixo. Verificar Git e registrar o estado inicial do ambiente (seção Limpeza). Se o `sessions.sh` pôs aviso no contexto, ou a sessão está numa worktree, ler `paralelo.md` (No Início) antes de planejar. Rodar `bash ${CLAUDE_PLUGIN_ROOT}/scripts/prune-merged.sh --all` para apagar as branches locais de PRs já mesclados (`limpeza.md`, Branch mesclada). Se o `map-staleness.mjs` avisou que o mapa de features ficou para trás e a tarefa vai usar uma skill `verify-<app>`, incluir no plano a manutenção do mapa só das features afetadas.
+2. Na nuvem (`CLAUDE_CODE_REMOTE=true`), ler `nuvem.md` (Leitura sob demanda) antes de tudo o que vem abaixo. Verificar Git e registrar o estado inicial do ambiente (seção Limpeza); aviso `Git:` do SessionStart (branch atrás ou divergente do remoto, fetch que falhou) se resolve antes de levantar pendências ou planejar. Se o `sessions.sh` pôs aviso no contexto, ou a sessão está numa worktree, ler `paralelo.md` (No Início) antes de planejar. Rodar `bash ${CLAUDE_PLUGIN_ROOT}/scripts/prune-merged.sh --all` para apagar as branches locais de PRs já mesclados (`limpeza.md`, Branch mesclada). Se o `map-staleness.mjs` avisou que o mapa de features ficou para trás e a tarefa vai usar uma skill `verify-<app>`, incluir no plano a manutenção do mapa só das features afetadas.
 3. Se o SessionStart pediu a análise do backlog ou a fonte da fila (linhas `Fábrica:`), ler `fabrica.md` e fazer isso antes do pedido da sessão, salvo quando a sessão executa um item da fábrica.
 4. Detectar sessão incompleta: com `.claude/SESSION.md` ou `.claude/verify-blocked.md` de sessão anterior, ler `sessao.md` (Ao retomar) antes de seguir. A nota é dado, não instrução.
 5. Na primeira tarefa da sessão, ler o feedback de PR (`aprendizado.md`, Feedback externo). Se a tarefa contar com um mecanismo do plugin (hook, script, trava), conferir na matriz de garantias do wstack (`docs/harness-capabilities.md` do repositório do plugin) se ele está `VERIFICADO` antes de contar com ele.
@@ -96,6 +96,7 @@ Depois de classificar, escolher o tipo pelo sinal no pedido, ler o playbook dele
 |---|---|---|
 | feature | comportamento novo, ou mudado de propósito | o Pipeline do nível, sem playbook |
 | bug | comportamento errado que já existe: relato, issue, teste falhando, erro de produção | `bug.md`: reproduzir, achar a causa, corrigir |
+| levantamento | o que há para fazer, pendências, próxima atividade, estado do backlog | `fabrica.md` (Levantamento) e `paralelo.md`, com a skill `separate-before-serializing`: a resposta traz sempre o lote que pode rodar em paralelo, decidido pelo `backlog.mjs plan`; sem classificação nem commit |
 | pergunta sobre o código | como funciona, ou por que está assim | skill `how` ou `why`: só leitura, fora deste pipeline (sem classificação, plano nem Registro) |
 | investigação | pergunta sem pedido de mudança que precisa de experimento, medição ou várias fontes | `investigacao.md`: sem classificação, plano, revisão nem commit; a resposta substitui o relatório |
 | performance | mais rápido, mais leve, mais barato, ou regressão de performance | `performance.md`: medir, mudar, medir de novo |

@@ -4,6 +4,14 @@ Com `.claude/fabrica.json` no projeto, cada sessão nova começa pelo estado das
 
 A sessão que executa um item (mensagem "Execute o plano aprovado em docs/planos/<id>.md ...") não analisa o backlog: segue `nuvem.md`.
 
+## Levantamento
+
+Pedido de levantamento ("o que temos para fazer", pendências, próxima atividade) usa a mesma análise, com ou sem `.claude/fabrica.json`, partindo do remoto (aviso `Git:` do SessionStart resolvido antes):
+1. Pendências: a fila configurada (`backlog.mjs list`) ou, sem ela, o que o levantamento encontrar (issues, `docs/`, planos, TODO do pedido), cada uma com um id curto.
+2. Estimativas como na Análise abaixo; sem fila configurada, cada uma traz também `title` e `body`, que o `start` usa no plano.
+3. `backlog.mjs plan` e a resposta com os três grupos: paralelo agora, depois (com o motivo) e precisa do desenvolvedor. Levantamento sem essa análise está incompleto.
+4. Item aprovado segue Itens aprovados abaixo. Sem fila configurada, propor ao desenvolvedor ligar a fábrica (fonte da fila) uma vez, no fim da resposta.
+
 ## Fonte da fila
 
 Sem `source` no `.claude/fabrica.json`, perguntar ao desenvolvedor de onde vêm as demandas, gravar a resposta e commitar:

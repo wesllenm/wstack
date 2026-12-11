@@ -122,5 +122,16 @@ grep -q "hash do plano $h" <<< "$msg" && grep -q 'Nunca faça merge' <<< "$msg" 
 bl start "$work/est.json" 5 outro > /dev/null 2>&1; [ $? = 4 ] && ok inicio-repetido || fail inicio-repetido 'aceitou item já iniciado'
 bl start "$work/est.json" 8 x > /dev/null 2>&1; [ $? = 2 ] && ok inicio-sem-estimativa || fail inicio-sem-estimativa 'aceitou sem caminhos'
 
+# levantamento sem .claude/fabrica.json: plan e start funcionam com os padrões; o item vem da estimativa
+rm -f "$p/.claude/fabrica.json"
+[ -z "$(bl state --session)" ] && ok levantamento-sessao-calada || fail levantamento-sessao-calada 'SessionStart falou sem o arquivo'
+[ "$(bl plan "$work/est.json" --json | jq -c '[.paralelo[].id]')" = '["6","12","14","15"]' ] && ok levantamento-plan || fail levantamento-plan "$(bl plan "$work/est.json" --json 2>&1)"
+echo '[{"id":"20","title":"Exportar relatório","body":"CSV por mês.","paths":["src/rel/**"]},{"id":"21","paths":["src/x.js"]}]' > "$work/lev.json"
+bl start "$work/lev.json" 20 exportar > /dev/null || fail levantamento-start "saiu $?"
+plano=$(git --git-dir="$remote" show fabrica/20/exportar:docs/planos/20.md 2> /dev/null)
+grep -q '^# 20: Exportar relatório$' <<< "$plano" && grep -q '^CSV por mês.$' <<< "$plano" && grep -q '^Origem: levantamento de pendências$' <<< "$plano" && ok levantamento-start || fail levantamento-start "$plano"
+bl start "$work/lev.json" 21 x > /dev/null 2>&1; [ $? = 2 ] && ok levantamento-sem-titulo || fail levantamento-sem-titulo 'aceitou item sem título nem fila'
+bl list > /dev/null 2>&1; [ $? = 2 ] && ok levantamento-sem-fila || fail levantamento-sem-fila 'list sem fonte não recusou'
+
 [ "$fails" -eq 0 ] && { echo "test-backlog: todos os casos passaram"; exit 0; }
 echo "test-backlog: $fails falha(s)"; exit 1

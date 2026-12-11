@@ -1407,3 +1407,21 @@ O que muda: projeto sem o arquivo não vê nada. A fonte da fila é escolhida pe
 arquivo ou comando), na primeira sessão ou no bootstrap. Push e e-mail dependem da execução agendada da nuvem; a
 sessão local abre o item com `claude --cloud` e o aviso vem só pelo app. Não verificado aqui: o push e o e-mail ao fim
 da sessão do item, que só uma execução real mostra.
+
+## 2026-12-11: levantamento de pendências com lote paralelo e remoto conferido no início
+
+O que se decidiu: pedido de levantamento ("o que temos para fazer", próxima atividade) é tipo de tarefa da `lead`, e a
+resposta traz sempre o lote paralelo do `backlog.mjs plan`, com ou sem `.claude/fabrica.json`; o `paralelo.md` e a
+skill `separate-before-serializing` entram nesse momento. O `SessionStart` busca o remoto (`hooks/remote-check.mjs`) e
+avisa da branch atrás ou divergente e do fetch que falhou.
+
+Por quê: numa sessão de um projeto que adota o wstack, o levantamento saiu sem a análise de paralelismo até o
+desenvolvedor pedir, e partiu de um clone velho. A própria sessão apontou as causas: a análise só era pedida no plano
+de COMPLEXA e CRITICA, o `paralelo.md` só era lido com outra sessão ativa, numa worktree ou antes de propor uma, e a
+`separate-before-serializing` só carregava no plano. A fábrica da 0.0.61 não cobria o caso porque só fala com o
+arquivo de configuração. Buscar o remoto já era passo da `lead` na nuvem, e a sessão o pulou: virou hook, porque o
+passo esquecido é o que o texto não garante.
+
+O que muda: o projeto não precisa de nada novo. A linha que o projeto pôs nos gotchas para cobrir a falha pode sair,
+porque o plugin passa a garantir o fetch e a pedir o lote no levantamento. O fetch roda em toda sessão de projeto com o
+wstack, com prazo de 20 s e sem pedir credencial; com o remoto fora, o aviso diz que o estado pode estar velho.

@@ -8,11 +8,13 @@
 //   node backlog.mjs plan <estimativas.json>    paralelo agora, depois e precisa do desenvolvedor [--json]
 //   node backlog.mjs start <estimativas.json> <id> <slug>   branch do item com o plano aprovado; imprime a mensagem
 //                                               da sessão que vai executá-lo
-// Configuração: .claude/fabrica.json do projeto (pasta atual, ou CLAUDE_PROJECT_DIR):
+// Configuração: .claude/fabrica.json do projeto (pasta atual, ou CLAUDE_PROJECT_DIR); sem ele, os padrões abaixo e
+// nenhuma fila (o SessionStart só fala com o arquivo; o levantamento de pendências usa state, plan e start sem ele):
 //   { "enabled": true, "threshold": 2, "branch_prefix": "fabrica/", "base": "main",
 //     "source": { "type": "github", "label": "agente" } | { "type": "file", "path": "docs/backlog.md" }
 //             | { "type": "command", "run": "<comando que imprime [{id, title, body, url}]>" } }
-// Estimativas: [{ "id": "12", "paths": ["src/x/**"], "depends_on": ["9"], "risk": "MEDIA" }], em ordem de prioridade.
+// Estimativas: [{ "id": "12", "paths": ["src/x/**"], "depends_on": ["9"], "risk": "MEDIA" }], em ordem de prioridade;
+// sem fila configurada, cada uma traz também "title" e "body", que o start usa no plano.
 // Código: 0 ok; 2 uso ou configuração errada; 3 GitHub ou git indisponível; 4 item já iniciado (start).
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -32,11 +34,13 @@ function run(cmd, args, { cwd = project, timeout = 20000, input } = {}) {
 const git = (...a) => run('git', a).trim();
 const gh = (path, ...f) => JSON.parse(run('gh', ['api', '-X', 'GET', path, ...f.flatMap((x) => ['-f', x])]) || 'null');
 
-function config() {
+// Sem o arquivo: null para o SessionStart (a fábrica não está ligada); os comandos usam os padrões, para o
+// levantamento de pendências montar o lote mesmo sem fila configurada.
+function config({ required = true } = {}) {
   const p = join(project, '.claude', 'fabrica.json');
-  if (!existsSync(p)) return null;
-  let c;
-  try { c = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { die(`.claude/fabrica.json inválido: ${e.message}`); }
+  if (!existsSync(p) && required) return null;
+  let c = {};
+  if (existsSync(p)) try { c = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { die(`.claude/fabrica.json inválido: ${e.message}`); }
   c = { enabled: true, threshold: 2, branch_prefix: 'fabrica/', base: 'main', ...c };
   if (!/^[A-Za-z0-9._/-]+\/$/.test(c.branch_prefix)) die('branch_prefix precisa terminar em / e só ter [A-Za-z0-9._/-]');
   if (!Number.isInteger(c.threshold) || c.threshold < 1) die('threshold precisa ser inteiro maior que 0');
@@ -201,7 +205,7 @@ function readEstimates(file) {
   let est;
   try { est = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { die(`estimativas ilegíveis: ${e.message}`); }
   if (!Array.isArray(est)) die('estimativas: um array de {id, paths, depends_on, risk}');
-  return est.map((e) => ({ id: String(e.id), paths: Array.isArray(e.paths) ? e.paths.map(String) : [], depends_on: (e.depends_on || []).map(String), risk: String(e.risk || '').toUpperCase() }));
+  return est.map((e) => ({ id: String(e.id), title: e.title ? String(e.title) : '', body: e.body ? String(e.body) : '', paths: Array.isArray(e.paths) ? e.paths.map(String) : [], depends_on: (e.depends_on || []).map(String), risk: String(e.risk || '').toUpperCase() }));
 }
 
 function plan(c, file) {
@@ -235,8 +239,9 @@ function start(c, file, id, slug) {
   if (!SLUG.test(slug)) die(`slug fora do formato (minúsculas, dígitos e hífen): ${slug}`);
   const e = readEstimates(file).find((x) => x.id === id);
   if (!e || !e.paths.length) die(`item ${id} sem estimativa de caminhos`);
-  const item = sourceItems(c).find((i) => i.id === id);
-  if (!item) die(`item ${id} não está na fila`);
+  // Sem fila configurada (levantamento), o item vem da própria estimativa: título e descrição
+  const item = c.source ? sourceItems(c).find((i) => i.id === id) : (e.title ? { id, title: e.title, body: e.body } : null);
+  if (!item) die(c.source ? `item ${id} não está na fila` : `item ${id} sem title na estimativa (sem fila configurada)`);
   const branch = `${c.branch_prefix}${id}/${slug}`;
   if (activities(c).some((a) => a.id === id && a.status !== 'fechado')) die(`item ${id} já tem atividade aberta`, 4);
   git('fetch', '-q', 'origin', c.base);
@@ -249,7 +254,7 @@ function start(c, file, id, slug) {
     writeFileSync(join(wt, rel), [
       `# ${id}: ${item.title}`, '',
       `Aprovado: ${new Date().toISOString().slice(0, 10)} por ${who}, no chat da sessão (item do backlog aprovado pelo desenvolvedor)`,
-      item.url ? `Origem: ${item.url}` : `Origem: fila ${c.source.type}`, '',
+      item.url ? `Origem: ${item.url}` : `Origem: ${c.source ? `fila ${c.source.type}` : 'levantamento de pendências'}`, '',
       '## Pedido', '', item.body.trim() || item.title, '',
       '## Escopo', '', 'Estimado na análise do backlog; sair dele pede o desenvolvedor.', '', ...e.paths.map((p) => `- \`${p}\``), '',
       '## Entrega', '',
@@ -276,8 +281,7 @@ function printPlan(p) {
 
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'state' && args[0] === '--session') { stateSession(); process.exit(0); }
-const c = config();
-if (!c) die('sem .claude/fabrica.json no projeto');
+const c = config({ required: false });
 const guard = (f) => { try { return f(); } catch (e) { die(e.message, 3); } };
 switch (cmd) {
   case 'state': console.log(JSON.stringify(guard(() => state(c)), null, 2)); break;
