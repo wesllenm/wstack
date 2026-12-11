@@ -53,6 +53,7 @@ Permissões (.claude/settings.json): comandos exatos no allow; ask e deny da sta
 Plugin fixado: <tag ou commit>
 Revisão por outro fornecedor: ligar com <CLI> (o diff de COMPLEXA e CRITICA sai para <fornecedor>) | não ligar — motivo
 verify-<app>: gerar (superfície, como sobe) | não aplicável — motivo
+Fábrica de PRs: ligar com a fila em <issues com rótulo | arquivo | comando> | não ligar
 Arquivos a criar: (saída do bootstrap.sh --plan)
 Conflitos (já existem, não sobrescritos): arquivo — o que será mesclado à mão
 Suposições e ambiguidades: ...
@@ -83,6 +84,10 @@ de produto, arquitetura, segurança ou escopo que não dê para inferir.
      interativa, lendo da entrada padrão, sem ferramentas de escrita nem execução, chave fora do repositório. Testar com
      `node ${CLAUDE_PLUGIN_ROOT}/scripts/interrogate.mjs <pacote> <saída>` (sai 0). Ligada ou não, a escolha vai para
      `docs/decisions.md` com o motivo;
+   - fábrica de PRs: se aprovada, `.claude/fabrica.json` com a fonte da fila (`{"source": {"type": "github", "label":
+     "<rótulo>"}}`, `{"type": "file", "path": "<arquivo>"}` ou `{"type": "command", "run": "<comando>"}`); conferir com
+     `node ${CLAUDE_PLUGIN_ROOT}/scripts/backlog.mjs list`. Com ela, a sessão que abre com uma atividade ou nenhuma em
+     andamento sugere o lote do backlog que pode rodar em paralelo;
    - `.claude/project.md` (a tabela Domínios, que a skill `lead` lê) e `.claude/architecture.md`;
    - `verify-<app>`: escrever a receita real nas seis seções do modelo (Launch, Doctor, Drive, Evidence, Cleanup,
      Helpers), o mapa de `features/` com as três a cinco features principais, cada uma nas quatro seções do
