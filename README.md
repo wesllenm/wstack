@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.60.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.61.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -35,6 +35,62 @@ flowchart LR
 Em amarelo, o que é seu; o resto o Claude faz numa sessão em claude.ai/code. Cada sessão roda num contêiner novo na
 nuvem, que o setup script do ambiente prepara com as ferramentas do projeto e o plugin. O contêiner é descartado ao
 fim; o que precisa durar (código, configuração do workflow, aprendizado, decisões) vai para o repositório no GitHub.
+
+## Fábrica de PRs
+
+Com `.claude/fabrica.json` no projeto, cada sessão nova começa pelo estado das atividades. Com uma ou nenhuma em
+andamento, o `lead` analisa o backlog e sugere o que pode rodar em paralelo; você escolhe os itens, e cada um vira uma
+sessão na nuvem que entrega um PR e te avisa por push e e-mail. O merge continua seu.
+
+```mermaid
+flowchart TB
+    F{{"<b>Você</b><br/>aprova os itens"}}
+    F -->|"1 · sessão nova: estado e lote sugerido"| L["<b>lead</b><br/>estado · backlog · lote sem arquivo em comum"]
+    L -->|"2 · uma sessão na nuvem por item aprovado"| B
+    subgraph B["Builders"]
+        direction LR
+        B1["<b>item 1</b><br/>plano · TDD"] ~~~ B2["<b>item 2</b><br/>plano · TDD"] ~~~ B3["<b>item N</b><br/>plano · TDD"]
+    end
+    B -->|"3"| PR["<b>PR no GitHub</b><br/>rótulo risco:nível"]
+    PR -->|"4"| R
+    subgraph R["Revisão e prova"]
+        direction LR
+        R1["<b>lentes</b><br/>corretude · simplicidade<br/>falhas · segurança"] ~~~ R2["<b>outro fornecedor</b><br/>interrogate.mjs"] ~~~ R3["<b>CI do projeto</b><br/>suíte · segredos"]
+    end
+    B <-.-|"↑ 5 · corrige e faz novo push"| FX["<b>volta ao builder</b><br/>a mesma sessão do item"]
+    FX <-.-|"↑ 5 · CI vermelho ou achado"| R
+    R -->|"6"| OK["<b>pronto</b><br/>CI verde · 0 achados"]
+    OK ==>|"7 · status direto: push e e-mail"| V{{"<b>Você</b><br/>faz o merge"}}
+    V ==>|"8"| M["<b>main</b>"]
+
+    classDef voce fill:#fde68a,stroke:#b45309,color:#000
+    classDef ativo fill:#dbeafe,stroke:#1d4ed8,color:#000
+    classDef verde fill:#dcfce7,stroke:#15803d,color:#000
+    classDef fix fill:#ffedd5,stroke:#ea580c,color:#000
+    class F,V voce
+    class FX fix
+    class L,B1,B2,B3,PR ativo
+    class R1,R2,R3,OK,M verde
+    style B fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:5 5
+    style R fill:#f0fdf4,stroke:#86efac,stroke-dasharray:5 5
+    linkStyle 8,9 stroke:#ea580c,stroke-width:2px
+```
+
+Em amarelo, o que é seu; em azul, o que está em andamento; em verde, revisão, prova e o que já passou; em laranja, o
+ciclo de correção, que a sessão do item repete até ficar pronta ou travar. O status vai da sessão do item direto para
+você (7), sem passar pelo `lead`.
+
+Em amarelo, o que é seu; em azul, o que está em andamento; em verde, revisão, prova e o que já passou; em laranja, o
+ciclo de correção. O status vai da sessão do item direto para você (9), sem passar pelo `lead`.
+
+- **Fila:** issues do GitHub com um rótulo, um arquivo do repositório (`- [ ] <id>: <título>`) ou um comando que
+  devolve JSON (Jira, Azure Boards). Sem fonte configurada, a sessão pergunta.
+- **Paralelo de verdade:** o `backlog.mjs plan` cruza os caminhos estimados de cada item com os arquivos dos PRs
+  abertos, o escopo dos planos deles, as sessões locais e os outros itens; o que sobrepõe ou depende de outro fica para
+  depois, com o motivo. Item CRITICA ou sem estimativa fica com você.
+- **Cada item:** o `backlog.mjs start` cria a branch `fabrica/<id>/<slug>` com o plano aprovado, e a sessão do item
+  implementa, revisa, abre o PR e corrige CI e achados até ficar pronto ou travar. Push e e-mail vêm da execução
+  agendada que abre a sessão, quando a sessão que dispara roda na nuvem.
 
 ## Como uma tarefa anda
 
@@ -194,7 +250,7 @@ roxo, agente; em amarelo, o que é seu.
 flowchart LR
     subgraph PLAN["1 · Planejar"]
         direction TB
-        p1["how · why · recall<br/>entender o código"] --> p2["classify-diff.sh<br/>nível de risco"] --> p3["blast-radius<br/>o que quebra<br/>fora do diff"] --> p4["arena<br/>propostas + juiz"] --> p5{{"Você aprova<br/>o plano"}}
+        p0["backlog.mjs<br/>lote paralelo<br/>da fábrica"] --> p1["how · why · recall<br/>entender o código"] --> p2["classify-diff.sh<br/>nível de risco"] --> p3["blast-radius<br/>o que quebra<br/>fora do diff"] --> p4["arena<br/>propostas + juiz"] --> p5{{"Você aprova<br/>o plano"}}
     end
     subgraph DESIGN["2 · Desenhar"]
         direction TB
@@ -230,7 +286,7 @@ flowchart LR
     classDef agente fill:#e9d5ff,stroke:#7e22ce,color:#000
     class p5,s6 voce
     class b3,s1,s3,s4,a2 trava
-    class p2,r1,r2,r4,r7,s5,l1,l5 script
+    class p0,p2,r1,r2,r4,r7,s5,l1,l5 script
     class p1,p3,p4,d1,d2,d3,b2,r8,s2,l2,l3,l4,l6,a3,a4 skill
     class b1,r3,r5,r6,a1 agente
 ```
@@ -336,7 +392,7 @@ passam antes do commit e do fim do turno, não que existam. Que testes escrever,
 As referências por stack ficam em `reference/*.md`: .NET, Node, Bash e frontend web em `performance` e
 `review-rubric` (esta também tem regras por caminho), e EF Core e PostgreSQL em `query-plan`. A skill `lead` tem um
 núcleo com o que vale em toda tarefa e, em `reference/`, o detalhe que só parte das tarefas usa (sequência por nível,
-revisão, delegação, limpeza, `SESSION.md`, modo paralelo, nuvem, mudança em lote, fechamento com o relatório,
+revisão, delegação, limpeza, `SESSION.md`, modo paralelo, nuvem, fábrica de PRs, mudança em lote, fechamento com o relatório,
 manutenção do aprendizado), lido no momento que a tabela Leitura sob demanda do núcleo indica. Em `playbooks/` ficam as sequências por tipo de tarefa (bug, investigação,
 performance com subida iterativa, diagnóstico de runtime, protótipo e a de tarefa sem playbook, com unidades e
 veredito), escolhidas depois da classificação de risco: o risco decide os gates, o tipo decide os passos. A arena
@@ -363,7 +419,7 @@ veredito), escolhidas depois da classificação de risco: o risco decide os gate
 | `PostToolUse` edição | `edit-check` | lint e formatação do arquivo recém-editado |
 | | `iteration-guard` | lembra a regra das três tentativas a cada N edições sem commit |
 | `Stop` | `verify-on-stop` | não encerra com build, formato ou teste vermelho, nem sem registro de aprendizado depois de commit de código (com subagente em segundo plano rodando, o registro é cobrado no fim de turno depois que ele termina); os campos `princípios:` e `pedidos:` do registro são conferidos contra a transcrição da sessão; quando não consegue conferir (script, node ou entrada quebrados), bloqueia em vez de passar, e só libera com a exceção em `.claude/verify-blocked.md`, que só você aprova, vale para a sessão que a gravou e para um encerramento, e aparece para você ao encerrar |
-| `SessionStart` | `session-start`, `sessions.sh`, `map-staleness`, `cloud-services` | versão em uso, registro da sessão, aviso de mapa de features velho, serviços da nuvem |
+| `SessionStart` | `session-start`, `sessions.sh`, `map-staleness`, `backlog.mjs`, `cloud-services` | versão em uso, registro da sessão, aviso de mapa de features velho, estado da fábrica de PRs e pedido de analisar o backlog, serviços da nuvem |
 | `SessionEnd` | `sessions.sh` | tira a sessão do registro |
 | `Notification` | `notify` | aviso do sistema operacional quando a sessão espera você |
 
@@ -381,7 +437,8 @@ ambiente: na nuvem, o contêiner descartável e a lista de domínios liberados; 
 Os principais: `classify-diff.sh` (nível de risco), `review-dispatch.mjs`, `diff-smells.mjs` e `check-findings.mjs`
 (revisão), `quality-signals.sh` e `bench-compare.sh` (sinais de qualidade e benchmark), `sessions.sh`,
 `nova-atividade.sh` e `worktree-env.sh` (sessões em paralelo, cada uma numa worktree), `checkpoint.sh` (checkpoint da
-sessão na nuvem), `prune-merged.sh` (limpa branches de PR mesclado), `bootstrap.sh` (modelos do projeto),
+sessão na nuvem), `prune-merged.sh` (limpa branches de PR mesclado), `backlog.mjs` (fábrica de PRs: estado, fila, lote paralelo e início
+de item), `bootstrap.sh` (modelos do projeto),
 `interrogate.mjs` (revisão por outro fornecedor), `principles.mjs` (princípios citados contra os lidos) e
 `slop-check.mjs` (texto de commit e PR). Os que vieram do harness de origem estão no inventário de `docs/migracao.md`,
 com quem chama cada um; os criados depois, em `docs/decisions.md`.

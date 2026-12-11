@@ -5,7 +5,7 @@
 `SKIP_HEAVY_REVIEW=1` é uma opção temporária por processo/sessão para **não iniciar** o caminho pesado local em SIMPLES e COMPLEXA. Não desativa o caminho rápido, build, formato, testes, classificação, gates de segurança nem a revisão CRITICA. Não é permissão para descartar achados.
 
 - O `lead` verifica a variável antes de iniciar os subagentes pesados. Se estiver em `1`, não os inicia e registra em `.claude/SESSION.md` uma pendência estruturada: tarefa, classificação, commit ou diff abrangido, lentes adiadas, motivo (`SKIP_HEAVY_REVIEW`) e destino previsto (próxima sessão; PR e Actions só se um dia houver workflow que rode o caminho pesado). O relatório final diz explicitamente `revisão pesada pendente`.
-- A pendência é retomada na próxima sessão (Início, passo 3), antes de declarar a revisão concluída. Workflow de revisão no PR, se existir, posta `review-verifier: aplicado` com o HEAD SHA; o `lead` só fecha a pendência com o SHA conferido e nenhum bloqueante sem triagem.
+- A pendência é retomada na próxima sessão (Início, passo 4), antes de declarar a revisão concluída. Workflow de revisão no PR, se existir, posta `review-verifier: aplicado` com o HEAD SHA; o `lead` só fecha a pendência com o SHA conferido e nenhum bloqueante sem triagem.
 - A variável não é persistida: o desenvolvedor a define ao abrir a sessão (`SKIP_HEAVY_REVIEW=1 claude`). Outro valor mantém o padrão.
 - A variável só impede o início. Para uma execução já iniciada, usar o mecanismo nativo de cancelamento de tarefas do Claude Code; não matar processos por PID presumido nem apagar logs ou pendências.
 - Se a classificação subir para CRITICA, ignorar a variável e executar a revisão obrigatória na sessão, antes do commit.

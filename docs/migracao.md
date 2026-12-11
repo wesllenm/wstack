@@ -274,6 +274,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.60: skill `no-prose` (só por `/no-prose`) e `scripts/ablation.mjs`: o projeto mede o próprio texto (CLAUDE.md,
   gotchas, skills e agentes do projeto) por ablação cega. Opcional: criar `.claude/ablation.json` e as tarefas em
   `.claude/ablation/tasks/` quando quiser medir.
+- 0.0.61: fábrica de PRs (`scripts/backlog.mjs`, `reference/fabrica.md` da lead, hook no `SessionStart`): com uma
+  atividade ou nenhuma em andamento, a sessão sugere o lote do backlog que roda em paralelo, e cada item aprovado vira
+  uma sessão na nuvem que entrega o PR. Opcional: criar `.claude/fabrica.json` (o bootstrap pergunta a fonte da fila).
+  Sem o arquivo, nada muda.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

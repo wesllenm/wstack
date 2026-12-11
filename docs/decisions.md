@@ -1387,3 +1387,23 @@ réplicas antes de apagar texto no teto.
 O que muda: nada no projeto até ele criar `.claude/ablation.json`. O script fica fora da lista do `script-allow`,
 porque cada réplica é uma sessão paga. O isolamento por namespace de montagem exige root; sem ele, a réplica roda
 marcada no relatório.
+
+## 2026-12-11: fábrica de PRs com o merge sempre do desenvolvedor
+
+O que se decidiu: com `.claude/fabrica.json`, a sessão que abre com uma atividade ou nenhuma em andamento analisa o
+backlog e sugere o lote que pode rodar em paralelo; o desenvolvedor escolhe os itens; cada item vira uma sessão na
+nuvem, aberta por execução agendada única com push e e-mail, que entrega o PR com CI verde e sem achado confirmado.
+O merge é do desenvolvedor, sempre: nem a regra "SAFE, verde e zero achados" de fábricas parecidas mescla aqui.
+
+Por quê: o desenvolvedor pediu o fluxo de uma fábrica de agentes (planejar, construir em paralelo, revisar, corrigir,
+avisar), com duas mudanças: o status volta direto para ele, sem um agente no meio, e o merge fica com ele. O
+paralelismo é por item da fila, não por camada dentro do item: a medição da 0.0.58 mostrou que dividir a mesma tarefa
+entre agentes triplicou o custo (US$ 10,44 contra 3,5 a 3,8) sem mudar o resultado. Rodar junto só o que não
+compartilha nada segue a skill `separate-before-serializing`, e quem decide a sobreposição é o `backlog.mjs plan`, não
+o modelo: o modelo só estima os caminhos de cada item. Sem limite de sessões nem de custo, a pedido do
+desenvolvedor; a sugestão diz quantas sessões vão abrir antes da aprovação.
+
+O que muda: projeto sem o arquivo não vê nada. A fonte da fila é escolhida pelo desenvolvedor (issues com rótulo,
+arquivo ou comando), na primeira sessão ou no bootstrap. Push e e-mail dependem da execução agendada da nuvem; a
+sessão local abre o item com `claude --cloud` e o aviso vem só pelo app. Não verificado aqui: o push e o e-mail ao fim
+da sessão do item, que só uma execução real mostra.

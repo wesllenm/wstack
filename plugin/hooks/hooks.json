@@ -6,6 +6,7 @@
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-start.sh", "timeout": 10 },
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/scripts/sessions.sh register", "timeout": 10 },
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/scripts/map-staleness.mjs", "timeout": 10 },
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/scripts/backlog.mjs state --session", "timeout": 30 },
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/cloud-services.sh", "timeout": 300 }
         ]
       }

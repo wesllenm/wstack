@@ -170,7 +170,7 @@ for (const f of all(plugin)) {
 // sem skills): ela diz o que fazer, sem mandar ler texto de skill. Com "como manda o fechamento.md da skill lead", a
 // sessão sem skills procurou o arquivo no disco (eval/ablation, 2026-12-07). Comentário pode citar a skill; o
 // enviar-nuvem.sh monta o prompt de uma sessão lead na nuvem, que tem a skill.
-const SKILL_TEXT = /skill lead|como manda|\b(fechamento|aprendizado|pipeline|revisao|nuvem|delegacao|limpeza|sessao|paralelo|lote|arena)\.md\b/;
+const SKILL_TEXT = /skill lead|como manda|\b(fechamento|aprendizado|pipeline|revisao|nuvem|delegacao|limpeza|sessao|paralelo|lote|arena|fabrica)\.md\b/;
 for (const dir of ['hooks', 'scripts']) {
   for (const e of fs.readdirSync(path.join(plugin, dir))) {
     if (!/\.(sh|mjs)$/.test(e) || e === 'enviar-nuvem.sh') continue;
