@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.65.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.66.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -481,7 +481,9 @@ sessão.
 - Regressão do fluxo (`eval/regressao/`): tarefas fixas tiradas de falhas reais, cada uma uma sessão do Claude Code
   com o plugin num projeto montado do zero, com nota pelo estado final (código, commits, remoto, chamadas ao GitHub,
   resposta) e comparada com `eval/regressao/baseline.json`. O workflow `regressao` roda no PR que toca o plugin só as
-  tarefas afetadas, uma tentativa cada, e reprova se a nota cair mais de 10 pontos. Precisa de
+  tarefas afetadas, uma tentativa cada, e reprova se a nota cair mais de 10 pontos. Com três tentativas ou mais, mede
+  também a consistência (pass^3, a chance de três tentativas seguidas passarem todas) e aponta a tarefa instável, sem
+  reprovar. Precisa de
   `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`, cota da assinatura) ou `ANTHROPIC_API_KEY` nos segredos; sem eles,
   avisa e pula. À mão: `node eval/regressao/run.mjs run` (todas) e `compare`. Falha do fluxo corrigida vira tarefa
   nova (`eval/regressao/README.md`).

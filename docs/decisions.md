@@ -1538,3 +1538,21 @@ e rodaram de novo. Esta rodada virou a linha de base.
 O que muda: todo projeto que adota o wstack passa a ter a sessão seguindo a skill desde a primeira ação, com o custo
 do fluxo completo. Como subagente, a skill continua pré-carregada, e a instrução diz que não precisa carregar de novo.
 
+
+## 2026-12-14: consistência (pass^k) na regressão, só informando
+
+**Decisão:** a suíte de regressão calcula, por tarefa, o pass^k (a chance de k tentativas seguidas passarem todas),
+com k = `consistencia_k` = 3, e a média dele como consistência da suíte. A comparação mostra o pass^k das tarefas
+medidas nas duas pontas e marca a queda, mas o código de saída continua decidido só pela nota.
+
+**Por quê:** a nota é a média das taxas de aprovação e esconde a tarefa instável. Na primeira linha de base k=3 (antes
+da correção do agente `lead`), o levantamento passou em 2 de 3: nota da suíte 95,2, consistência 85,7. Num fluxo que
+roda sozinho (a fábrica), o que pesa é passar sempre, e é essa a medida que o artigo da Anthropic sobre avaliação de
+agentes separa do pass@k. A estimativa C(c,k)/C(n,k) não tem viés com n tentativas maiores que k, e com menos de k
+tentativas válidas a tarefa fica sem medida, para não comparar consistência medida com 1 tentativa. Não reprova porque,
+com 7 tarefas e k=3, uma tentativa ruim leva uma tarefa de 1 a 0 (14 pontos na consistência), e esse ruído reprovaria
+PR sem regressão real; a confirmação da nota já cobre a queda que importa para o CI.
+
+O que muda: `config.json` ganha `consistencia_k`, o resultado ganha `consistencia` e `tarefas.<id>.consistente`, e a
+linha de base guarda o `consistente` de cada tarefa. A linha de base atual recebeu 1 em todas, que é o pass^3 das 3 de
+3 aprovadas da rodada que a gerou; nenhuma rodada nova foi feita para isso.

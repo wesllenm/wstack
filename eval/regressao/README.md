@@ -52,6 +52,14 @@ usa só as tarefas que estão na linha de base e reprova quando a nota cai mais 
 tarefa que fica abaixo da linha de base ganha tentativas até `confirmar` antes da comparação, para uma falha ao acaso
 não reprovar o PR.
 
+Consistência: a nota mede quantas vezes a tarefa passa; o pass^k mede a chance de k tentativas seguidas passarem
+todas, que é o que importa num fluxo que roda sozinho. Com c aprovadas em n tentativas válidas, a estimativa é
+C(c,k)/C(n,k), com k = `consistencia_k`; com menos de k tentativas válidas a tarefa fica sem medida (o PR, com k=1, não
+mede, salvo nas tarefas que passaram pela confirmação). Uma tarefa que passa em 2 de 3 tem nota 67% e pass^3 zero. A
+comparação mostra o pass^k das tarefas medidas nas duas pontas e marca `← instável` quando cai, mas não reprova: com
+poucas tarefas e k=3, uma tentativa ruim derruba a tarefa inteira, e esse ruído reprovaria PR sem motivo. A instabilidade
+aparece no resumo do job para quem for gravar a linha de base.
+
 ## No CI
 
 `.github/workflows/regressao.yml`, com `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`, usa a cota da assinatura) ou
@@ -72,6 +80,7 @@ resultado; trocar a versão é trocar a linha de base.
 | `k` | 1 | tentativas por tarefa |
 | `confirmar` | 3 | tentativas totais da tarefa abaixo da linha de base |
 | `margem_pp` | 10 | queda máxima da nota, em pontos |
+| `consistencia_k` | 3 | k do pass^k; tarefa com menos tentativas válidas fica sem consistência |
 | `paralelo` | 3 | tentativas ao mesmo tempo |
 | `budget_usd` / `budget_usd_max` | 1.5 / 4 | teto por tentativa, padrão e máximo |
 | `timeout_min` | 15 | prazo por tentativa |

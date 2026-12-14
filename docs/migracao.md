@@ -297,6 +297,8 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   `eval/lib/projeto.sh`, sem mudar o comportamento da ablação. O agente `lead` passa a carregar a skill `lead` pela
   ferramenta Skill antes de qualquer ação: como agente principal da sessão, o `skills:` não a pré-carregava. O projeto
   não precisa mudar nada; a sessão passa a seguir o fluxo completo da `lead` desde o início, e custa mais por isso.
+- 0.0.66: a suíte de regressão mede também a consistência (pass^3: chance de três tentativas seguidas passarem
+  todas) e mostra a queda dela na comparação, sem reprovar. Só `eval/regressao`; o plugin e os projetos não mudam.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

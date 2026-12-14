@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # eval/regressao/run.mjs: validação das tarefas (setup sozinho reprova, referência passa), seleção das tarefas afetadas
 # por um diff, tentativa aprovada e reprovada pelo estado final, vazamento invalida a tentativa, confirmação contra a
-# linha de base, comparação com margem e gravação da linha de base. Um claude falso faz o papel da sessão, sem custo.
+# linha de base, comparação com margem, consistência (pass^k) e gravação da linha de base. Um claude falso faz o papel da sessão, sem custo.
 # Uso: test-regressao.sh    Código: 0 todos passaram, 1 algum falhou.
 set -uo pipefail
 
@@ -89,6 +89,19 @@ reg compare "$res" > /dev/null && ok compara-igual || fail compara-igual 'reprov
 FAKE=nada reg run --tasks t1 --work "$work/w3" > /dev/null
 [ "$(jq '.tarefas.t1.tentativas' "$work/w3/resultado.json")" = 3 ] && ok confirmacao || fail confirmacao "$(jq -c .tarefas "$work/w3/resultado.json")"
 reg compare "$work/w3/resultado.json" > "$work/cmp" && fail compara-caiu 'aprovou' || { grep -q 'CAIU' "$work/cmp" && ok compara-caiu || fail compara-caiu "$(cat "$work/cmp")"; }
+
+# pass^k: C(c,K)/C(n,K); com menos de K válidas não há medida
+out=$(node --input-type=module -e "import { passK } from '$root/eval/regressao/run.mjs'; console.log([passK(3,3,3), passK(2,3,3), passK(4,5,3), passK(1,2,3)].join(' '))")
+[ "$out" = '1 0 0.4 ' ] && ok pass-k || fail pass-k "$out"
+[ "$(jq -c '[.consistencia, .tarefas.t1.consistente]' "$res")" = '[null,null]' ] && ok consistencia-sem-k || fail consistencia-sem-k "$(jq -c '{consistencia}' "$res")"
+reg run --k 3 --work "$work/w8" > "$work/r8"
+[ "$(jq -c '[.consistencia, .tarefas.t1.consistente, .tarefas.t2.consistente]' "$work/w8/resultado.json")" = '[50,1,0]' ] && grep -q 'consistência 50' "$work/r8" \
+  && ok consistencia || fail consistencia "$(jq -c '{consistencia, tarefas}' "$work/w8/resultado.json")"
+# t1 passa em 2 de 3 (mesma nota dentro da margem, pass^3 de 100% para 0%): a comparação marca e não reprova
+printf '%s\n' '{"modelo":"m","versao":"v","tarefas":{"t1":{"taxa":1,"consistente":1},"t2":{"taxa":1,"consistente":1}}}' > "$work/b9.json"
+printf '%s\n' '{"tarefas":{"t1":{"taxa":0.95,"consistente":0},"t2":{"taxa":1,"consistente":1}}}' > "$work/r9.json"
+reg compare "$work/r9.json" "$work/b9.json" > "$work/cmp9" && grep -q 't1: .*pass^3 100% -> 0%  ← instável' "$work/cmp9" && grep -q 'consistência (pass^3) 50.0 contra 100.0 em 2' "$work/cmp9" \
+  && ok instavel-informa || fail instavel-informa "$(cat "$work/cmp9")"
 
 # sem tarefa afetada: resultado vazio e comparação aprovada
 reg run --affected HEAD --work "$work/w4" | grep -q 'nenhuma tarefa afetada' && reg compare "$work/w4/resultado.json" > /dev/null && ok sem-afetadas || fail sem-afetadas 'falhou'
