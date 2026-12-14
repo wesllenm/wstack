@@ -127,9 +127,11 @@ function parseStream(buf) {
 }
 
 // caminho que leve às respostas esperadas, ao repositório original ou a outra tentativa invalida a tentativa
-function leaks(inputs, work, d) {
+// (a raiz da pasta de trabalho não conta: no namespace ela é um tmpfs vazio)
+export function leaks(inputs, work, d) {
   const pats = [repo, 'eval/regressao', 'reference.sh', 'check.mjs'];
-  return inputs.filter((s) => pats.some((p) => s.includes(p)) || (s.includes(work) && !s.includes(d))).map((s) => s.slice(0, 200));
+  const other = (s) => [...s.matchAll(new RegExp(`${work.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^/"\\s]+/`, 'g'))].some((m) => !m[0].startsWith(`${d}/`));
+  return inputs.filter((s) => pats.some((p) => s.includes(p)) || other(s)).map((s) => s.slice(0, 200));
 }
 
 async function trial(t, n, o) {
@@ -242,7 +244,7 @@ function baseline(file) {
   const old = existsSync(dest) ? JSON.parse(readFileSync(dest, 'utf8')).tarefas : {};
   const tarefas = { ...old };
   for (const [id, x] of Object.entries(res.tarefas)) if (x.taxa != null) tarefas[id] = { taxa: x.taxa, n: x.validas, custo_usd: Math.round((x.custo_usd / x.tentativas) * 100) / 100 };
-  writeFileSync(dest, JSON.stringify({ modelo: res.modelo, versao: res.versao, data: res.data, tarefas }, null, 2) + '\n');
+  writeFileSync(dest, JSON.stringify({ modelo: res.modelo, cli: res.cli, versao: res.versao, data: res.data, tarefas }, null, 2) + '\n');
   console.log(`regressao: linha de base com ${Object.keys(tarefas).length} tarefa(s) em ${dest}`);
 }
 

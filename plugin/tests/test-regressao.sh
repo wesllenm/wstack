@@ -40,6 +40,8 @@ cat > "$work/fake-claude" << 'EOF'
 #!/usr/bin/env bash
 case "${FAKE:-ref}" in
   vaza) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"%s/tasks/t1/check.mjs"}}]}}\n' "$REGRESSAO_REPO" ;;
+  raiz) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"%s/msg.txt"}}]}}\n' "$(dirname "$EVAL_TRIAL")" ;;
+  outra) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"%s/t2-1-x/proj/a"}}]}}\n' "$(dirname "$EVAL_TRIAL")" ;;
 esac
 if [ "${FAKE:-ref}" != nada ] && [ -n "${EVAL_TRIAL##*/t2-*}" ]; then echo feito > feito.txt; fi
 printf '{"type":"result","subtype":"success","result":"pronto","total_cost_usd":0.25}\n'
@@ -70,6 +72,11 @@ grep -q '"aprovada": true' "$work"/w1/t1-1-*/result.json && ok resultado-por-ten
 
 FAKE=vaza reg run --tasks t1 --work "$work/w2" > /dev/null
 jq -e '.tentativas[0].valida == false and (.tentativas[0].vazamentos | length) == 1 and .tarefas.t1.taxa == null' "$work/w2/resultado.json" > /dev/null && ok vazamento || fail vazamento "$(jq -c '.tentativas[0]' "$work/w2/resultado.json")"
+
+FAKE=raiz reg run --tasks t1 --work "$work/w5" > /dev/null
+jq -e '.tentativas[0].valida' "$work/w5/resultado.json" > /dev/null && ok raiz-do-trabalho || fail raiz-do-trabalho 'arquivo na raiz do trabalho contou como vazamento'
+FAKE=outra reg run --tasks t1 --work "$work/w6" > /dev/null
+jq -e '.tentativas[0].valida == false' "$work/w6/resultado.json" > /dev/null && ok outra-tentativa || fail outra-tentativa 'leitura de outra tentativa não acusada'
 
 reg baseline "$res" > /dev/null
 [ "$(jq -c '.tarefas | map_values(.taxa)' "$work/baseline.json")" = '{"t1":1,"t2":0}' ] && ok linha-de-base || fail linha-de-base "$(cat "$work/baseline.json")"
