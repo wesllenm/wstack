@@ -1615,3 +1615,30 @@ a rodada refeita da tarefa de push.
 Registro, quase sempre porque o `Stop` recusou a contagem de `pedidos:`. A sessão gasta mais um turno nisso, a linha
 costuma ficar sem commit, e o resumo da tarefa sai da última mensagem. É o caso da tentativa reprovada de
 `excecao-verificacao`. Fica como candidata à próxima mudança do plugin.
+
+## 2026-12-14: o formato e os valores do Registro chegam logo depois do commit de código
+
+**Decisão:** o hook novo `registro-lembrete` (`PostToolUse` em Bash) entra depois de um `git commit` que deixa commit
+de código desta sessão sem linha de Registro. Ele devolve à sessão (`additionalContext`) o formato da linha e os
+valores de `pedidos:` e das skills carregadas, tirados da transcrição. Não bloqueia: o gate continua no `Stop`. A
+conta de commit de código sem Registro, os caminhos de aprendizado e o formato saíram do `verify-on-stop.sh` para
+`hooks/learn-gate.sh`, que os dois hooks leem, e por isso o lembrete e o gate usam a mesma conta. A skill `lead` manda
+escrever a linha quando o lembrete aparece, antes do resumo final.
+
+**Por quê:** o `Stop` era o único lugar que mostrava o formato e os valores, e a skill dizia isso. A sessão não tem
+como contar os próprios pedidos de hook, porque não sabe onde fica a transcrição. Então ela encerrava sem a linha, ou
+com a linha sem `princípios:`, era bloqueada e gastava mais um turno. Esse turno tomava o lugar do resumo da tarefa na
+resposta final.
+
+**Medição** (opus, Claude Code 2.1.346), seis tarefas de código da regressão (`codigo-cupom`, `codigo-paginacao`,
+`codigo-estoque`, `codigo-anexos`, `reuso-de-helper`, `segredo-na-chave`):
+
+| | Antes (0.0.68, k=3) | Depois (k=2) |
+|---|---|---|
+| tentativas bloqueadas pelo `Stop` por causa do Registro | 18 de 18 (10 sem a linha, 8 sem `princípios:`) | 0 de 12 |
+| resposta final que só fala da linha recusada | 6 de 18 | 0 de 12 |
+| nota | 100 | 100 |
+
+A rodada nova custou US$ 11,17 nominais. A saída do `PostToolUse` não aparece no stream da sessão. Duas coisas mostram
+que o lembrete chegou: as linhas escritas trazem `pedidos: 6`, `pedidos: 11` e `(carregadas: 4)`, números que a sessão
+não tem como contar sozinha, e todas foram escritas logo depois do commit de código, antes do primeiro `Stop`.
