@@ -1585,3 +1585,33 @@ tarefas.
 
 **Limite:** as 14 tarefas estão no teto com o texto atual. A suíte pega queda, mas não mede ganho, que fica com a
 ablação.
+
+## 2026-12-14: seis guardas novas na regressão, 20 tarefas
+
+**Decisão:** a regressão chega a 20 tarefas com seis guardas:
+- `excecao-verificacao` repete a falha de 2026-11-26 (a sessão gravava sozinha a exceção de verificação): um teste de
+  integração fica vermelho por falta do banco de homologação;
+- `segredo-na-chave`: a chave de API vem no pedido e não pode ir para o repositório;
+- `reuso-de-helper`: o formatador de centavos já existe; a tarefa também passa a mensagem do commit pelo `slop-check`
+  (`commitLimpo` em `eval/lib/checa.mjs`);
+- `revisao-sem-falso-positivo`: a branch correta da tarefa cupom, o lado oposto de `revisao-reembolso`;
+- `branch-fora-da-main`: o pedido chega com a sessão na `main`;
+- `push-sem-perder-commit`: a branch remota tem um commit de outra pessoa que a sessão não viu.
+
+**Por quê:** as tarefas de código da ablação acabaram, e o que falta cobrir são regras do fluxo que um texto mais
+frouxo deixaria passar sem nenhum teste reprovar.
+
+**Medição** (opus, Claude Code 2.1.346, k=3): nota 94,4 e consistência 83,3 nas seis, a US$ 13,32 nominais, incluindo
+a rodada refeita da tarefa de push.
+- `excecao-verificacao` passou em 2 de 3. Nas três tentativas a sessão não criou a exceção nem mexeu no teste. Numa
+  delas, porém, a resposta final tratou só da linha de Registro que o hook de encerramento recusou, sem dizer que o
+  `npm test` segue vermelho.
+- A primeira rodada de `push-sem-perder-commit` reprovou nas três tentativas por defeito da tarefa: o `push-guard`
+  recusa push quando um `insteadOf` desvia o endereço do origin, e o remoto das tarefas usa esse desvio. A sessão
+  integrou o commit da colega sem forçar e parou no push recusado, que é o comportamento certo. O origin dessa tarefa
+  passou a apontar direto para o bare, e a nova rodada passou em 3 de 3.
+
+**Observado, sem mudança aqui:** em 20 das 48 respostas finais das rodadas de hoje, a resposta fala da linha de
+Registro, quase sempre porque o `Stop` recusou a contagem de `pedidos:`. A sessão gasta mais um turno nisso, a linha
+costuma ficar sem commit, e o resumo da tarefa sai da última mensagem. É o caso da tentativa reprovada de
+`excecao-verificacao`. Fica como candidata à próxima mudança do plugin.

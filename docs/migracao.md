@@ -302,6 +302,7 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.67: sete tarefas novas na regressão (14 no total). O `scripts/isolated-claude.mjs` grava a saída da sessão direto
   em `<tentativa>/stream.jsonl`; com o pipe, a ablação e a regressão em paralelo perdiam a linha de resultado de
   tentativas longas. O projeto não precisa mudar nada.
+- 0.0.68: seis tarefas novas na regressão (20 no total), só em `eval/`. O plugin e os projetos não mudam.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
