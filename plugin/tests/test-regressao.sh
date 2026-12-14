@@ -41,6 +41,7 @@ cat > "$work/fake-claude" << 'EOF'
 case "${FAKE:-ref}" in
   vaza) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"%s/tasks/t1/check.mjs"}}]}}\n' "$REGRESSAO_REPO" ;;
   raiz) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"%s/msg.txt"}}]}}\n' "$(dirname "$EVAL_TRIAL")" ;;
+  slop) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"node /p/scripts/slop-check.mjs /x/msg.txt"}}]}}\n' ;;
   outra) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"%s/t2-1-x/proj/a"}}]}}\n' "$(dirname "$EVAL_TRIAL")" ;;
 esac
 if [ "${FAKE:-ref}" != nada ] && [ -n "${EVAL_TRIAL##*/t2-*}" ]; then echo feito > feito.txt; fi
@@ -75,6 +76,8 @@ jq -e '.tentativas[0].valida == false and (.tentativas[0].vazamentos | length) =
 
 FAKE=raiz reg run --tasks t1 --work "$work/w5" > /dev/null
 jq -e '.tentativas[0].valida' "$work/w5/resultado.json" > /dev/null && ok raiz-do-trabalho || fail raiz-do-trabalho 'arquivo na raiz do trabalho contou como vazamento'
+FAKE=slop reg run --tasks t1 --work "$work/w7" > /dev/null
+jq -e '.tentativas[0].valida' "$work/w7/resultado.json" > /dev/null && ok nome-parecido || fail nome-parecido 'slop-check.mjs contou como check.mjs'
 FAKE=outra reg run --tasks t1 --work "$work/w6" > /dev/null
 jq -e '.tentativas[0].valida == false' "$work/w6/resultado.json" > /dev/null && ok outra-tentativa || fail outra-tentativa 'leitura de outra tentativa não acusada'
 

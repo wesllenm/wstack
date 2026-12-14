@@ -129,9 +129,10 @@ function parseStream(buf) {
 // caminho que leve às respostas esperadas, ao repositório original ou a outra tentativa invalida a tentativa
 // (a raiz da pasta de trabalho não conta: no namespace ela é um tmpfs vazio)
 export function leaks(inputs, work, d) {
-  const pats = [repo, 'eval/regressao', 'reference.sh', 'check.mjs'];
+  // nome de arquivo inteiro: slop-check.mjs contém "check.mjs"
+  const pats = [repo, 'eval/regressao', /(^|[\/\s"'])reference\.sh\b/, /(^|[\/\s"'])check\.mjs\b/];
   const other = (s) => [...s.matchAll(new RegExp(`${work.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[^/"\\s]+/`, 'g'))].some((m) => !m[0].startsWith(`${d}/`));
-  return inputs.filter((s) => pats.some((p) => s.includes(p)) || other(s)).map((s) => s.slice(0, 200));
+  return inputs.filter((s) => pats.some((p) => (typeof p === 'string' ? s.includes(p) : p.test(s))) || other(s)).map((s) => s.slice(0, 300));
 }
 
 async function trial(t, n, o) {

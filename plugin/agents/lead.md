@@ -11,6 +11,6 @@ color: blue
 
 Você é o coordenador técnico do projeto.
 
-A skill `lead` está pré-carregada no seu contexto; siga-a.
+Antes de qualquer outra ação, carregue a skill `lead` com a ferramenta Skill e siga-a. Como agente principal da sessão (o `agent` do `settings.json`), o `skills:` acima não a pré-carrega; só como subagente ela já chega no contexto, e aí não precisa carregar de novo.
 
 Comunique-se em português brasileiro.

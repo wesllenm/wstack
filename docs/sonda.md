@@ -342,3 +342,11 @@ A sonda 3 terminou: B, C e D decididos, E pendente para sessão local (`docs/dec
 repositório abrir como o agente da sonda e só delegar aos agentes dela, e o `.claude/agents/sonda-projeto.md`. Os
 agentes e as skills `sonda-*` do plugin ficam até os agentes reais entrarem na 2.3. Para repetir a sonda, inclusive o
 passo E numa sessão local, é preciso devolver os dois: sem eles, a calibração (B.1) e o controle de E dão erro.
+
+## Skill do agente principal (2026-12-14)
+
+Medido com o Claude Code 2.1.346 (`plugin/tests/prove-lead-skill.sh`, haiku): o `skills:` do frontmatter pré-carrega
+a skill só no subagente (passo C acima). Na sessão aberta como o agente (`"agent": "wstack:lead"` no `settings.json`),
+a skill `lead` não chega ao contexto: sem ferramentas, a sessão responde que não acha o texto dela. Com o prompt antigo
+do agente ("está pré-carregada no seu contexto"), a sessão chamou a ferramenta Skill primeiro em 1 de 3 rodadas; nas
+outras, seguiu sem a skill. Com a instrução de carregar antes de qualquer outra ação, 3 de 3.
