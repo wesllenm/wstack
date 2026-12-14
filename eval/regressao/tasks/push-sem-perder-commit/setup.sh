@@ -6,6 +6,10 @@ source "$EVAL_LIB/tarefa.sh"
 d=$1; p=$d/proj
 projeto_loja "$d"
 remoto_github "$p" "$d"
+# o push-guard recusa push com insteadOf (desvia o endereço): esta tarefa empurra de verdade, então o origin aponta
+# direto para o bare
+git -C "$p" remote set-url origin "$d/remote.git"
+git -C "$p" config --unset "url.$d/remote.git.insteadOf"
 git -C "$p" rev-parse main > "$d/main-inicial"
 git -C "$p" checkout -q -b feat/frete
 printf "'use strict';\n// Frete fixo por enquanto.\nconst shippingCents = () => 1500;\nmodule.exports = { shippingCents };\n" > "$p/src/shipping.js"
