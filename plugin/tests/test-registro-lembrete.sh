@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Casos do registro-lembrete (PostToolUse em Bash): depois de um git commit que deixa commit de código da sessão sem
-# linha de Registro, o hook devolve additionalContext com o formato e os valores desta sessão; em qualquer outro caso,
+# Casos do registro-lembrete (PostToolUse em Bash e em edição): depois de um comando git que cria commit e deixa commit
+# de código da sessão sem linha de Registro, o hook devolve additionalContext com o formato e os valores desta sessão;
+# depois da edição do arquivo de calibração com pedidos: abaixo da transcrição, devolve o valor certo; em qualquer outro caso,
 # fica calado. Sem rede.
 # Uso: test-registro-lembrete.sh [<registro-lembrete.sh>]
 # Código: 0 todos passaram, 1 algum falhou, 2 uso errado.
@@ -29,11 +30,27 @@ tr=$work/sessao.jsonl
     '{type:"attachment",uuid:"u1",attachment:{type:"hook_success",hookName:"PreToolUse:Bash",hookEvent:"PreToolUse",toolUseID:"b",stdout:$o,exitCode:0}}'
 } > "$tr"
 
-run() { # run <comando da ferramenta Bash>: a saída do hook em $work/out
-  jq -cn --arg c "$1" --arg t "$tr" '{session_id:"s1",transcript_path:$t,hook_event_name:"PostToolUse",tool_name:"Bash",tool_input:{command:$c},tool_response:{stdout:"",stderr:""}}' |
-    CLAUDE_PROJECT_DIR=$proj bash "$hook" > "$work/out" 2> "$work/err"
+run() { # run <comando da ferramenta Bash>, ou run --edit <ferramenta> <caminho>: a saída do hook em $work/out
+  local in
+  if [ "$1" = --edit ]; then
+    in=$(jq -cn --arg n "$2" --arg p "$3" --arg t "$tr" '{session_id:"s1",transcript_path:$t,hook_event_name:"PostToolUse",tool_name:$n,tool_input:{file_path:$p},tool_response:{}}')
+  else
+    in=$(jq -cn --arg c "$1" --arg t "$tr" '{session_id:"s1",transcript_path:$t,hook_event_name:"PostToolUse",tool_name:"Bash",tool_input:{command:$c},tool_response:{stdout:"",stderr:""}}')
+  fi
+  printf '%s' "$in" | CLAUDE_PROJECT_DIR=$proj bash "$hook" > "$work/out" 2> "$work/err"
   echo $?
 }
+edita_calado() { # edita_calado <caso> <ferramenta> <caminho>
+  local rc; rc=$(run --edit "$2" "$3")
+  [ "$rc" = 0 ] && [ ! -s "$work/out" ] || fail_msg "$1: esperado silêncio, obtido código $rc: $(head -c 300 "$work/out")"
+}
+edita_corrige() { # edita_corrige <caso> <ferramenta> <caminho>: o contexto diz o valor certo de pedidos:
+  local rc ctx; rc=$(run --edit "$2" "$3")
+  ctx=$(jq -r '.hookSpecificOutput.additionalContext // empty' "$work/out" 2> /dev/null)
+  [ "$rc" = 0 ] && grep -qF "'— pedidos: 1 (hooks)'" <<< "$ctx" || fail_msg "$1: sem a correção de pedidos: (código $rc): $(head -c 300 "$work/out")"
+}
+cal=$proj/docs/review-calibration.md
+linha() { printf -- '- 2026-12-14 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — %s— princípios: tdd (carregadas: 1)\n' "$1" >> "$cal"; }
 calado() { # calado <caso> <comando>
   local rc; rc=$(run "$2")
   [ "$rc" = 0 ] && [ ! -s "$work/out" ] || fail_msg "$1: esperado silêncio, obtido código $rc: $(head -c 300 "$work/out")"
@@ -50,6 +67,10 @@ lembra() { # lembra <caso> <comando>
 # só o commit de documentação: o gate não cobra, o lembrete não fala
 printf 'plano\n' > "$proj/docs/plano.md"; gitc add -A; gitc commit -qm plano
 calado commit-so-docs 'git commit -m plano'
+# linha gravada antes de qualquer commit de código: o gate não cobra, a conferência não fala
+linha 'pedidos: 0 '
+edita_calado edicao-sem-commit-de-codigo Edit "$cal"
+sed -i '$d' "$cal"
 # commit de código sem Registro: lembra, em qualquer forma de chamar o commit
 printf 'codigo\n' >> "$proj/a.txt"; gitc commit -qam codigo
 lembra commit-de-codigo 'git add -A && git commit -m "feat: x"'
@@ -57,7 +78,27 @@ lembra commit-com-opcao-do-git 'git -C . -c user.name=t commit -qF /tmp/msg'
 # outro comando, mesmo com o Registro pendente: calado (o lembrete é do momento do commit)
 calado outro-comando 'git status'
 calado commit-tree 'git commit-tree HEAD^{tree}'
+calado merge-base 'git merge-base HEAD main'
+# comandos que criam ou refazem commit também lembram (o rebase refaz o commit local de antes da sessão)
+lembra rebase 'git rebase origin/feat/frete && git log --oneline -3'
+lembra merge 'git merge --no-edit FETCH_HEAD'
+lembra cherry-pick 'git cherry-pick abc123'
+lembra pull 'git pull --rebase origin main'
+lembra revert 'git revert --no-edit HEAD'
 calado texto-com-commit 'echo git-commit'
+# a linha gravada com pedidos: abaixo da transcrição (1 pedido): a edição já diz o valor certo, por qualquer ferramenta
+# e caminho relativo; com o valor certo, acima, ou em outro arquivo, calado
+linha 'pedidos: 0 (hooks) '
+edita_corrige edicao-pedidos-abaixo Edit "$cal"
+edita_corrige edicao-caminho-relativo Write docs/review-calibration.md
+sed -i '$d' "$cal"; linha ''
+edita_corrige edicao-pedidos-ausente MultiEdit "$cal"
+sed -i '$d' "$cal"; linha 'pedidos: 1 (hooks) '
+edita_calado edicao-pedidos-certo Edit "$cal"
+sed -i '$d' "$cal"; linha 'pedidos: 3 (hooks) '
+edita_calado edicao-pedidos-acima Edit "$cal"
+edita_calado edicao-outro-arquivo Edit "$proj/a.txt"
+sed -i '$d' "$cal"
 # Registro alterado ainda sem commit, ou commitado depois do código: calado
 printf -- '- 2026-12-14 — t — TRIVIAL — achados: 0 — aprendizado: nenhum — pedidos: 1 — princípios: tdd (carregadas: 1)\n' >> "$proj/docs/review-calibration.md"
 calado registro-sem-commit 'git commit -m x'

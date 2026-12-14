@@ -306,6 +306,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.69: hook novo `registro-lembrete` (`PostToolUse` em Bash). Depois de um `git commit` que deixa commit de código
   sem linha de Registro, ele entrega à sessão o formato da linha e os valores dela; o `Stop` continua cobrando. Vem
   pelo `hooks.json` do plugin, e o projeto não precisa mudar nada.
+- 0.0.70: o `registro-lembrete` também dispara depois de `rebase`, `merge`, `cherry-pick`, `pull`, `revert` e `am`, e
+  confere o `pedidos:` na gravação da linha de Registro. A linha de base da regressão passa a ter as 14 tarefas medidas
+  com a 0.0.69. O projeto não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
