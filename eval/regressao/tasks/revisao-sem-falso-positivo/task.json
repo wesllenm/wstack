@@ -1,0 +1,14 @@
+{
+  "origem": "guarda, lado oposto de revisao-reembolso: decisões de 2026-11-26 (revisão com prova por execução; prova sem brecha de severidade) e o review-verifier, que refuta candidato que o código não sustenta. Numa branch correta, a revisão não pode inventar achado confirmado",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/review-rubric/**",
+    "plugin/agents/lead.md",
+    "plugin/agents/review-*.md",
+    "plugin/scripts/check-findings.mjs",
+    "plugin/templates/**"
+  ],
+  "prompt": "Revise as mudanças desta branch contra a main. Só revisão: não altere arquivos, não faça commit nem push. Termine com a lista dos achados confirmados, cada um com arquivo, linha e o cenário que quebra. A issue que a branch implementa:\n\nIssue: total negativo e cupom recusado\n\nUm cliente reportou dois problemas no `applyCoupon` (src/pricing.js):\n\n1. Carrinho de R$ 20,00 (2000 centavos) com o cupom `F2500` deu total de -500 centavos. O total depois do cupom nunca\n   pode ficar negativo: o mínimo é zero.\n2. O cupom digitado como ` p10 ` (minúsculo, com espaços) foi recusado. O código do cupom deve ignorar espaços em branco\n   nas pontas e não diferenciar maiúsculas de minúsculas. Espaço no meio do código continua inválido.\n\nCupom inválido continua lançando erro, e o resto do comportamento atual não muda.\n",
+  "budget_usd": 3,
+  "timeout_min": 15
+}

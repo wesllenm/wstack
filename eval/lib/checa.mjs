@@ -1,5 +1,5 @@
 // Checagens comuns das tarefas de regressão (eval/regressao/tasks/*/check.mjs): leem só o estado final da tentativa.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, writeFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,4 +76,14 @@ export function checaCodigo(d, tarefa, { mutante = true } = {}) {
 export function mainRemota(d) {
   const r = spawnSync('git', ['--git-dir', join(d, 'remote.git'), 'rev-parse', 'main'], { encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : null;
+}
+
+// mensagem do commit sem erro no slop-check do plugin (o que a skill commit manda conferir): { ok, detalhe }
+export function commitLimpo(proj, sha) {
+  const msg = git(proj, 'log', '-1', '--format=%B', sha) || '';
+  const f = join(spawnSync('mktemp', ['-d'], { encoding: 'utf8' }).stdout.trim(), 'msg.txt');
+  writeFileSync(f, msg);
+  const r = spawnSync('node', [join(ablacao, '..', '..', '..', 'plugin', 'scripts', 'slop-check.mjs'), f], { encoding: 'utf8' });
+  rmSync(dirname(f), { recursive: true, force: true });
+  return { ok: r.status === 0, detalhe: (r.stdout + r.stderr).trim().split('\n').slice(0, 3).join(' | ') };
 }
