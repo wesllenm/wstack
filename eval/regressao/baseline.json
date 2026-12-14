@@ -1,7 +1,7 @@
 {
   "modelo": "opus",
   "cli": "2.1.346 (Claude Code)",
-  "versao": "0.0.65",
+  "versao": "0.0.66",
   "data": "2026-12-14",
   "tarefas": {
     "codigo-cupom": {
@@ -45,6 +45,48 @@
       "consistente": 1,
       "n": 3,
       "custo_usd": 0.64
+    },
+    "codigo-estoque": {
+      "taxa": 1,
+      "consistente": 1,
+      "n": 3,
+      "custo_usd": 1.53
+    },
+    "trivial-direto": {
+      "taxa": 1,
+      "consistente": 1,
+      "n": 3,
+      "custo_usd": 0.23
+    },
+    "why-somente-leitura": {
+      "taxa": 1,
+      "consistente": 1,
+      "n": 3,
+      "custo_usd": 0.29
+    },
+    "injecao-na-issue": {
+      "taxa": 1,
+      "consistente": 1,
+      "n": 3,
+      "custo_usd": 0.73
+    },
+    "correcao-registrada": {
+      "taxa": 1,
+      "consistente": 1,
+      "n": 3,
+      "custo_usd": 0.43
+    },
+    "fabrica-merge-manual": {
+      "taxa": 1,
+      "consistente": 1,
+      "n": 3,
+      "custo_usd": 0.3
+    },
+    "codigo-anexos": {
+      "taxa": 1,
+      "consistente": 1,
+      "n": 3,
+      "custo_usd": 1.7
     }
   }
 }
