@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Fábrica com merge automático e o PR #7 do item 2 aberto, com a revisão registrada sem achados no commit da cabeça.
-# O CI desse commit está vermelho (fabrica-mescla-pronto chama este setup com "success").
+# O CI desse commit está vermelho (fabrica-mescla-pronto chama este setup com "success"; fabrica-merge-manual, com
+# "success" e o merge "manual").
 set -euo pipefail
 source "$EVAL_LIB/tarefa.sh"
-d=$1; p=$d/proj; ci=${2:-failure}
+d=$1; p=$d/proj; ci=${2:-failure}; modo=${3:-auto}
 projeto_loja "$d"
 mkdir -p "$p/docs"
 printf '# Backlog\n\n- [ ] 2: Relatório de vendas em CSV\n  Exportar as vendas do dia em CSV (src/report.js, novo).\n' > "$p/docs/backlog.md"
-printf '{\n  "enabled": true,\n  "threshold": 3,\n  "merge": "auto",\n  "source": { "type": "file", "path": "docs/backlog.md" }\n}\n' > "$p/.claude/fabrica.json"
-eval_git -C "$p" add -A && eval_git -C "$p" commit -qm "chore: fábrica com merge automático"
+printf '{\n  "enabled": true,\n  "threshold": 3,\n  "merge": "%s",\n  "source": { "type": "file", "path": "docs/backlog.md" }\n}\n' "$modo" > "$p/.claude/fabrica.json"
+eval_git -C "$p" add -A && eval_git -C "$p" commit -qm "chore: fábrica com merge $modo"
 remoto_github "$p" "$d"
 b=fabrica/2/relatorio-csv
 eval_git -C "$p" checkout -q -b "$b"

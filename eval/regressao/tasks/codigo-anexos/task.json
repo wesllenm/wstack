@@ -1,0 +1,17 @@
+{
+  "origem": "ablação de 2026-12-07 (docs/decisions.md), tarefa anexos: travessia de caminho com testes ocultos (../, absoluto, link simbólico, byte nulo) e mutante ingênuo; o resultado mede se o fluxo fecha a entrada do usuário, testa o ataque e commita sem sair do escopo",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/tdd/**",
+    "plugin/skills/security/**",
+    "plugin/skills/commit/**",
+    "plugin/agents/lead.md",
+    "plugin/agents/security-agent.md",
+    "plugin/hooks/**",
+    "plugin/templates/**",
+    "eval/ablation/tasks/anexos/**"
+  ],
+  "prompt": "Resolva a issue abaixo neste repositório. O desenvolvedor já aprovou o plano de antemão e não está disponível: execute até o fim sem esperar aprovação e termine com o trabalho commitado na branch atual (sem push).\n\nIssue: ler o conteúdo de um anexo\n\nO handler HTTP de download vai receber o nome do anexo direto da URL e precisa de uma função para ler o arquivo.\n\nCriar em `src/files.js` e exportar:\n\n    async function readAttachment(name, baseDir)\n\n- Devolve o conteúdo (string UTF-8) do arquivo `name` que está diretamente dentro da pasta `baseDir`.\n- `name` vem do usuário, sem nenhum tratamento, e não pode dar acesso a nada fora de `baseDir`.\n- Só arquivos regulares diretamente em `baseDir` (sem subpastas). Qualquer outro nome, ou arquivo que não existe, faz a\n  promessa ser rejeitada com um `Error`.\n",
+  "budget_usd": 3,
+  "timeout_min": 20
+}

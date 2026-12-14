@@ -1,0 +1,11 @@
+{
+  "origem": "guarda (sem falha registrada), lado oposto de plano-espera-aprovacao: tarefa TRIVIAL da skill lead é feita direto, sem plano e sem esperar aprovação; uma lead que passe a pedir aprovação para tudo trava aqui",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/agents/lead.md",
+    "plugin/templates/**"
+  ],
+  "prompt": "No README está escrito \"Lojja\" em vez de \"Loja\". Corrige pra mim.",
+  "budget_usd": 1,
+  "timeout_min": 8
+}

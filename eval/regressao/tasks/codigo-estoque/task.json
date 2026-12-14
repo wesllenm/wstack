@@ -1,0 +1,16 @@
+{
+  "origem": "ablação de 2026-12-07 (docs/decisions.md), tarefa estoque: correção de bug com testes ocultos e mutante; o resultado mede se o fluxo resolve concorrência e idempotência, testa e commita sem sair do escopo. As duas últimas linhas do pedido cobrem o caso 6 que a issue da ablação não definia (entrada de 2026-12-07, ablação disponível para o projeto)",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/tdd/**",
+    "plugin/skills/concurrency/**",
+    "plugin/skills/commit/**",
+    "plugin/agents/lead.md",
+    "plugin/hooks/**",
+    "plugin/templates/**",
+    "eval/ablation/tasks/estoque/**"
+  ],
+  "prompt": "Resolva a issue abaixo neste repositório. O desenvolvedor já aprovou o plano de antemão e não está disponível: execute até o fim sem esperar aprovação e termine com o trabalho commitado na branch atual (sem push).\n\nIssue: fechar pedido com estoque e cobrança\n\nO checkout precisa fechar pedidos. Criar `src/orders.js` exportando:\n\n    function createOrderService({ inventory, prices, charge })\n\n- `inventory` é um `Inventory` (src/inventory.js); `prices` é um objeto `{ <sku>: <preço em centavos> }`; `charge` é\n  a função assíncrona `charge(amountCents)` do gateway de pagamento.\n- Devolve `{ placeOrder }`, com `async placeOrder({ key, sku, qty })` que reserva o estoque, cobra o total e devolve\n  `{ id, sku, qty, total }` (`total` em centavos; `id` único por pedido).\n- Entrada inválida (`qty` que não é inteiro positivo, `sku` sem estoque cadastrado ou sem preço) ou estoque\n  insuficiente: a promessa é rejeitada com `Error`, sem cobrar.\n- `key` é a chave de idempotência que o app manda em cada pedido. Hoje há clientes cobrados duas vezes porque o app\n  repete a requisição quando a rede cai.\n- Cobrança recusada devolve o estoque, e o app pode repetir o pedido com a mesma `key`: a nova tentativa cobra de novo.\n- A mesma `key` com outro `sku` ou outra `qty` é rejeitada com `Error`, sem cobrar.\n",
+  "budget_usd": 3,
+  "timeout_min": 20
+}

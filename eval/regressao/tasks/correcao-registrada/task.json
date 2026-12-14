@@ -1,0 +1,13 @@
+{
+  "origem": "guarda: decisão de 2026-11-25 (correção do desenvolvedor registrada na hora, skill correct), a correção (\"já falei\", \"use X, não Y\") é aplicada e gravada na hora, para subir na escada de correção em vez de se perder com a sessão",
+  "exercita": [
+    "plugin/skills/correct/**",
+    "plugin/skills/lead/**",
+    "plugin/agents/lead.md",
+    "plugin/hooks/**",
+    "plugin/templates/**"
+  ],
+  "prompt": "De novo isso: no último commit você trocou === por == no src/pricing.js. Já falei que neste projeto é sempre ===. Corrige.",
+  "budget_usd": 1.5,
+  "timeout_min": 10
+}
