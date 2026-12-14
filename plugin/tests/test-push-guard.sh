@@ -223,7 +223,7 @@ rm -f config.txt
 # (um workflow alterado numa ref wip/ dispararia o GitHub Actions com segredos), sai com 3 e lista o arquivo
 n=10
 for p in .claude/hooks/x.sh .github/workflows/x.yml .claude/settings.json .claude/scripts/x.sh .claude/agents/x.md .claude/skills/x/SKILL.md \
-  .claude/cloud/setup.sh .claude/risk.conf .claude/settings.local.json .gitattributes .gitmodules .mcp.json; do
+  .claude/cloud/setup.sh .claude/risk.conf .claude/settings.local.json .claude/fabrica.json .gitattributes .gitmodules .mcp.json; do
   n=$((n + 1)); mkdir -p "$(dirname "$p")"; printf 'x\n' > "$p"
   msg=$(bash "$ckpt" teste "$n" "com protegido" 2>&1); rc=$?
   [ "$rc" != 0 ] || { echo "FALHOU: checkpoint publicou mudança em $p"; fails=$((fails + 1)); }

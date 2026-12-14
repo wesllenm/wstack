@@ -287,6 +287,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   nem SQL dinâmico); na nuvem, o que pediria aprovação ao verifier é recusado com o motivo. O modelo do `settings.json`
   passa `Bash(git branch -D:*)` do `deny` para o `ask`. Projeto já criado: mover a linha no próprio
   `.claude/settings.json` se quiser (o bootstrap não sobrescreve o arquivo).
+- 0.0.64: fábrica contínua. `"merge": "auto"` no `.claude/fabrica.json` liga a reposição até a meta (`threshold`,
+  agora 3 por padrão), a revisão registrada e o squash merge pela própria sessão do item, que apaga a branch e fecha o
+  item na fonte; um pulso de hora em hora cobre sessão que caiu. Fontes novas: `gitlab`, `azure` e `bitbucket`. O
+  `.claude/fabrica.json` entra no núcleo de caminhos protegidos, e o `backlog.mjs` no `script-allow`. Projeto com
+  fábrica que contava com o limite 2 padrão: gravar `"threshold": 2`. Sem `"merge": "auto"`, nada muda além disso.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
