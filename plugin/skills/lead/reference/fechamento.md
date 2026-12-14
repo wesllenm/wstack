@@ -26,7 +26,7 @@ Antes do relatório final:
 
 ## Linha de Registro e conferência do relatório
 
-A linha de Registro sai no formato que o hook `Stop` mostra. Pedido de hook novo (hook que perguntou onde não devia) vira correção do mecanismo na escada, não aprovação repetida.
+A linha de Registro sai no formato e com os valores que o hook `registro-lembrete` entrega depois do commit de código, antes do resumo final; o `Stop` só confere. Pedido de hook novo (hook que perguntou onde não devia) vira correção do mecanismo na escada, não aprovação repetida.
 
 Gravar o relatório num arquivo da pasta temporária e rodar `node <plugin>/scripts/principles.mjs <transcrição da sessão em ~/.claude/projects/<projeto>/<sessão>.jsonl> [<pasta subagents da sessão>] --report <relatório>`. Ele sai 3 quando o relatório cita princípio ou referência sem leitura: tirar a citação, nunca ler a skill depois só para citá-la. Skill carregada e nunca citada, e citada e nunca carregada, são os dois sinais que a manutenção usa.
 
