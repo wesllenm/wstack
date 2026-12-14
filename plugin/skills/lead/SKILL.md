@@ -287,7 +287,7 @@ Ao fim de cada tarefa e ao interromper, verificar se algo já tinha acontecido a
 
 ### Registro
 
-Toda tarefa termina com uma linha na seção Registro de `docs/review-calibration.md`, mesmo sem aprendizado. O hook `Stop` dá o formato e os valores desta sessão e recusa linha fora do formato. Não escrever a linha sem fazer a triagem e a verificação acima.
+Toda tarefa termina com uma linha na seção Registro de `docs/review-calibration.md`, mesmo sem aprendizado. Depois do primeiro commit de código, o hook `registro-lembrete` entrega o formato e os valores desta sessão: escrever a linha nessa hora, depois da revisão, e commitá-la antes do resumo final. O hook `Stop` recusa encerramento sem ela ou com linha fora do formato. Não escrever a linha sem fazer a triagem e a verificação acima.
 
 ### Interrupção
 

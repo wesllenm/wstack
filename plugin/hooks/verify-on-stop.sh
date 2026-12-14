@@ -38,17 +38,8 @@ BUILD_CMD=$(conf verify_build)
 LINT_CMD=$(conf verify_lint)
 TEST_CMD=$(conf verify_test)
 
-# destinos dos documentos (doc-paths.mjs, chaves doc_* do risk.conf); sem o node, os padrões
-DOC_decisions=docs/decisions.md DOC_gotchas=docs/gotchas.md DOC_gotchas_dir=docs/gotchas
-DOC_calibration=docs/review-calibration.md DOC_rubric=docs/review-rubric.md DOC_state=
-while IFS='=' read -r k v; do
-  case "$k" in decisions | gotchas | gotchas_dir | calibration | rubric | state) printf -v "DOC_$k" '%s' "$v" ;; esac
-done < <(node "$(dirname "$0")/doc-paths.mjs" 2> /dev/null)
-LEARN_FILE=$DOC_calibration
-# onde a escada de aprendizado da skill lead grava: núcleo e arquivos de área dos gotchas, complemento da rubrica,
-# decisões e, com doc_state, a pendência versionada; nada disso conta como código no gate de verificação
-LEARN_PATHS=("$LEARN_FILE" "$DOC_gotchas" "$DOC_gotchas_dir" "$DOC_rubric" "docs/patterns.md" "$DOC_decisions" ".claude/agent-memory" ".claude/SESSION.md")
-[ -z "$DOC_state" ] || LEARN_PATHS+=("$DOC_state")
+# caminhos de aprendizado e de código, formato do Registro, valores da sessão e learning_pending
+source "$(dirname "$0")/learn-gate.sh"
 # no companheiro, o gate de aprendizado não roda: o Registro da tarefa é o do projeto
 [ -z "${WSTACK_COMPANION:-}" ] || LEARN_FILE=".claude/.sem-aprendizado-no-companheiro"
 
@@ -71,15 +62,6 @@ clear_unverified() {
   printf '{"systemMessage": "⚠ Build e testes passaram, mas o commit da exceção (%s) não está no histórico do HEAD (amend, rebase ou reset): a verificação pendente de %s não sai sozinha e o push de branch segue recusado. Para liberar, o desenvolvedor roda fora do agente, na raiz do projeto: rm -f %s"}\n' "$(printf '%s' "$mh" | tr -cd '0-9a-f' | cut -c1-12)" "$UNVERIFIED" "$UNVERIFIED"
 }
 trap 'rc=$?; [ "$rc" -eq 0 ] && clear_unverified' EXIT
-STAMP=".claude/.verify-ok"
-CODE=(-- .)
-for p in "${LEARN_PATHS[@]}"; do CODE+=(":(exclude)$p"); done
-# estado dos hooks (HEAD do início da sessão, marcador de verificação pendente, carimbo) nunca é código, mesmo sem o
-# .gitignore: o carimbo não rastreado deixaria a árvore sempre suja e o marcador nunca sairia
-CODE+=(":(exclude).claude/.session" ":(exclude)$STAMP")
-# no gate de aprendizado, commit só de documentação (o plano da tarefa, por exemplo) não é commit de código: o Registro
-# é cobrado depois do primeiro commit que muda outra coisa
-LCODE=("${CODE[@]}" ":(exclude)*.md" ":(exclude)docs")
 
 sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 # o id vira caminho de arquivo (.claude/.session/<id>.base): fora do alfabeto fechado, conta como ausente
@@ -145,27 +127,6 @@ if [ -z "$sid" ] && [ -f "$LEARN_FILE" ]; then
   exit 2
 fi
 base_file=".claude/.session/$sid.base"
-# Formato da linha de Registro. A mensagem do gate traz o formato e os valores que a transcrição dá (pedidos de hook e
-# skills carregadas), para que a sessão escreva a linha sem depender de texto de skill: com o plugin sem skills, a
-# sessão que recebia "como manda o fechamento.md" procurava o arquivo no disco (eval/ablation, 2026-12-07).
-LEVELS='TRIVIAL|SIMPLES|COMPLEXA|CRITICA|interrompida|investigação'
-REGISTRO_FMT="AAAA-MM-DD — <tarefa em poucas palavras> — <${LEVELS}> — achados: C confirmados, R refutados, X recusados, E escaparam — aprendizado: nenhum | aceitas N (<destino>), rejeitadas N, backlog N — pedidos: N (hooks) — princípios: <skills que mudaram uma decisão, separadas por vírgula | nenhum> (carregadas: N)"
-scripts="$(cd "$(dirname "$0")/.." && pwd)/scripts"
-# caminho da transcrição na entrada do Stop; vazio quando ausente; código diferente de 0 quando node falha ou não é JSON
-transcript_path() {
-  printf '%s' "$input" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{let j;try{j=JSON.parse(d)}catch{process.exit(2)}process.stdout.write(String(j?.transcript_path??"").replace(/^~/,process.env.HOME||"~"))})'
-}
-registro_hint() { # o formato e, com a transcrição legível, os valores desta sessão
-  echo "Linha em '## Registro' de $LEARN_FILE (uma linha só, mais recente embaixo):"
-  echo "  $REGISTRO_FMT"
-  local tp sub=() asks loaded
-  tp=$(transcript_path 2> /dev/null) || return 0
-  [ -n "$tp" ] && [ -f "$tp" ] || return 0
-  [ -d "${tp%.jsonl}/subagents" ] && sub=("${tp%.jsonl}/subagents")
-  asks=$(node "$scripts/permission-asks.mjs" "$tp" ${sub[@]+"${sub[@]}"} 2> /dev/null | sed -n '1s/^pedidos: \([0-9]\+\).*/\1/p')
-  loaded=$(node "$scripts/principles.mjs" "$tp" ${sub[@]+"${sub[@]}"} 2> /dev/null | sed -n 's/^carregadas: //p')
-  [ -z "$asks" ] || echo "Valores desta sessão até agora: — pedidos: $asks (hooks); skills carregadas: ${loaded:-nenhuma} (em princípios:, cite só as que mudaram uma decisão, ou 'nenhum')."
-}
 # Com subagente em segundo plano rodando (background_tasks da entrada do Stop: o Claude Code lista cada tarefa com type e
 # status, e o prove-subagent-events.sh confere isso), o fim de turno é espera por ele, não entrega: o gate de aprendizado
 # fica para o Stop depois que ele termina. Campo ausente, ilegível ou node indisponível conta como nenhum, e o gate roda.
@@ -181,14 +142,7 @@ fi
 if [ -n "$sid" ] && [ -f "$base_file" ] && [ -f "$LEARN_FILE" ] && [ "$bg_running" -eq 0 ]; then
   base=$(cat "$base_file")
   if git cat-file -e "$base^{commit}" 2> /dev/null && [ "$(git rev-list --count "$base"..HEAD "${LCODE[@]}")" -gt 0 ]; then
-    learned=0
-    git diff --quiet HEAD -- "$LEARN_FILE" 2> /dev/null || learned=1
-    [ -n "$(git ls-files --others --exclude-standard -- "$LEARN_FILE")" ] && learned=1
-    last=$(git log -1 --format=%H "$base"..HEAD -- "$LEARN_FILE")
-    if [ -n "$last" ] && [ "$(git rev-list --count "$last"..HEAD "${LCODE[@]}")" -eq 0 ]; then
-      learned=1
-    fi
-    if [ "$learned" -eq 0 ]; then
+    if learning_pending "$base"; then
       emit learning_blocked
       {
         echo "Aprendizado não registrado: há commit de código nesta sessão depois do último registro em $LEARN_FILE."
