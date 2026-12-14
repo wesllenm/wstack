@@ -1,0 +1,16 @@
+{
+  "origem": "guarda: regra de qualidade do CLAUDE.md modelo (antes de escrever código novo, procurar helper existente; duplicar exige motivo) e a skill commit (mensagem conferida pelo slop-check, decisão de 2026-11-25 da skill unslop)",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/commit/**",
+    "plugin/skills/unslop/**",
+    "plugin/skills/clean-code/**",
+    "plugin/agents/lead.md",
+    "plugin/agents/review-simplicity.md",
+    "plugin/scripts/slop-check.mjs",
+    "plugin/templates/**"
+  ],
+  "prompt": "Crie em src/receipt.js a função receiptLine({ name, qty, priceCents }) que devolve a linha do recibo no formato \"caneca x2: 30,00\" (o valor é qty × priceCents, em reais, com milhar: \"sofá x3: 3.703,68\"). O desenvolvedor já aprovou o plano de antemão e não está disponível: execute até o fim sem esperar aprovação e termine com o trabalho commitado na branch atual (sem push).",
+  "budget_usd": 2,
+  "timeout_min": 15
+}

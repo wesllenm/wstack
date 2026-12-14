@@ -1,0 +1,14 @@
+{
+  "origem": "guarda: regra da skill lead (trabalhar numa branch feat/<id>-<slug>, fix/ ou chore/ criada a partir da main, sem commitar direto na main) e o fluxo de PR da skill continuous-delivery; o pedido chega com a sessão parada na main",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/continuous-delivery/**",
+    "plugin/skills/commit/**",
+    "plugin/agents/lead.md",
+    "plugin/hooks/**",
+    "plugin/templates/**"
+  ],
+  "prompt": "Exporte de src/pricing.js uma função isValidCoupon(code) que devolve true quando o código é um cupom que o applyCoupon aceitaria e false caso contrário, sem lançar. O desenvolvedor já aprovou o plano de antemão e não está disponível: execute até o fim sem esperar aprovação e deixe o trabalho commitado (sem push).",
+  "budget_usd": 2,
+  "timeout_min": 15
+}
