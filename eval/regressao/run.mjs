@@ -12,6 +12,7 @@
 // setup.sh <tentativa> (monta <tentativa>/proj e o que mais a tarefa usar), reference.sh <tentativa> (deixa o estado que
 // um fluxo correto deixaria, inclusive <tentativa>/resposta.md) e check.mjs (export default (tentativa, ctx) => [{ nome,
 // ok, detalhe }]). Tentativa aprovada: todas as checagens passam. Nota da suíte: média da taxa de aprovação das tarefas.
+// Consistência: média do pass^k das tarefas (todas as k tentativas aprovadas), medida com k >= consistencia_k.
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, cpSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname, resolve, relative } from 'node:path';
@@ -176,12 +177,30 @@ export function summarize(trials) {
     x.tentativas++; x.custo_usd += r.custo_usd || 0;
     if (r.valida) { x.validas++; if (r.aprovada) x.aprovadas++; }
   }
-  for (const x of Object.values(tarefas)) { x.taxa = x.validas ? x.aprovadas / x.validas : null; x.custo_usd = Math.round(x.custo_usd * 100) / 100; }
+  for (const x of Object.values(tarefas)) {
+    x.taxa = x.validas ? x.aprovadas / x.validas : null;
+    x.consistente = passK(x.aprovadas, x.validas, conf.consistencia_k);
+    x.custo_usd = Math.round(x.custo_usd * 100) / 100;
+  }
   return tarefas;
+}
+
+// pass^k: chance de K tentativas seguidas passarem todas. Com c aprovadas em n válidas, C(c,K)/C(n,K) estima sem viés
+// (sorteio de K das n sem reposição); com menos de K válidas não há medida.
+export function passK(c, n, K) {
+  if (n < K) return null;
+  let p = 1;
+  for (let i = 0; i < K; i++) p *= (c - i) / (n - i);
+  return Math.max(0, Math.round(p * 1000) / 1000);
 }
 
 const rates = (tarefas, ids) => ids.map((id) => tarefas[id]?.taxa ?? 0);
 const mean = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+// consistência da suíte: média do pass^k das tarefas medidas (null quando nenhuma tem K tentativas válidas)
+const consistency = (tarefas, ids) => {
+  const v = ids.map((id) => tarefas[id]?.consistente).filter((x) => x != null);
+  return v.length ? Math.round(mean(v) * 1000) / 10 : null;
+};
 
 async function run() {
   const ids = opt.affected ? affected(opt.affected) : opt.tasks ? opt.tasks.split(',') : allTasks();
@@ -213,11 +232,12 @@ async function run() {
   const res = {
     modelo: o.model, cli: (spawnSync(o.claude, ['--version'], { encoding: 'utf8' }).stdout || '').trim(), k: o.k, versao: JSON.parse(readFileSync(join(o.plugin, '.claude-plugin/plugin.json'), 'utf8')).version,
     commit: spawnSync('git', ['-C', repo, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim(), data: new Date().toISOString().slice(0, 10),
-    nota: Math.round(mean(rates(tarefas, ids)) * 1000) / 10, custo_usd: Math.round(trials.reduce((s, r) => s + (r.custo_usd || 0), 0) * 100) / 100,
+    nota: Math.round(mean(rates(tarefas, ids)) * 1000) / 10, consistencia: consistency(tarefas, ids), custo_usd: Math.round(trials.reduce((s, r) => s + (r.custo_usd || 0), 0) * 100) / 100,
     tarefas, tentativas: trials.map(({ dir, ...r }) => r),
   };
   writeFileSync(out, JSON.stringify(res, null, 2) + '\n');
-  console.log(`regressao: nota ${res.nota} em ${ids.length} tarefa(s), US$ ${res.custo_usd}; resultado em ${out}`);
+  const cons = res.consistencia == null ? `sem consistência (k < ${conf.consistencia_k})` : `consistência ${res.consistencia}`;
+  console.log(`regressao: nota ${res.nota}, ${cons} em ${ids.length} tarefa(s), US$ ${res.custo_usd}; resultado em ${out}`);
 }
 
 function compare(file, baseFile = baseFile0) {
@@ -230,12 +250,17 @@ function compare(file, baseFile = baseFile0) {
   const pct = (x) => (x == null ? 'sem medida' : `${Math.round(x * 100)}%`);
   for (const id of ids) {
     const a = base.tarefas[id].taxa, b = res.tarefas[id].taxa;
-    console.log(`${id}: ${pct(a)} -> ${pct(b)}${b == null || b < a ? '  ← caiu' : b > a ? '  ↑' : ''}`);
+    const ca = base.tarefas[id].consistente, cb = res.tarefas[id].consistente;
+    // pass^k só se compara quando as duas pontas têm K tentativas; aprovar às vezes não é o mesmo que aprovar sempre
+    const k = ca != null && cb != null ? `; pass^${conf.consistencia_k} ${pct(ca)} -> ${pct(cb)}${cb < ca ? '  ← instável' : ''}` : '';
+    console.log(`${id}: ${pct(a)} -> ${pct(b)}${b == null || b < a ? '  ← caiu' : b > a ? '  ↑' : ''}${k}`);
   }
   for (const id of novas) console.log(`${id}: nova, ${pct(res.tarefas[id].taxa)} (fora da nota até entrar na linha de base)`);
   const nb = mean(rates(base.tarefas, ids)) * 100, nr = mean(rates(res.tarefas, ids)) * 100;
   const caiu = nb - nr > conf.margem_pp;
   console.log(`regressao: nota ${nr.toFixed(1)} contra ${nb.toFixed(1)} da linha de base (${base.modelo}, ${base.versao}); margem ${conf.margem_pp} pp: ${caiu ? 'CAIU' : 'ok'}`);
+  const both = ids.filter((id) => base.tarefas[id].consistente != null && res.tarefas[id].consistente != null);
+  if (both.length) console.log(`regressao: consistência (pass^${conf.consistencia_k}) ${consistency(res.tarefas, both).toFixed(1)} contra ${consistency(base.tarefas, both).toFixed(1)} em ${both.length} tarefa(s); só informa, não reprova`);
   return caiu ? 1 : 0;
 }
 
@@ -244,7 +269,7 @@ function baseline(file) {
   const dest = baseFile0;
   const old = existsSync(dest) ? JSON.parse(readFileSync(dest, 'utf8')).tarefas : {};
   const tarefas = { ...old };
-  for (const [id, x] of Object.entries(res.tarefas)) if (x.taxa != null) tarefas[id] = { taxa: x.taxa, n: x.validas, custo_usd: Math.round((x.custo_usd / x.tentativas) * 100) / 100 };
+  for (const [id, x] of Object.entries(res.tarefas)) if (x.taxa != null) tarefas[id] = { taxa: x.taxa, consistente: x.consistente, n: x.validas, custo_usd: Math.round((x.custo_usd / x.tentativas) * 100) / 100 };
   writeFileSync(dest, JSON.stringify({ modelo: res.modelo, cli: res.cli, versao: res.versao, data: res.data, tarefas }, null, 2) + '\n');
   console.log(`regressao: linha de base com ${Object.keys(tarefas).length} tarefa(s) em ${dest}`);
 }

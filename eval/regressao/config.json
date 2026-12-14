@@ -6,5 +6,6 @@
   "paralelo": 3,
   "budget_usd": 1.5,
   "budget_usd_max": 4,
-  "timeout_min": 15
+  "timeout_min": 15,
+  "consistencia_k": 3
 }
