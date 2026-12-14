@@ -21,7 +21,8 @@ import { confAbsent, confError, confValues, remoteDefault } from './risk-conf.mj
 // tirar o .env dele deixaria o git add -A publicar o segredo sem nada pedir.
 const CORE = [
   /^\.claude\/(?:hooks|scripts|agents|skills|cloud)\//i,
-  /^\.claude\/(?:settings\.json|settings\.local\.json|risk\.conf)$/i,
+  // fabrica.json: com "merge": "auto", autoriza a fábrica a mesclar PR sem o desenvolvedor
+  /^\.claude\/(?:settings\.json|settings\.local\.json|risk\.conf|fabrica\.json)$/i,
   /^\.github\//i,
   /(?:^|\/)\.git(?:attributes|modules|ignore)$/i,
   /^\.mcp\.json$/i,

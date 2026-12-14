@@ -14,12 +14,14 @@ ok() { echo "ok [$1]"; }
 fail() { echo "FALHOU [$1]: $2"; fails=$((fails + 1)); }
 bl() { (cd "$p" && node "$plugin/scripts/backlog.mjs" "$@"); }
 
-# gh falso: "api -X GET <caminho> [-f k=v]..."; responde $FAKE_GH_DIR/<caminho com / trocado por _>.json, ou [] sem arquivo
+# gh falso: "api -X GET <caminho> [-f k=v]..."; responde $FAKE_GH_DIR/<caminho com / trocado por _>.json, ou [] sem arquivo.
+# Outros métodos (POST, PUT, PATCH) vão para $FAKE_GH_DIR/calls.log, uma linha por chamada, e respondem {}.
 mkdir -p "$work/bin" "$work/gh"
 cat > "$work/bin/gh" << 'EOF'
 #!/usr/bin/env bash
 [ "${FAKE_GH_FAIL:-}" = 1 ] && { echo "HTTP 403: API rate limit exceeded" >&2; exit 1; }
-[ "$1 $2 $3" = "api -X GET" ] || { echo "gh falso: chamada inesperada: $*" >&2; exit 9; }
+[ "$1 $2" = "api -X" ] || { echo "gh falso: chamada inesperada: $*" >&2; exit 9; }
+if [ "$3" != GET ]; then printf '%s\n' "${*:3}" | tr '\n' ' ' >> "$FAKE_GH_DIR/calls.log"; echo >> "$FAKE_GH_DIR/calls.log"; echo '{}'; exit 0; fi
 f="$FAKE_GH_DIR/$(printf '%s' "$4" | tr '/' '_').json"
 if [ -f "$f" ]; then cat "$f"; else echo '[]'; fi
 EOF
@@ -67,7 +69,7 @@ printf '# 2\n\n## Escopo\n\n- `src/b/**`\n\n## Entrega\n\n- `nao/conta`\n' | bas
 echo '{"enabled": false}' > "$p/.claude/fabrica.json"
 [ -z "$(bl state --session)" ] && ok desligada || fail desligada 'falou desligada'
 
-echo '{}' > "$p/.claude/fabrica.json"
+echo '{"threshold": 2}' > "$p/.claude/fabrica.json"
 out=$(bl state --session)
 grep -q '^Fábrica: 2 atividade(s) em andamento, 1 aguardando' <<< "$out" && ok estado-contagem || fail estado-contagem "$out"
 grep -q '^- 4: andamento (CI vermelho)' <<< "$out" && grep -q '^- 2: aguardando seu merge (PR https://github.com/acme/app/pull/12)' <<< "$out" && grep -q '^- 1: andamento (branch fabrica/1/a, sem PR)' <<< "$out" && ok estado-itens || fail estado-itens "$out"
@@ -132,6 +134,149 @@ plano=$(git --git-dir="$remote" show fabrica/20/exportar:docs/planos/20.md 2> /d
 grep -q '^# 20: Exportar relatório$' <<< "$plano" && grep -q '^CSV por mês.$' <<< "$plano" && grep -q '^Origem: levantamento de pendências$' <<< "$plano" && ok levantamento-start || fail levantamento-start "$plano"
 bl start "$work/lev.json" 21 x > /dev/null 2>&1; [ $? = 2 ] && ok levantamento-sem-titulo || fail levantamento-sem-titulo 'aceitou item sem título nem fila'
 bl list > /dev/null 2>&1; [ $? = 2 ] && ok levantamento-sem-fila || fail levantamento-sem-fila 'list sem fonte não recusou'
+
+# --- merge automático: meta de atividades em execução, reposição, revisão registrada e merge conferido ---
+cat >> "$p/docs/backlog.md" << 'EOF'
+- [ ] 30: Relatório de vendas
+- [ ] 31: Trocar a criptografia
+- [ ] 32: Tela de ajuda
+EOF
+echo '[{"id":"30","paths":["src/k/**"]},{"id":"31","paths":["src/l/**"],"risk":"CRITICA"},{"id":"32","paths":["src/m/**"]}]' > "$work/est2.json"
+cfg() { printf '{"merge": "auto", "threshold": %s, "source": %s}\n' "$1" "$2" > "$p/.claude/fabrica.json"; }
+FILE_SRC='{"type": "file", "path": "docs/backlog.md"}'
+# ativos agora: 1, 4 e 5 e 20 (iniciados acima) em andamento, 2 pronto para merge (ocupa a vaga) e a sessão local
+cfg 8 "$FILE_SRC"
+out=$(bl state --session)
+grep -q '^Fábrica (merge automático): 6 de 8 atividade(s) em execução, 1 pronta(s) para merge.$' <<< "$out" && grep -q '^- 2: pronto para merge' <<< "$out" && ok auto-estado || fail auto-estado "$out"
+grep -q 'abaixo da meta (6 de 8).*sem perguntar.*refill' <<< "$out" && ok auto-repor-sessao || fail auto-repor-sessao "$out"
+[ "$(jq -c '[.paralelo[].id]' <<< "$(bl plan "$work/est2.json" --json)")" = '["30","31","32"]' ] && ok auto-critica-no-lote || fail auto-critica-no-lote "$(bl plan "$work/est2.json" --json)"
+r=$(bl refill "$work/est2.json") || fail auto-refill "saiu $?"
+[ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["30","31"]' ] && [ "$(jq -r '.fora[] | select(.id == "32") | .motivo' <<< "$r")" = 'sem vaga agora' ] && ok auto-refill || fail auto-refill "$r"
+plano=$(git --git-dir="$remote" show fabrica/30/relatorio-de-vendas:docs/planos/30.md 2> /dev/null)
+grep -q '^Aprovado: [0-9-]* pela fábrica automática' <<< "$plano" && grep -q 'a própria sessão faz o merge pelo backlog.mjs merge.*Marcar o item como feito (\[x\]) em docs/backlog.md' <<< "$plano" && ok auto-plano || fail auto-plano "$plano"
+jq -r '.iniciados[0].mensagem' <<< "$r" | grep -q 'backlog.mjs merge.*backlog.mjs refill' && ! jq -r '.iniciados[0].mensagem' <<< "$r" | grep -q 'Nunca faça merge' && ok auto-mensagem || fail auto-mensagem "$r"
+[ "$(bl refill "$work/est2.json" | jq -c '[.iniciados[].id]')" = '[]' ] && ok auto-meta-cheia || fail auto-meta-cheia 'repôs acima da meta'
+# corrida: outra sessão cria a branch do item entre a conferência e o push (hook do remoto); o item sai com código 4
+cat > "$remote/hooks/pre-receive" << 'EOF'
+#!/usr/bin/env bash
+while read -r _ new ref; do case "$ref" in refs/heads/fabrica/32/*) env -u GIT_QUARANTINE_PATH git update-ref refs/heads/fabrica/32/outra-sessao "$(git rev-parse refs/heads/main)"; exit 1;; esac; done
+EOF
+chmod +x "$remote/hooks/pre-receive"
+bl start "$work/est2.json" 32 tela-de-ajuda > /dev/null 2>&1; [ $? = 4 ] && ok auto-corrida || fail auto-corrida 'push recusado sem código 4'
+rm -f "$remote/hooks/pre-receive"
+cfg 10 "$FILE_SRC"
+[ "$(bl refill "$work/est2.json" | jq -r '.fora[] | select(.id == "32") | .motivo')" = 'já tem atividade aberta' ] && ok auto-corrida-refill || fail auto-corrida-refill "$(bl refill "$work/est2.json")"
+echo '{"source": {"type": "file", "path": "docs/backlog.md"}}' > "$p/.claude/fabrica.json"
+bl refill "$work/est2.json" > /dev/null 2>&1; [ $? = 2 ] && ok refill-manual || fail refill-manual 'repôs no modo manual'
+
+# revisão registrada e merge conferido (PR 12, branch fabrica/2/b)
+H=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+pr12() { # pr12 <mergeable_state> [labels] [draft]
+  printf '{"number":12,"state":"open","draft":%s,"mergeable":true,"mergeable_state":"%s","html_url":"https://github.com/acme/app/pull/12","head":{"ref":"fabrica/2/b","sha":"%s","repo":{"full_name":"acme/app"}},"base":{"ref":"main"},"labels":%s}\n' "${3:-false}" "$1" "$H" "${2:-[]}" > "${g}_pulls_12.json"
+}
+pr12 clean '[{"name":"risco:simples"}]'
+echo '{"login":"fabrica-bot"}' > "$work/gh/user.json"
+echo '{"total_count":0,"state":"pending"}' > "${g}_commits_${H}_status.json"
+cfg 3 "$FILE_SRC"
+calls=$work/gh/calls.log
+rm -f "$calls"
+rv=$(bl review 12 --confirmados 0 --risco simples) || fail review "saiu $?"
+grep -q "^POST repos/acme/app/issues/12/comments -f body=Revisão da fábrica no commit aaaaaaa: 0 achado(s) confirmado(s), risco SIMPLES" "$calls" && grep -q "fabrica-revisao sha=$H confirmados=0 risco=SIMPLES -->" "$calls" && ok review || fail review "$(cat "$calls" 2>&1)"
+bl review 12 --confirmados x --risco simples > /dev/null 2>&1; [ $? = 2 ] && ok review-argumento || fail review-argumento 'aceitou confirmados inválido'
+mark() { printf '{"user":{"login":"%s"},"body":"ok\\n<!-- fabrica-revisao sha=%s confirmados=%s risco=%s%s -->"}' "$1" "$2" "$3" "$4" "${5:-}"; }
+comments() { printf '[%s]\n' "$(IFS=,; echo "$*")" > "${g}_issues_12_comments.json"; }
+merge_nao() { # merge_nao <caso> <trecho do motivo>
+  local o; rm -f "$calls"; o=$(bl merge 12); local rc=$?
+  [ "$rc" = 5 ] && grep -q -- "$2" <<< "$o" && ! grep -q '/merge' "$calls" 2> /dev/null && ok "$1" || fail "$1" "rc=$rc $o"
+}
+merge_nao merge-sem-ci 'nenhum check de CI'
+echo '{"check_runs":[{"status":"in_progress","conclusion":null}]}' > "${g}_commits_${H}_check-runs.json"
+merge_nao merge-ci-rodando 'CI ainda rodando'
+echo '{"check_runs":[{"status":"completed","conclusion":"failure"}]}' > "${g}_commits_${H}_check-runs.json"
+merge_nao merge-ci-vermelho 'CI vermelho'
+echo '{"check_runs":[{"status":"completed","conclusion":"success"}]}' > "${g}_commits_${H}_check-runs.json"
+echo '{"total_count":1,"state":"failure"}' > "${g}_commits_${H}_status.json"
+merge_nao merge-status-vermelho 'CI vermelho'
+echo '{"total_count":1,"state":"success"}' > "${g}_commits_${H}_status.json"
+comments
+merge_nao merge-sem-revisao 'sem revisão registrada no commit aaaaaaa'
+comments "$(mark outra-pessoa $H 0 SIMPLES)"
+merge_nao merge-revisao-de-outro 'sem revisão registrada'
+comments "$(mark fabrica-bot bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0 SIMPLES)"
+merge_nao merge-revisao-outro-commit 'sem revisão registrada'
+comments "$(mark fabrica-bot $H 0 SIMPLES)" "$(mark fabrica-bot $H 2 SIMPLES)"
+merge_nao merge-achado '2 achado(s) confirmado(s)'
+comments "$(mark fabrica-bot $H 0 SIMPLES)"
+pr12 behind; merge_nao merge-atras "atrás de main"
+pr12 dirty; merge_nao merge-conflito 'conflito com main'
+pr12 clean '[]' true; merge_nao merge-draft 'draft'
+pr12 clean '[{"name":"risco:critica"}]'; merge_nao merge-critica-sem-revisao 'revisão crítica'
+sed -i 's/"ref":"fabrica\/2\/b"/"ref":"feat\/x"/' "${g}_pulls_12.json"; merge_nao merge-fora-da-fabrica 'não é da fábrica'
+pr12 clean '[{"name":"risco:critica"}]'
+comments "$(mark fabrica-bot $H 0 CRITICA ' critica=ok')"
+rm -f "$calls"; o=$(bl merge 12) || fail merge "saiu $?"
+grep -q "^PUT repos/acme/app/pulls/12/merge -f sha=$H -f merge_method=squash" "$calls" && grep -q '^DELETE repos/acme/app/git/refs/heads/fabrica/2/b' "$calls" && [ "$(jq -r .fonte <<< "$o")" = 'item 2: o PR marca [x] em docs/backlog.md' ] && ok merge || fail merge "$o / $(cat "$calls" 2>&1)"
+cfg 3 '{"type": "github", "label": "agente"}'
+rm -f "$calls"; bl merge 12 > /dev/null || fail merge-github "saiu $?"
+grep -q '^POST repos/acme/app/issues/2/comments -f body=Entregue no PR https://github.com/acme/app/pull/12' "$calls" && grep -q '^PATCH repos/acme/app/issues/2 -f state=closed' "$calls" && ok merge-github-fecha || fail merge-github-fecha "$(cat "$calls")"
+# branch apagada no merge: o PR mesclado continua sendo atividade do item, que não volta à fila
+cfg 3 "$FILE_SRC"
+git --git-dir="$remote" update-ref -d refs/heads/fabrica/3/c
+[ "$(bl state | jq -r '.activities[] | select(.id == "3") | .status')" = mesclado ] && ok branch-apagada-conta || fail branch-apagada-conta "$(bl state | jq -c '.activities')"
+echo '{"source": {"type": "file", "path": "docs/backlog.md"}}' > "$p/.claude/fabrica.json"
+bl merge 12 > /dev/null 2>&1; [ $? = 2 ] && ok merge-manual || fail merge-manual 'mesclou no modo manual'
+
+# fontes GitLab, Azure DevOps e Bitbucket: servidor local no lugar da API; credencial do ambiente no cabeçalho
+export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+cat > "$work/srv.mjs" << 'EOF'
+import { createServer } from 'node:http';
+import { appendFileSync, writeFileSync } from 'node:fs';
+const [log, portFile] = process.argv.slice(2);
+const routes = [
+  [/^GET \/gl\/projects\/grupo%2Fapp\/issues\?/, [{ iid: 41, title: 'GL item', description: 'corpo gl', web_url: 'https://gl/41' }]],
+  [/^POST \/az\/org\/proj\/_apis\/wit\/wiql/, { workItems: [{ id: 52 }, { id: 51 }] }],
+  [/^GET \/az\/org\/proj\/_apis\/wit\/workitems\?ids=52,51&/, { value: [{ id: 51, fields: { 'System.Title': 'A51', 'System.Description': '<p>um &amp; dois</p>' } }, { id: 52, fields: { 'System.Title': 'A52' } }] }],
+  [/^GET \/bb\/repositories\/ws\/repo\/issues\?/, { values: [{ id: 61, title: 'BB item', content: { raw: 'corpo bb' }, links: { html: { href: 'https://bb/61' } } }] }],
+];
+createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => (body += d)).on('end', () => {
+    const key = `${req.method} ${req.url}`;
+    appendFileSync(log, `${JSON.stringify({ key, auth: req.headers.authorization || req.headers['private-token'] || '', type: req.headers['content-type'] || '', body })}\n`);
+    if (req.url.startsWith('/fail')) { res.writeHead(401); res.end('{"message":"401 Unauthorized"}'); return; }
+    const r = routes.find(([re]) => re.test(key));
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(r ? r[1] : {}));
+  });
+}).listen(0, '127.0.0.1', function () { writeFileSync(portFile, String(this.address().port)); });
+EOF
+node "$work/srv.mjs" "$work/srv.log" "$work/port" & srv=$!
+trap 'kill $srv 2> /dev/null; rm -rf "$work"' EXIT
+for _ in $(seq 50); do [ -s "$work/port" ] && break; sleep 0.1; done
+base="http://127.0.0.1:$(cat "$work/port")"
+slog() { jq -c "select(.key | test(\"$1\"))" "$work/srv.log"; }
+cfg 3 "{\"type\": \"gitlab\", \"project\": \"grupo/app\", \"label\": \"agente\", \"api\": \"$base/gl\"}"
+[ "$(GITLAB_TOKEN=tok-gl bl list | jq -c '[.[] | [.id, .body, .url]]')" = '[["41","corpo gl","https://gl/41"]]' ] && ok fonte-gitlab || fail fonte-gitlab "$(GITLAB_TOKEN=tok-gl bl list 2>&1)"
+slog 'labels=agente' | grep -q '"auth":"tok-gl"' && ok fonte-gitlab-credencial || fail fonte-gitlab-credencial "$(cat "$work/srv.log")"
+GITLAB_TOKEN=tok-gl bl merge 12 > /dev/null || fail fonte-gitlab-fecha "merge saiu $?"
+slog '^POST /gl/projects/grupo%2Fapp/issues/2/notes' | grep -q 'Entregue no PR' && slog '^PUT /gl/projects/grupo%2Fapp/issues/2$' | grep -q 'state_event' && ok fonte-gitlab-fecha || fail fonte-gitlab-fecha "$(cat "$work/srv.log")"
+cfg 3 "{\"type\": \"azure\", \"organization\": \"org\", \"project\": \"proj\", \"tag\": \"agente\", \"api\": \"$base/az\"}"
+[ "$(AZURE_DEVOPS_TOKEN=tok-az bl list | jq -c '[.[] | [.id, .title, .body]]')" = '[["52","A52",""],["51","A51","um & dois"]]' ] && ok fonte-azure || fail fonte-azure "$(AZURE_DEVOPS_TOKEN=tok-az bl list 2>&1)"
+slog 'wiql' | grep -q "CONTAINS 'agente'" && slog 'wiql' | grep -q "\"auth\":\"Basic $(printf ':tok-az' | base64)\"" && ok fonte-azure-consulta || fail fonte-azure-consulta "$(slog wiql)"
+bl merge 12 > /dev/null || fail fonte-azure-fecha "merge saiu $?"
+slog '^PATCH /az/org/proj/_apis/wit/workitems/2' | grep -q 'json-patch+json' && slog '^PATCH /az/org/proj/_apis/wit/workitems/2' | grep -q 'System.State.*Done' && ok fonte-azure-fecha || fail fonte-azure-fecha "$(cat "$work/srv.log")"
+cfg 3 "{\"type\": \"bitbucket\", \"workspace\": \"ws\", \"repo\": \"repo\", \"component\": \"agente\", \"api\": \"$base/bb\"}"
+[ "$(BITBUCKET_TOKEN=tok-bb bl list | jq -c '[.[] | [.id, .body]]')" = '[["61","corpo bb"]]' ] && ok fonte-bitbucket || fail fonte-bitbucket "$(BITBUCKET_TOKEN=tok-bb bl list 2>&1)"
+slog '^GET /bb/' | grep -q 'component.name' && slog '^GET /bb/' | grep -q '"auth":"Bearer tok-bb"' && ok fonte-bitbucket-consulta || fail fonte-bitbucket-consulta "$(slog '^GET /bb/')"
+bl merge 12 > /dev/null || fail fonte-bitbucket-fecha "merge saiu $?"
+slog '^PUT /bb/repositories/ws/repo/issues/2$' | grep -q 'resolved' && slog '^POST /bb/repositories/ws/repo/issues/2/comments' | grep -q 'Entregue no PR' && ok fonte-bitbucket-fecha || fail fonte-bitbucket-fecha "$(cat "$work/srv.log")"
+cfg 3 "{\"type\": \"gitlab\", \"project\": \"grupo/app\", \"label\": \"agente\", \"api\": \"$base/fail\"}"
+e=$(bl list 2>&1); [ $? = 3 ] && grep -q 'confira a credencial' <<< "$e" && ok fonte-falha || fail fonte-falha "$e"
+cfg 3 "{\"type\": \"azure\", \"organization\": \"org\", \"project\": \"proj\", \"tag\": \"a' OR 1=1\"}"
+bl list > /dev/null 2>&1; [ $? = 2 ] && ok fonte-tag-aspas || fail fonte-tag-aspas 'aceitou aspas na tag'
+cfg 3 '{"type": "gitlab", "project": "g/a", "label": "x", "api": "http://exemplo.com"}'
+bl list > /dev/null 2>&1; [ $? = 2 ] && ok fonte-api-http || fail fonte-api-http 'aceitou http fora de localhost'
+kill $srv 2> /dev/null
 
 [ "$fails" -eq 0 ] && { echo "test-backlog: todos os casos passaram"; exit 0; }
 echo "test-backlog: $fails falha(s)"; exit 1

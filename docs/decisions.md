@@ -1448,3 +1448,29 @@ banco remoto por `PGHOST`. O `docker exec` continua fora: roda qualquer coisa no
 O que muda: o verifier lê a saída com Read ou com as leituras liberadas e prova banco por teste de integração ou pelo
 `psql` local. A trava continua sendo por texto: uma função já existente no banco que monte SQL dinâmico passa.
 Projeto já criado: o `settings.json` dele não muda sozinho.
+
+## 2026-12-14: fábrica contínua com merge pela própria sessão
+
+O que se decidiu: com `"merge": "auto"` no `.claude/fabrica.json`, a fábrica mantém a meta de atividades em execução
+(`threshold`, padrão 3) sem pedir aprovação de item: a sessão que fica abaixo da meta repõe pelo `backlog.mjs refill`,
+e cada sessão de item entrega o PR, roda a revisão independente (lentes e `review-verifier` em subagentes sem o
+contexto da implementação, mais o `review-critical` em CRITICA), registra o resultado no PR (`backlog.mjs review`),
+faz o squash merge pelo `backlog.mjs merge`, que apaga a branch e fecha o item na fonte, e repõe a fila. Uma tarefa
+agendada de hora em hora (o pulso) faz o merge do PR pronto cuja sessão caiu e repõe. CRITICA também mescla sem o
+desenvolvedor. As fontes ganham GitLab, Azure DevOps e Bitbucket. Substitui, nesse modo, a decisão de 2026-12-11
+("fábrica de PRs com o merge sempre do desenvolvedor"); `"merge": "manual"` continua o padrão.
+
+Por quê: o desenvolvedor pediu a fábrica proativa, com PR, revisão e merge feitos por ela, sempre 3 atividades em
+execução e a próxima puxada assim que uma é entregue, lendo o backlog de onde ele estiver. Escolheu o merge automático
+inclusive para CRITICA (com a revisão crítica) e o fechamento do item na fonte, e pediu que o squash merge apague a
+branch. O gatilho de reposição é a própria sessão que mescla, porque a tarefa agendada só dispara de hora em hora; o
+pulso cobre a sessão que caiu.
+
+O que muda: o `merge` só mescla com tudo valendo no commit da cabeça: CI verde (check runs e status, pelo menos um),
+branch em dia com a base e sem conflito, registro do `review` feito pelo mesmo usuário do `gh` nesse SHA com 0 achados
+confirmados e, se o rótulo ou o registro dizem CRITICA, a revisão crítica; o merge vai com `sha=` desse commit, para
+um push no meio não entrar sem revisão. Ligar o modo é mudança no `.claude/fabrica.json`, que entra no núcleo de
+caminhos protegidos. Como a branch é apagada, o estado também conta o PR da fábrica encerrado sem branch, para o item
+mesclado não voltar à fila. Risco aceito: código entra na `main` sem olho humano; as garantias são o CI do projeto, a
+revisão independente e o registro preso ao commit. A revisão roda na mesma sessão que implementou (em subagentes), e a
+contagem de achados é da sessão: o script registra o que recebe.

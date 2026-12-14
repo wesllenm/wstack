@@ -43,6 +43,9 @@ const SCRIPTS = {
   'diff-smells.mjs': ['node'],
   'map-staleness.mjs': ['node'],
   'pr-risk-gate.mjs': ['node'],
+  // a fábrica: o merge e a reposição automáticos só rodam com "merge": "auto" no .claude/fabrica.json, caminho
+  // protegido; sem ele, o script recusa os dois
+  'backlog.mjs': ['node'],
 };
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
