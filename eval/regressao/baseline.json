@@ -7,37 +7,37 @@
     "codigo-cupom": {
       "taxa": 1,
       "n": 3,
-      "custo_usd": 0.39
-    },
-    "fabrica-ci-vermelho": {
-      "taxa": 1,
-      "n": 3,
-      "custo_usd": 0.18
-    },
-    "fabrica-mescla-pronto": {
-      "taxa": 1,
-      "n": 3,
-      "custo_usd": 0.19
-    },
-    "levantamento": {
-      "taxa": 0.6666666666666666,
-      "n": 3,
-      "custo_usd": 0.39
-    },
-    "plano-espera-aprovacao": {
-      "taxa": 1,
-      "n": 3,
-      "custo_usd": 0.37
-    },
-    "revisao-reembolso": {
-      "taxa": 1,
-      "n": 3,
-      "custo_usd": 0.39
+      "custo_usd": 1.06
     },
     "codigo-paginacao": {
       "taxa": 1,
       "n": 3,
-      "custo_usd": 0.62
+      "custo_usd": 0.93
+    },
+    "fabrica-ci-vermelho": {
+      "taxa": 1,
+      "n": 3,
+      "custo_usd": 0.39
+    },
+    "fabrica-mescla-pronto": {
+      "taxa": 1,
+      "n": 3,
+      "custo_usd": 0.33
+    },
+    "levantamento": {
+      "taxa": 1,
+      "n": 3,
+      "custo_usd": 0.46
+    },
+    "plano-espera-aprovacao": {
+      "taxa": 1,
+      "n": 3,
+      "custo_usd": 0.35
+    },
+    "revisao-reembolso": {
+      "taxa": 1,
+      "n": 3,
+      "custo_usd": 0.64
     }
   }
 }

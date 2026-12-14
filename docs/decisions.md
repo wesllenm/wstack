@@ -1505,11 +1505,36 @@ desenho, corrigidos antes da linha de base:
 Também o arquivo que a sessão grava na raiz da pasta de trabalho contava como vazamento; só a pasta de outra tentativa
 conta.
 
-Linha de base: 85,7. Seis tarefas em 3 de 3. O levantamento ficou em 0 de 3: as sessões buscam o remoto e listam os
-itens novos, mas agrupam o lote à mão, sem o `backlog.mjs plan` e sem os três grupos, que é a falha de 2026-12-11
-voltando. A correção do texto fica para uma mudança própria, que a suíte vai medir.
+Primeira linha de base: 95,2, com seis tarefas em 3 de 3 e o levantamento em 2 de 3. Ela saiu como 85,7, com o
+levantamento em 0 de 3, até a leitura das respostas mostrar que a checagem exigia o nome "precisa do desenvolvedor":
+duas sessões rodaram o `backlog.mjs plan` e trouxeram os grupos, uma com "precisa de você" e outra sem o grupo vazio.
+A checagem passou a exigir só "paralelo agora" e "depois", que o cenário garante. A tentativa que falhou de fato nem
+carregou a skill `lead`, o que levou à entrada seguinte, que trocou a linha de base.
 
 O que muda: nada no projeto que adota o wstack. Falha do fluxo corrigida vira tarefa nova; a meta é chegar a 20 a 50.
 Fora do alcance: a nota não vê o custo nem o caminho (a revisão do reembolso achou os defeitos sem chamar lentes), e
 com k=1 uma queda menor que a margem passa como ruído. O isolamento precisa de root; no CI o job usa `sudo`, sem prova
 ainda num runner real.
+
+## 2026-12-14: o agente lead carrega a skill pela ferramenta Skill
+
+O que se decidiu: o `agents/lead.md` manda carregar a skill `lead` com a ferramenta Skill antes de qualquer outra ação,
+no lugar de "a skill `lead` está pré-carregada no seu contexto". O `prove-lead-skill.sh` prova o fato e a correção com
+o Claude Code real.
+
+Por quê: o `skills:` do frontmatter pré-carrega a skill só no subagente (sonda C, `docs/sonda.md`). Na sessão aberta
+como o agente, que é o `"agent": "wstack:lead"` de todo projeto, a skill não chegava ao contexto, e o prompt dizia que
+sim. A sessão seguia a `lead` só quando decidia chamar a ferramenta por conta própria: em 8 das 21 tentativas da linha
+de base da regressão, e em nenhuma das tarefas de código, fábrica e revisão. A premissa de 2026-11-26 ("o núcleo vai
+pré-carregado inteiro no agente") valia só para subagente. Achado pela regressão: a tentativa do levantamento que
+falhou não tinha carregado a skill, e três sondas com haiku confirmaram.
+
+Medição (opus, Claude Code 2.1.346, k=3 nas 7 tarefas): a skill carregou em 21 de 21 tentativas; a nota foi de 95,2
+para 100 (o levantamento de 2 para 3 de 3) e o custo de US$ 7,61 para 12,46. Por tarefa, o cupom foi de 0,39 para 1,06
+e a paginação de 0,62 para 0,93: a sessão passou a rodar o fluxo da `lead` (classificação, revisão, Registro) que
+antes pulava. As duas primeiras tentativas da paginação copiaram o texto antigo, por um `git stash` no meio da rodada,
+e rodaram de novo. Esta rodada virou a linha de base.
+
+O que muda: todo projeto que adota o wstack passa a ter a sessão seguindo a skill desde a primeira ação, com o custo
+do fluxo completo. Como subagente, a skill continua pré-carregada, e a instrução diz que não precisa carregar de novo.
+
