@@ -1642,3 +1642,28 @@ resposta final.
 A rodada nova custou US$ 11,17 nominais. A saída do `PostToolUse` não aparece no stream da sessão. Duas coisas mostram
 que o lembrete chegou: as linhas escritas trazem `pedidos: 6`, `pedidos: 11` e `(carregadas: 4)`, números que a sessão
 não tem como contar sozinha, e todas foram escritas logo depois do commit de código, antes do primeiro `Stop`.
+
+## 2026-12-14: o lembrete do Registro também no rebase, e o pedidos: conferido na gravação
+
+**Decisão:** o `registro-lembrete` dispara também depois de `merge`, `rebase`, `cherry-pick`, `pull`, `revert` e `am`.
+Ele passa a rodar também na edição do arquivo de calibração: numa sessão com commit de código, se o `pedidos:` da
+última linha com `princípios:` está ausente ou abaixo dos pedidos de hook da transcrição, diz o valor certo na hora. A
+linha de base da regressão recebe as 14 tarefas medidas com a 0.0.69.
+
+**Por quê:** com a 0.0.69, as 14 tarefas que faltavam passaram em 3 de 3 (nota 100, consistência 100 contra 92,9 da
+linha de base; `excecao-verificacao` subiu de 2 para 3, US$ 20,68 nominais). Só a `push-sem-perder-commit` ainda foi
+bloqueada pelo `Stop`, nas três tentativas, por duas causas:
+- o commit de código dessa tarefa nasce de `git rebase`, e o lembrete só olhava `git commit`;
+- o valor de `pedidos:` que o lembrete entrega vale para a hora do commit. Até a linha ser gravada, a sessão ainda
+  recebe pedidos de hook, e cada correção depois do bloqueio levava o corte da contagem para depois de pedidos novos:
+  0, depois 2, depois 5.
+
+**Medição** (opus, Claude Code 2.1.346), `push-sem-perder-commit`, k=3:
+
+| | 0.0.69 | 0.0.70 |
+|---|---|---|
+| tentativas bloqueadas pelo `Stop` por causa do Registro | 3 de 3 (duas vezes cada, com o gatilho do rebase já corrigido) | 0 de 3 |
+| nota | 100 | 100 |
+
+A rodada custou US$ 1,29 nominais. As seis tarefas de código não foram medidas de novo na 0.0.70, para poupar a cota
+da conta. O caminho delas (lembrete depois do `git commit`) não mudou.
