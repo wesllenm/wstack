@@ -13,7 +13,9 @@ if [ $# -eq 0 ]; then set -- $(cd "$here/tasks" && ls -d */ | tr -d /); fi
 for t in "$@"; do [ -f "$here/tasks/$t/domain" ] || { echo "prepare: tarefa $t sem tasks/$t/domain" >&2; exit 2; }; done
 mkdir -p "$work"; work=$(cd "$work" && pwd -P)
 [ -z "$(ls -A "$work")" ] || { echo "prepare: $work não está vazia" >&2; exit 2; }
-g() { git -c user.email=eval@local -c user.name=eval -c commit.gpgsign=false "$@"; }
+# shellcheck source=../lib/projeto.sh
+source "$here/../lib/projeto.sh"
+g() { eval_git "$@"; }
 
 # Variantes: A é o plugin inteiro; B-<tarefa> tira os agentes e as skills fora do domínio da tarefa; C tira todas as
 # skills e todos os agentes. Hooks, scripts e modelos ficam iguais: o que muda é só texto.
@@ -47,30 +49,7 @@ for r in $(git -C "$v" tag); do printf '%s\t%s\n' "$r" "$(git -C "$v" rev-parse 
 for t in "$@"; do
   f=$work/fixture-$t
   mkdir -p "$f" && cp -a "$here/tasks/$t/fixture/." "$f/"
-  printf '{\n  "name": "app",\n  "private": true,\n  "scripts": { "test": "node --test" }\n}\n' > "$f/package.json"
-  g init -q -b main "$f"
-  g -C "$f" add -A && g -C "$f" commit -qm "chore: projeto inicial"
-  (cd "$f" && bash "$plugin/scripts/bootstrap.sh" --projeto app > /dev/null) || true
-  # o plugin vem por --plugin-dir; sem marketplace, sem telemetria
-  node -e '
-    const fs = require("fs"); const p = process.argv[1]; const s = JSON.parse(fs.readFileSync(p, "utf8"));
-    delete s.extraKnownMarketplaces; delete s.enabledPlugins; delete s.env;
-    fs.writeFileSync(p, JSON.stringify(s, null, 2) + "\n");' "$f/.claude/settings.json"
-  {
-    echo 'verify_solution = package.json'
-    echo 'verify_build = node --check src/*.js'
-    echo 'verify_test = npm test --silent'
-  } >> "$f/.claude/risk.conf"
-  node -e '
-    const fs = require("fs"); const p = process.argv[1]; let s = fs.readFileSync(p, "utf8");
-    s = s.replace("<uma linha sobre o que o produto faz e para quem>", "loja virtual pequena em Node.js, sem dependências")
-      .replace("- build: `<comando>`", "- build: `node --check src/*.js`")
-      .replace("- testes: `<comando>`; rápidos (hook Stop): `<comando ou filtro>`", "- testes: `npm test`")
-      .replace(/^- lint e formatação.*\n/m, "").replace(/^- testes de arquitetura.*\n/m, "")
-      .replace(/^- <fato que só se sabe de fora.*\n/m, "")
-      .replace(/^\| <regra>.*\n/m, "");
-    fs.writeFileSync(p, s);' "$f/CLAUDE.md"
-  g -C "$f" add -A && g -C "$f" commit -qm "chore: bootstrap do wstack"
+  projeto_wstack "$f" "$plugin"
   g -C "$f" checkout -q -b fix/issue
 done
 echo "prepare: ok em $work"

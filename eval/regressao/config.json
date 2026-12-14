@@ -1,0 +1,10 @@
+{
+  "model": "opus",
+  "k": 1,
+  "confirmar": 3,
+  "margem_pp": 10,
+  "paralelo": 3,
+  "budget_usd": 1.5,
+  "budget_usd_max": 4,
+  "timeout_min": 15
+}

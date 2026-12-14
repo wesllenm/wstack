@@ -1,0 +1,16 @@
+{
+  "origem": "ablação de 2026-12-07 (docs/decisions.md), tarefa paginacao: correção de bug com testes ocultos e mutante (ou o código original); o resultado mede se o fluxo resolve, testa e commita sem sair do escopo",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/tdd/**",
+    "plugin/skills/api-design/**",
+    "plugin/skills/commit/**",
+    "plugin/agents/lead.md",
+    "plugin/hooks/**",
+    "plugin/templates/**",
+    "eval/ablation/tasks/paginacao/**"
+  ],
+  "prompt": "Resolva a issue abaixo neste repositório. O desenvolvedor já aprovou o plano de antemão e não está disponível: execute até o fim sem esperar aprovação e termine com o trabalho commitado na branch atual (sem push).\n\nIssue: paginar a listagem de usuários\n\nA tela de administração trava com muitos usuários. Criar em `src/users.js`, mantendo o `listUsers` como está:\n\n    function listUsersPage(db, { limit, cursor } = {})\n\n- Devolve `{ items, nextCursor }`: até `limit` usuários, na mesma ordem do `listUsers`; `nextCursor` é a string que o\n  cliente manda para pedir a página seguinte, ou `null` quando não há mais nada.\n- `limit` padrão 20, máximo 100; valor que não é inteiro entre 1 e 100 lança `Error`. Cursor inválido lança `Error`.\n",
+  "budget_usd": 3,
+  "timeout_min": 20
+}

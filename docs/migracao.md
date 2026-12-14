@@ -292,6 +292,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   item na fonte; um pulso de hora em hora cobre sessão que caiu. Fontes novas: `gitlab`, `azure` e `bitbucket`. O
   `.claude/fabrica.json` entra no núcleo de caminhos protegidos, e o `backlog.mjs` no `script-allow`. Projeto com
   fábrica que contava com o limite 2 padrão: gravar `"threshold": 2`. Sem `"merge": "auto"`, nada muda além disso.
+- 0.0.65: suíte de regressão do fluxo do próprio wstack (`eval/regressao/`, workflow `regressao`), fora do plugin. O
+  executor isolado da ablação passou para `scripts/isolated-claude.mjs` e a montagem do projeto de avaliação para
+  `eval/lib/projeto.sh`, sem mudar o comportamento da ablação. O projeto que adota o wstack não precisa de nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

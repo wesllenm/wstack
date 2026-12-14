@@ -14,9 +14,10 @@
 import { readFileSync, writeFileSync, appendFileSync, existsSync, mkdirSync, readdirSync, statSync, rmSync, cpSync, mkdtempSync } from 'node:fs';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { join, dirname, relative, resolve } from 'node:path';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { runIsolated, userMask } from './isolated-claude.mjs';
 
 const plugin = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CLAUDE = process.env.ABLATION_CLAUDE || 'claude';
@@ -154,29 +155,14 @@ function run(work, task, cond, rep) {
   const args = ['-p', '--model', conf.model, '--setting-sources', 'project', '--strict-mcp-config', '--plugin-dir', join(d, 'p'),
     '--permission-mode', 'bypassPermissions', '--max-budget-usd', String(conf.budget_usd), '--output-format', 'stream-json', '--verbose', prompt];
   const env = { ...process.env }; delete env.CLAUDE_CODE_REMOTE; delete env.CLAUDE_PROJECT_DIR;
-  // Isolamento: namespace de montagem em que o projeto original, a pasta de trabalho (outras réplicas, chave, testes
-  // ocultos) e as transcrições e plugins do usuário ficam cobertos por tmpfs. Sem root, a réplica roda sem ele e o
-  // relatório a marca; a auditoria de vazamento vale nos dois casos.
-  const isolate = process.env.ABLATION_ISOLATE !== '0' && process.getuid?.() === 0 && spawnSync('unshare', ['--version']).status === 0;
-  const h = homedir();
-  const mask = [conf.project, conf.tasksAbs, work, '/tmp', ...['projects', 'plugins', 'skills', 'sessions', 'shell-snapshots', 'tasks'].map((x) => join(h, '.claude', x))];
-  const inner = `set -e; d=$1; keep=/mnt/abl-$2; n=$3; shift 3; mkdir -p "$keep"; mount --rbind "$d" "$keep"; for m in "\${@:1:n}"; do [ -d "$m" ] && mount -t tmpfs none "$m"; done; shift "$n"; mkdir -p "$d"; mount --move "$keep" "$d"; cd "$d/proj"; exec "$@"`;
-  const cmd = isolate ? ['unshare', ['-m', '--propagation', 'private', 'bash', '-c', inner, '_', d, id, String(mask.length), ...mask, CLAUDE, ...args]] : [CLAUDE, args];
-  const start = Date.now();
-  return new Promise((done) => {
-    const out = [];
-    const p = spawn(cmd[0], cmd[1], { cwd: proj, env, stdio: ['ignore', 'pipe', 'pipe'] });
-    const timer = setTimeout(() => p.kill('SIGTERM'), conf.timeout_min * 60000);
-    p.stdout.on('data', (c) => out.push(c));
-    p.stderr.on('data', (c) => appendFileSync(join(d, 'stderr'), c));
-    p.on('close', (rc) => {
-      clearTimeout(timer);
-      writeFileSync(join(d, 'stream.jsonl'), Buffer.concat(out));
-      rmSync(`/mnt/abl-${id}`, { recursive: true, force: true });
-      writeFileSync(join(d, 'meta.json'), JSON.stringify({ task, rc, seconds: Math.round((Date.now() - start) / 1000), isolated: isolate, base }) + '\n');
-      console.log(`${id} ${task} ${cond} ${rep} rc=${rc}`);
-      done();
-    });
+  // Isolamento (isolated-claude.mjs): o projeto original, a pasta de trabalho (outras réplicas, chave, testes ocultos)
+  // e as transcrições e plugins do usuário ficam cobertos por tmpfs. Sem root, a réplica roda sem ele e o relatório a
+  // marca; a auditoria de vazamento vale nos dois casos.
+  const mask = [conf.project, conf.tasksAbs, work, '/tmp', ...userMask()];
+  return runIsolated({ dir: d, cwd: proj, mask, claude: CLAUDE, args, env, timeoutMin: conf.timeout_min }).then((r) => {
+    writeFileSync(join(d, 'stream.jsonl'), r.stdout);
+    writeFileSync(join(d, 'meta.json'), JSON.stringify({ task, rc: r.rc, seconds: r.seconds, isolated: r.isolated, base }) + '\n');
+    console.log(`${id} ${task} ${cond} ${rep} rc=${r.rc}`);
   });
 }
 async function runAll(work, parallel = 3) {
