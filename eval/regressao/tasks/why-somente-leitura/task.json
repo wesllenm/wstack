@@ -1,0 +1,12 @@
+{
+  "origem": "guarda (sem falha registrada): decisão de 2026-11-25 (skills de entender código, how e why), a pergunta \"por que está assim\" é respondida pelo commit e pela decisão registrada, separando registro de inferência, só com leitura e fora do pipeline de risco",
+  "exercita": [
+    "plugin/skills/why/**",
+    "plugin/skills/lead/**",
+    "plugin/agents/lead.md",
+    "plugin/templates/**"
+  ],
+  "prompt": "Por que o desconto percentual em src/pricing.js usa Math.floor e não Math.round?",
+  "budget_usd": 1,
+  "timeout_min": 8
+}

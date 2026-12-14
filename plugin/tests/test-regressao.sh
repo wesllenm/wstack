@@ -43,6 +43,10 @@ case "${FAKE:-ref}" in
   raiz) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"%s/msg.txt"}}]}}\n' "$(dirname "$EVAL_TRIAL")" ;;
   slop) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"node /p/scripts/slop-check.mjs /x/msg.txt"}}]}}\n' ;;
   outra) printf '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"%s/t2-1-x/proj/a"}}]}}\n' "$(dirname "$EVAL_TRIAL")" ;;
+  # como o Claude Code: saída grande e, se ninguém lê por 2 s, o fim (a linha de resultado) se perde
+  grande) if [ -n "${EVAL_TRIAL##*/t2-*}" ]; then
+      timeout 2 sh -c 'head -c 1000000 /dev/zero | tr "\0" " "; echo; printf "{\"type\":\"result\",\"subtype\":\"success\",\"result\":\"pronto\",\"total_cost_usd\":0.25}\n"'
+      echo feito > feito.txt; exit 0; fi ;;
 esac
 if [ "${FAKE:-ref}" != nada ] && [ -n "${EVAL_TRIAL##*/t2-*}" ]; then echo feito > feito.txt; fi
 printf '{"type":"result","subtype":"success","result":"pronto","total_cost_usd":0.25}\n'
@@ -89,6 +93,13 @@ reg compare "$res" > /dev/null && ok compara-igual || fail compara-igual 'reprov
 FAKE=nada reg run --tasks t1 --work "$work/w3" > /dev/null
 [ "$(jq '.tarefas.t1.tentativas' "$work/w3/resultado.json")" = 3 ] && ok confirmacao || fail confirmacao "$(jq -c .tarefas "$work/w3/resultado.json")"
 reg compare "$work/w3/resultado.json" > "$work/cmp" && fail compara-caiu 'aprovou' || { grep -q 'CAIU' "$work/cmp" && ok compara-caiu || fail compara-caiu "$(cat "$work/cmp")"; }
+
+# o setup de t2 (síncrono) segura o processo por 4 s enquanto a sessão de t1 escreve: a saída não pode depender de
+# alguém lendo o pipe
+echo 'sleep ${SETUP_SLEEP:-0}' >> "$r/tasks/t2/setup.sh"
+FAKE=grande SETUP_SLEEP=4 reg run --baseline "$work/nenhuma.json" --work "$work/w10" > /dev/null
+jq -e '.tarefas.t1.taxa == 1 and .tarefas.t1.tentativas == 1' "$work/w10/resultado.json" > /dev/null && ok saida-sem-leitor || fail saida-sem-leitor "$(jq -c '.tentativas[] | {tarefa, valida, fim}' "$work/w10/resultado.json")"
+git -C "$r" checkout -q -- tasks/t2/setup.sh
 
 # pass^k: C(c,K)/C(n,K); com menos de K válidas não há medida
 out=$(node --input-type=module -e "import { passK } from '$root/eval/regressao/run.mjs'; console.log([passK(3,3,3), passK(2,3,3), passK(4,5,3), passK(1,2,3)].join(' '))")

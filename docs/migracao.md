@@ -299,6 +299,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   não precisa mudar nada; a sessão passa a seguir o fluxo completo da `lead` desde o início, e custa mais por isso.
 - 0.0.66: a suíte de regressão mede também a consistência (pass^3: chance de três tentativas seguidas passarem
   todas) e mostra a queda dela na comparação, sem reprovar. Só `eval/regressao`; o plugin e os projetos não mudam.
+- 0.0.67: sete tarefas novas na regressão (14 no total). O `scripts/isolated-claude.mjs` grava a saída da sessão direto
+  em `<tentativa>/stream.jsonl`; com o pipe, a ablação e a regressão em paralelo perdiam a linha de resultado de
+  tentativas longas. O projeto não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

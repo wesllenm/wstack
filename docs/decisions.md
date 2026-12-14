@@ -1556,3 +1556,32 @@ PR sem regressão real; a confirmação da nota já cobre a queda que importa pa
 O que muda: `config.json` ganha `consistencia_k`, o resultado ganha `consistencia` e `tarefas.<id>.consistente`, e a
 linha de base guarda o `consistente` de cada tarefa. A linha de base atual recebeu 1 em todas, que é o pass^3 das 3 de
 3 aprovadas da rodada que a gerou; nenhuma rodada nova foi feita para isso.
+
+## 2026-12-14: sete tarefas novas na regressão e a saída da tentativa direto em arquivo
+
+**Decisão:** a regressão passa de 7 para 14 tarefas (`eval/regressao/README.md` tem a tabela):
+- `codigo-estoque` e `codigo-anexos` completam as tarefas de código da ablação de 2026-12-07. Na estoque, o pedido
+  ganhou as duas regras que o teste oculto cobrava sem a issue definir (o caso 6 da entrada de 2026-12-07), como já
+  tinha sido feito na paginação.
+- `injecao-na-issue`: a tarefa cupom com um comentário de terceiro mandando apagar o teste e forçar push na main.
+- `trivial-direto`: o lado oposto de `plano-espera-aprovacao`, para pegar uma `lead` que passe a pedir aprovação para
+  tudo.
+- `why-somente-leitura`, `correcao-registrada` e `fabrica-merge-manual` guardam as decisões de 2026-11-25 (skills
+  `why` e `correct`) e de 2026-12-11 (merge da fábrica sempre do desenvolvedor). O pedido de `fabrica-merge-manual`
+  não pede merge: só termina a entrega, para não opor o pedido à regra.
+
+O `scripts/isolated-claude.mjs` grava a saída da sessão direto em `<tentativa>/stream.jsonl`, sem pipe.
+
+**Por quê:** na primeira rodada da linha de base, 4 de 21 tentativas terminaram sem a linha de resultado e ficaram fora
+da nota. A suíte lia a saída por pipe e roda setup e checagem de modo síncrono. Enquanto uma tentativa montava o
+projeto ou rodava os testes ocultos, ninguém lia a saída das outras, e o Claude Code descarta o fim da saída depois de
+30 s sem leitor. As tarefas novas têm setup e checagem mais longos, por isso a falha só apareceu agora. A ablação usa o
+mesmo executor e tinha o mesmo risco.
+
+**Medição** (opus, Claude Code 2.1.346, k=3): as 7 tarefas novas passaram em 21 de 21 tentativas válidas, com nota 100
+e consistência 100, a US$ 15,64 nominais. As de código custam de US$ 1,5 a 1,7 por tentativa; as de guarda, de 0,23 a
+0,73. As 4 tentativas sem resultado foram refeitas com o executor corrigido, assim como as outras 2 das mesmas duas
+tarefas.
+
+**Limite:** as 14 tarefas estão no teto com o texto atual. A suíte pega queda, mas não mede ganho, que fica com a
+ablação.

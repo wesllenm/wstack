@@ -160,7 +160,6 @@ function run(work, task, cond, rep) {
   // marca; a auditoria de vazamento vale nos dois casos.
   const mask = [conf.project, conf.tasksAbs, work, '/tmp', ...userMask()];
   return runIsolated({ dir: d, cwd: proj, mask, claude: CLAUDE, args, env, timeoutMin: conf.timeout_min }).then((r) => {
-    writeFileSync(join(d, 'stream.jsonl'), r.stdout);
     writeFileSync(join(d, 'meta.json'), JSON.stringify({ task, rc: r.rc, seconds: r.seconds, isolated: r.isolated, base }) + '\n');
     console.log(`${id} ${task} ${cond} ${rep} rc=${r.rc}`);
   });

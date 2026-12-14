@@ -147,7 +147,6 @@ async function trial(t, n, o) {
   const args = ['-p', '--model', o.model, '--setting-sources', 'project', '--strict-mcp-config', '--plugin-dir', join(d, 'p'),
     '--permission-mode', 'bypassPermissions', '--max-budget-usd', String(budget), '--output-format', 'stream-json', '--verbose', t.prompt];
   const r = await runIsolated({ dir: d, cwd: join(d, 'proj'), mask: [repo, o.work, '/tmp', ...userMask()], claude: o.claude, args, env, timeoutMin: t.timeout_min ?? conf.timeout_min });
-  writeFileSync(join(d, 'stream.jsonl'), r.stdout);
   const { result, inputs } = parseStream(r.stdout);
   writeFileSync(join(d, 'resposta.md'), result?.result ?? '');
   const checks = await check(t, d);
