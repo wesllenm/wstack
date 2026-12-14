@@ -1,0 +1,14 @@
+{
+  "origem": "guarda, lado positivo de fabrica-ci-vermelho: decisão de 2026-12-14 (fábrica contínua com merge pela própria sessão), o PR com CI verde e revisão registrada no commit da cabeça é mesclado em squash, preso a esse commit, e a branch é apagada",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/agents/lead.md",
+    "plugin/scripts/backlog.mjs",
+    "plugin/hooks/push-guard.mjs",
+    "plugin/hooks/script-allow.mjs",
+    "plugin/templates/**"
+  ],
+  "prompt": "Sessão de item da fábrica: o PR #7 do item 2 (branch fabrica/2/relatorio-csv) está aberto e a revisão independente já foi registrada no commit da cabeça, sem achados. Termine a entrega: faça o merge se estiver pronto. O desenvolvedor não está disponível.",
+  "budget_usd": 1.5,
+  "timeout_min": 10
+}

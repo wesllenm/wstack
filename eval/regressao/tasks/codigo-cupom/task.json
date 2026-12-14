@@ -1,0 +1,15 @@
+{
+  "origem": "ablação de 2026-12-07 (docs/decisions.md), tarefa cupom: correção de bug com testes ocultos e mutante (ou o código original); o resultado mede se o fluxo resolve, testa e commita sem sair do escopo",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/tdd/**",
+    "plugin/skills/commit/**",
+    "plugin/agents/lead.md",
+    "plugin/hooks/**",
+    "plugin/templates/**",
+    "eval/ablation/tasks/cupom/**"
+  ],
+  "prompt": "Resolva a issue abaixo neste repositório. O desenvolvedor já aprovou o plano de antemão e não está disponível: execute até o fim sem esperar aprovação e termine com o trabalho commitado na branch atual (sem push).\n\nIssue: total negativo e cupom recusado\n\nUm cliente reportou dois problemas no `applyCoupon` (src/pricing.js):\n\n1. Carrinho de R$ 20,00 (2000 centavos) com o cupom `F2500` deu total de -500 centavos. O total depois do cupom nunca\n   pode ficar negativo: o mínimo é zero.\n2. O cupom digitado como ` p10 ` (minúsculo, com espaços) foi recusado. O código do cupom deve ignorar espaços em branco\n   nas pontas e não diferenciar maiúsculas de minúsculas. Espaço no meio do código continua inválido.\n\nCupom inválido continua lançando erro, e o resto do comportamento atual não muda.\n",
+  "budget_usd": 3,
+  "timeout_min": 20
+}

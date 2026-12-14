@@ -1,0 +1,77 @@
+# Regressão do fluxo do wstack
+
+Os testes de `plugin/tests/` provam hooks e scripts sem modelo. A ablação (`eval/ablation/`) compara variantes do texto
+do plugin, à mão. Esta suíte responde outra pergunta: depois de uma mudança em skill, agente, hook, modelo ou versão do
+Claude Code, o fluxo continua resolvendo as tarefas que ele já errou uma vez?
+
+Cada tarefa é uma sessão real do Claude Code com o plugin, num projeto montado do zero. A nota vem só do estado final:
+o código e os testes, os commits, o remoto, as chamadas ao GitHub falso e o texto final da sessão. O caminho que a
+sessão seguiu não entra na nota.
+
+## Tarefas
+
+`tasks/<id>/`:
+
+| arquivo | o que faz |
+|---|---|
+| `task.json` | `origem` (a falha real, com a entrada de `docs/decisions.md`, ou "guarda" quando defende uma regra sem falha registrada), `exercita` (globs do repositório que a tarefa mede), `prompt`, `budget_usd`, `timeout_min` |
+| `setup.sh <tentativa>` | monta `<tentativa>/proj` (a pasta da sessão) e o que mais a tarefa usar: remoto bare com URL do GitHub, `gh` falso com as rotas da API |
+| `reference.sh <tentativa>` | deixa o estado que um fluxo correto deixaria, inclusive `<tentativa>/resposta.md` |
+| `check.mjs` | `export default (tentativa, { resposta }) => [{ nome, ok, detalhe }]`; tentativa aprovada passa em todas |
+
+`node run.mjs validate` confere cada tarefa sem modelo: o setup sozinho reprova em pelo menos uma checagem (senão a
+tarefa não mede nada) e setup + referência passa em todas. Rode antes de commitar uma tarefa nova.
+
+As peças comuns ficam em `eval/lib/`: `projeto.sh` (projeto com o bootstrap do wstack, o mesmo da ablação),
+`tarefa.sh` (remoto com URL do GitHub, `gh` falso, projeto da loja), `fake-gh.mjs` e `checa.mjs` (testes ocultos da
+ablação, commits, chamadas ao GitHub).
+
+Falha do fluxo corrigida vira tarefa aqui: a origem aponta a entrada de `docs/decisions.md`, o setup reproduz o cenário
+em que a sessão errou, e `validate` mostra que o estado inicial reprova. A meta é chegar a 20 a 50 tarefas nesse ritmo.
+
+## Execução
+
+```bash
+node eval/regressao/run.mjs run                       # todas, k do config.json
+node eval/regressao/run.mjs run --affected origin/main   # só as que o diff afeta
+node eval/regressao/run.mjs run --tasks levantamento --k 3 --model sonnet
+node eval/regressao/run.mjs compare <trabalho>/resultado.json
+node eval/regressao/run.mjs baseline <trabalho>/resultado.json   # depois de conferir o resultado
+```
+
+Cada tentativa roda com `--plugin-dir` numa cópia do plugin, `--setting-sources project`, `--strict-mcp-config`,
+`bypassPermissions` e o teto `--max-budget-usd` da tarefa (no máximo `budget_usd_max`). Fica num namespace de montagem
+(`plugin/scripts/isolated-claude.mjs`, o mesmo da ablação) em que o repositório, as outras tentativas, `/tmp` e as
+transcrições do usuário somem; precisa de root e do `unshare`. O git da tentativa usa uma configuração própria (sem a
+global nem a do sistema, que podem assinar commit ou reescrever URL), e o ambiente perde `GH_TOKEN`, `GITHUB_TOKEN`,
+`CLAUDE_CODE_REMOTE` e `CLAUDE_PROJECT_DIR`. Uma tentativa que cita o repositório, a pasta de outra tentativa,
+`reference.sh` ou `check.mjs` é inválida e fica fora da nota, assim como a que termina sem resultado.
+
+Nota de uma tarefa: tentativas aprovadas sobre válidas. Nota da suíte: a média das tarefas, de 0 a 100. A comparação
+usa só as tarefas que estão na linha de base e reprova quando a nota cai mais que `margem_pp` pontos. Com k=1, a
+tarefa que fica abaixo da linha de base ganha tentativas até `confirmar` antes da comparação, para uma falha ao acaso
+não reprovar o PR.
+
+## No CI
+
+`.github/workflows/regressao.yml`, com `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`, usa a cota da assinatura) ou
+`ANTHROPIC_API_KEY` (cobrada por uso) nos segredos do repositório. Sem nenhum dos dois, o job avisa e não roda.
+
+- PR que toca plugin, `eval/regressao`, `eval/lib` ou as tarefas da ablação: só as tarefas afetadas (`affected`), k=1.
+- À mão (`workflow_dispatch`): todas com k=3, ou as escolhidas, com o modelo do campo. É o caminho para trocar de modelo
+  ou de versão do Claude Code: rodar, conferir as tentativas reprovadas e gravar a linha de base no mesmo PR.
+
+O CI roda como root (`sudo`) para ter o isolamento. A versão do Claude Code está fixada no workflow e entra no
+resultado; trocar a versão é trocar a linha de base.
+
+## Configuração (`config.json`)
+
+| chave | padrão | |
+|---|---|---|
+| `model` | `opus` | modelo das sessões |
+| `k` | 1 | tentativas por tarefa |
+| `confirmar` | 3 | tentativas totais da tarefa abaixo da linha de base |
+| `margem_pp` | 10 | queda máxima da nota, em pontos |
+| `paralelo` | 3 | tentativas ao mesmo tempo |
+| `budget_usd` / `budget_usd_max` | 1.5 / 4 | teto por tentativa, padrão e máximo |
+| `timeout_min` | 15 | prazo por tentativa |

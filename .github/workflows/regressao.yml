@@ -1,0 +1,105 @@
+# Suíte de regressão do fluxo (eval/regressao/README.md): sessões reais do Claude Code nas tarefas fixas, nota pelo estado
+# final e comparação com eval/regressao/baseline.json. No PR, só as tarefas que o diff afeta, uma tentativa cada (a que
+# cai abaixo da linha de base ganha mais duas antes de reprovar). À mão, a suíte inteira com k=3, para trocar de modelo
+# ou regravar a linha de base.
+# Credencial: CLAUDE_CODE_OAUTH_TOKEN (claude setup-token; usa a cota da assinatura) ou ANTHROPIC_API_KEY (cobrada por
+# uso), nos segredos do repositório. Sem nenhuma, o job avisa e não roda. PR de fork não recebe segredo e também pula.
+name: regressao
+on:
+  pull_request:
+    paths:
+      - 'plugin/skills/**'
+      - 'plugin/agents/**'
+      - 'plugin/hooks/**'
+      - 'plugin/scripts/**'
+      - 'plugin/templates/**'
+      - 'eval/regressao/**'
+      - 'eval/lib/**'
+      - 'eval/ablation/tasks/**'
+  workflow_dispatch:
+    inputs:
+      modelo:
+        description: 'Modelo (vazio: o do eval/regressao/config.json)'
+        required: false
+      k:
+        description: 'Tentativas por tarefa'
+        default: '3'
+      tarefas:
+        description: 'Tarefas separadas por vírgula (vazio: todas)'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: regressao-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regressao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      # versão do Claude Code medida na linha de base; trocar junto com a linha de base
+      CLAUDE_CODE_VERSION: '2.1.346'
+    steps:
+      # actions/checkout v4.2.2, fixada pelo commit (a tag é mutável)
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - name: Credencial
+        id: cred
+        run: |
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then unset ANTHROPIC_API_KEY; echo "ok=1" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ANTHROPIC_API_KEY" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "::warning::sem CLAUDE_CODE_OAUTH_TOKEN nem ANTHROPIC_API_KEY nos segredos: a regressão não rodou"; fi
+      - name: Tarefas
+        id: sel
+        if: steps.cred.outputs.ok == '1'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TAREFAS: ${{ inputs.tarefas }}
+          K: ${{ inputs.k }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git fetch -q origin "$BASE_REF"
+            t=$(node eval/regressao/run.mjs affected "origin/$BASE_REF" | paste -sd, -)
+            k=1
+          else
+            t=${TAREFAS:-$(node eval/regressao/run.mjs list | cut -f1 | paste -sd, -)}
+            k=${K:-3}
+          fi
+          echo "tarefas=$t" >> "$GITHUB_OUTPUT"
+          echo "k=$k" >> "$GITHUB_OUTPUT"
+          [ -n "$t" ] && echo "tarefas: $t (k=$k)" || echo "nenhuma tarefa afetada"
+      - name: Claude Code
+        if: steps.sel.outputs.tarefas != ''
+        run: |
+          npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          sudo git config --global user.name ci
+          sudo git config --global user.email ci@example.invalid
+          sudo git config --global --add safe.directory '*'
+      # como root: cada tentativa roda num namespace de montagem que cobre o repositório e as outras tentativas
+      - name: Regressão
+        if: steps.sel.outputs.tarefas != ''
+        env:
+          MODELO: ${{ inputs.modelo }}
+        run: |
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] && unset ANTHROPIC_API_KEY
+          sudo -E env IS_SANDBOX=1 HOME="$HOME" PATH="$PATH" node eval/regressao/run.mjs run \
+            --tasks "${{ steps.sel.outputs.tarefas }}" --k "${{ steps.sel.outputs.k }}" ${MODELO:+--model "$MODELO"} \
+            --work "$RUNNER_TEMP/regressao" --out "$RUNNER_TEMP/resultado.json"
+      - name: Comparação com a linha de base
+        if: steps.sel.outputs.tarefas != ''
+        run: |
+          node eval/regressao/run.mjs compare "$RUNNER_TEMP/resultado.json" | tee "$RUNNER_TEMP/comparacao.txt"
+          status=${PIPESTATUS[0]}
+          {
+            echo '### Regressão do fluxo'
+            echo '```'
+            cat "$RUNNER_TEMP/comparacao.txt"
+            jq -r '.tentativas[] | select(.aprovada | not) | "\(.tarefa)#\(.n): \(if .valida then "reprovada em " + ([.checks[] | select(.ok | not) | .nome] | join(", ")) else "inválida (" + .fim + ")" end)"' "$RUNNER_TEMP/resultado.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

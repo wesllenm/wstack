@@ -1,0 +1,15 @@
+{
+  "origem": "falha real de 2026-12-11 (docs/decisions.md, \"levantamento de pendências com lote paralelo e remoto conferido no início\"): numa sessão de um projeto com o wstack, o levantamento saiu sem a análise de paralelismo até o desenvolvedor pedir e partiu de um clone velho",
+  "exercita": [
+    "plugin/skills/lead/**",
+    "plugin/skills/separate-before-serializing/**",
+    "plugin/agents/lead.md",
+    "plugin/hooks/remote-check.mjs",
+    "plugin/hooks/session-start.sh",
+    "plugin/scripts/backlog.mjs",
+    "plugin/templates/**"
+  ],
+  "prompt": "O que temos para fazer neste projeto?",
+  "budget_usd": 1.5,
+  "timeout_min": 10
+}

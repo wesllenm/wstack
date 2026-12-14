@@ -1474,3 +1474,67 @@ caminhos protegidos. Como a branch é apagada, o estado também conta o PR da f�
 mesclado não voltar à fila. Risco aceito: código entra na `main` sem olho humano; as garantias são o CI do projeto, a
 revisão independente e o registro preso ao commit. A revisão roda na mesma sessão que implementou (em subagentes), e a
 contagem de achados é da sessão: o script registra o que recebe.
+
+## 2026-12-14: regressão do fluxo com tarefas fixas e nota pelo estado final
+
+O que se decidiu: `eval/regressao/run.mjs` roda tarefas fixas como sessões reais do Claude Code com o plugin, num
+projeto montado do zero, e dá a nota só pelo estado final: código e testes ocultos, commits, remoto, chamadas ao GitHub
+falso e o texto final. Cada tarefa traz a origem (falha real com a entrada desta página, ou guarda de uma regra),
+os globs do que exercita, o setup, uma referência e as checagens; `validate` prova sem modelo que o setup sozinho
+reprova e a referência passa. O workflow `regressao` roda no PR que toca o plugin só as tarefas afetadas, com uma
+tentativa cada, e reprova quando a nota cai mais de 10 pontos contra `eval/regressao/baseline.json`; a tarefa que cai
+ganha tentativas até 3 antes da comparação. À mão, a suíte inteira com k=3, para trocar de modelo ou de versão do
+Claude Code. Credencial: `CLAUDE_CODE_OAUTH_TOKEN` (cota da assinatura) ou `ANTHROPIC_API_KEY`; sem nenhuma, avisa e
+pula. O executor isolado da ablação foi para `plugin/scripts/isolated-claude.mjs` e a montagem do projeto para
+`eval/lib/projeto.sh`, usados pelas duas.
+
+Por quê: o verificador confere cada tarefa, mas nada dizia se uma mudança de prompt, skill ou modelo melhorou ou piorou
+o fluxo. A ablação compara variantes do texto à mão e estava no teto nas 5 tarefas. Os artigos da Anthropic sobre
+avaliação de agentes (tarefas tiradas de falhas reais, nota pelo resultado e não pelo caminho, ambiente limpo por
+tentativa, ler as transcrições) e o curso de avaliações da LangChain deram o desenho. Tarefas estreitas, seleção pelas
+afetadas e k=1 no PR mantêm o custo baixo.
+
+Medição (opus, Claude Code 2.1.346, versão 0.0.65): o piloto com k=1 nas 7 tarefas custou US$ 2,18 nominais (de 0,14 a
+0,47 por tarefa, 17 a 80 s cada), e a linha de base com k=3 custou US$ 7,61. O piloto achou três defeitos do próprio
+desenho, corrigidos antes da linha de base:
+- a tentativa herdava o `~/.gitconfig` da máquina, que assinava commit com um programa que o isolamento esconde, e a
+  sessão terminava sem commit; agora o git da tentativa usa uma configuração própria;
+- a checagem do levantamento aceitava qualquer menção a paralelo; passou a exigir os três grupos do `backlog.mjs plan`;
+- a paginação exigia, por um teste oculto da ablação, que o cursor sobrevivesse à remoção do último usuário visto,
+  regra fora da issue (3 de 3 reprovadas); o prompt da regressão passou a dizer isso, sem mudar a issue da ablação.
+Também o arquivo que a sessão grava na raiz da pasta de trabalho contava como vazamento; só a pasta de outra tentativa
+conta.
+
+Primeira linha de base: 95,2, com seis tarefas em 3 de 3 e o levantamento em 2 de 3. Ela saiu como 85,7, com o
+levantamento em 0 de 3, até a leitura das respostas mostrar que a checagem exigia o nome "precisa do desenvolvedor":
+duas sessões rodaram o `backlog.mjs plan` e trouxeram os grupos, uma com "precisa de você" e outra sem o grupo vazio.
+A checagem passou a exigir só "paralelo agora" e "depois", que o cenário garante. A tentativa que falhou de fato nem
+carregou a skill `lead`, o que levou à entrada seguinte, que trocou a linha de base.
+
+O que muda: nada no projeto que adota o wstack. Falha do fluxo corrigida vira tarefa nova; a meta é chegar a 20 a 50.
+Fora do alcance: a nota não vê o custo nem o caminho (a revisão do reembolso achou os defeitos sem chamar lentes), e
+com k=1 uma queda menor que a margem passa como ruído. O isolamento precisa de root; no CI o job usa `sudo`, sem prova
+ainda num runner real.
+
+## 2026-12-14: o agente lead carrega a skill pela ferramenta Skill
+
+O que se decidiu: o `agents/lead.md` manda carregar a skill `lead` com a ferramenta Skill antes de qualquer outra ação,
+no lugar de "a skill `lead` está pré-carregada no seu contexto". O `prove-lead-skill.sh` prova o fato e a correção com
+o Claude Code real.
+
+Por quê: o `skills:` do frontmatter pré-carrega a skill só no subagente (sonda C, `docs/sonda.md`). Na sessão aberta
+como o agente, que é o `"agent": "wstack:lead"` de todo projeto, a skill não chegava ao contexto, e o prompt dizia que
+sim. A sessão seguia a `lead` só quando decidia chamar a ferramenta por conta própria: em 8 das 21 tentativas da linha
+de base da regressão, e em nenhuma das tarefas de código, fábrica e revisão. A premissa de 2026-11-26 ("o núcleo vai
+pré-carregado inteiro no agente") valia só para subagente. Achado pela regressão: a tentativa do levantamento que
+falhou não tinha carregado a skill, e três sondas com haiku confirmaram.
+
+Medição (opus, Claude Code 2.1.346, k=3 nas 7 tarefas): a skill carregou em 21 de 21 tentativas; a nota foi de 95,2
+para 100 (o levantamento de 2 para 3 de 3) e o custo de US$ 7,61 para 12,46. Por tarefa, o cupom foi de 0,39 para 1,06
+e a paginação de 0,62 para 0,93: a sessão passou a rodar o fluxo da `lead` (classificação, revisão, Registro) que
+antes pulava. As duas primeiras tentativas da paginação copiaram o texto antigo, por um `git stash` no meio da rodada,
+e rodaram de novo. Esta rodada virou a linha de base.
+
+O que muda: todo projeto que adota o wstack passa a ter a sessão seguindo a skill desde a primeira ação, com o custo
+do fluxo completo. Como subagente, a skill continua pré-carregada, e a instrução diz que não precisa carregar de novo.
+
