@@ -1691,3 +1691,32 @@ aproveitar a revisão em qualquer commit novo sem conferir o diff (a correção 
 **Limites:** o caminho por subagente é texto da skill (`reference/fabrica.md`), não garantido por hook; reexecução só
 em job do GitHub Actions; o desenvolvedor continua necessário para apagar branch remota quando o proxy recusa DELETE,
 registrar runner ou segredo, mesclar PR fora da fábrica e decidir produto.
+
+## 2026-12-17: PBI com tasks na fábrica, CI rápido por task e completo por PBI
+
+**Decisão:** um item pode ser PBI, com tasks que apontam para ele por uma linha `pbi: <n>` no corpo. A primeira task
+iniciada cria `pbi/<n>/<slug>` a partir da base; cada task nasce dela e o PR da task vai para ela, pelo CI rápido. Com
+todas as tasks mescladas, `backlog.mjs pbi <n>` traz a base por merge e abre o PR do PBI para a base, pelo CI completo,
+com o maior risco entre as tasks. Item sem `pbi:` segue o fluxo de antes.
+- **Hierarquia por linha no corpo, não por sub-issue:** a mesma regra vale nas seis fontes. Arquivo e comando não têm
+  sub-issue, e GitLab, Azure DevOps e Bitbucket modelam pai e filho cada um de um jeito, com chamada extra por item.
+- **Contrato com o CI:** o projeto decide o nível no workflow, pelo destino do PR: `pbi/*` roda o rápido, a base roda o
+  completo, `risco:CRITICA` roda o completo sempre. O job completo publica um check de nome conhecido (`ci_completo`,
+  padrão `ci-completo`); o `merge` exige esse check verde no PR do PBI e na task CRITICA. Nome de check, e não rótulo,
+  porque é o que o CI produz e o merge já lê.
+- **Task atualizada antes do merge:** o `merge` da task confere que a branch dela contém a do PBI; se não, chama o
+  `update-branch` do GitHub (merge, nunca rebase) e sai com 5. A revisão anterior continua valendo, pela regra de "só
+  a base entrou".
+- **Revisão do PBI:** vale a das tasks quando todo commit de primeiro pai da branch do PBI é o squash de uma task
+  mesclada com revisão da fábrica de 0 achados, ou um merge cujo segundo pai está na base. Commit próprio do PBI fora
+  disso pede revisão registrada no PR do PBI, que cobre esse trecho.
+
+**Por quê:** num projeto .NET que usa o wstack, o CI completo leva de 20 a 25 minutos por PR. Uma entrega com várias
+tasks pequenas pagava esse tempo em cada uma.
+
+**Alternativas descartadas:** rebase da task na branch do PBI (reescreve branch compartilhada); revisar o PBI inteiro
+de novo (repete a revisão das tasks sem diff novo); um rótulo para marcar o CI completo (o rótulo diz o que se pediu,
+não o que rodou).
+
+**Limites:** conflito resolvido dentro do merge da base na branch do PBI não é revisado de novo; o fechamento do PBI
+no arquivo de backlog é à mão; apagar a branch do PBI continua com o desenvolvedor quando o proxy recusa `DELETE`.

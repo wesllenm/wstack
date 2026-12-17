@@ -313,6 +313,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   (`refill --subagentes`, `start --subagente`), até `subagentes` por vez (chave nova e opcional do `.claude/fabrica.json`,
   padrão 2). Comandos novos `backlog.mjs ci` e `backlog.mjs status`; o `merge` aproveita a revisão anterior quando só
   a base entrou. O projeto não precisa mudar nada.
+- 0.0.72: PBI com tasks na fábrica (`pbi: <n>` no corpo da task, branch `pbi/<n>/<slug>`, comando `backlog.mjs pbi`).
+  Chaves novas e opcionais no `.claude/fabrica.json`: `pbi_prefix` (padrão `pbi/`) e `ci_completo` (padrão
+  `ci-completo`). Quem não usa PBI não muda nada. Para usar, o workflow do projeto roda o CI rápido em PR para `pbi/*`,
+  o completo em PR para a base e em PR com `risco:CRITICA`, e o job completo publica o check `ci-completo`.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

@@ -26,10 +26,18 @@
 //                                               estourado na primeira tentativa é reexecutado uma vez
 //   node backlog.mjs status                     tabela por PR aberto da fábrica: cada check, o que falta e o que é
 //                                               do desenvolvedor
+//   node backlog.mjs pbi <n>                    fecha o PBI com todas as tasks mescladas: traz a base por merge para
+//                                               a branch do PBI e abre o PR dela para a base, com as tasks e o maior
+//                                               risco entre elas
+// PBI: item que tem tasks (itens com a linha "pbi: <n>" no corpo, ou o campo pbi no comando e na estimativa). A
+// primeira task iniciada cria a branch <pbi_prefix><n>/<slug> a partir da base; cada task nasce dela e o PR da task
+// vai para ela. O merge da task exige a branch da task com a do PBI atualizada (senão a traz por update-branch, que é
+// merge) e, com risco CRITICA, o check do CI completo (ci_completo) verde. O merge do PBI exige todas as tasks
+// mescladas e o CI completo; a revisão vale a das tasks quando o PBI só tem os squash delas e merges da base.
 // Configuração: .claude/fabrica.json do projeto (pasta atual, ou CLAUDE_PROJECT_DIR); sem ele, os padrões abaixo e
 // nenhuma fila (o SessionStart só fala com o arquivo; o levantamento de pendências usa state, plan e start sem ele):
 //   { "enabled": true, "threshold": 3, "subagentes": 2, "branch_prefix": "fabrica/", "base": "main",
-//     "merge": "manual" | "auto",
+//     "merge": "manual" | "auto", "pbi_prefix": "pbi/", "ci_completo": "ci-completo",
 //     "source": { "type": "github", "label": "agente" } | { "type": "file", "path": "docs/backlog.md" }
 //             | { "type": "gitlab", "project": "grupo/projeto", "label": "agente", "api"?: "https://gitlab.com/api/v4" }
 //             | { "type": "azure", "organization": "org", "project": "proj", "tag": "agente", "done_state"?: "Done",
@@ -40,10 +48,10 @@
 // Credencial de GitLab, Azure DevOps e Bitbucket: GITLAB_TOKEN, AZURE_DEVOPS_TOKEN ou BITBUCKET_TOKEN no ambiente; sem
 // a variável, a requisição sai sem cabeçalho de autenticação (na nuvem, o proxy injeta o segredo de rede do host).
 // Nunca no arquivo. O código, os PRs e o merge ficam no GitHub.
-// Estimativas: [{ "id": "12", "paths": ["src/x/**"], "depends_on": ["9"], "risk": "COMPLEXA" }], em ordem de
-// prioridade; sem fila configurada, cada uma traz também "title" e "body", que o start usa no plano.
+// Estimativas: [{ "id": "12", "paths": ["src/x/**"], "depends_on": ["9"], "risk": "COMPLEXA", "pbi"?: "70" }], em
+// ordem de prioridade; sem fila configurada, cada uma traz também "title" e "body", que o start usa no plano.
 // Código: 0 ok; 2 uso ou configuração errada; 3 GitHub, git ou fonte indisponível; 4 item já iniciado (start);
-// 5 PR não está pronto para merge (merge; o motivo na saída); ci: 6 CI vermelho, 7 CI ainda rodando no fim da espera.
+// 5 PR não está pronto para merge (merge; o motivo na saída) ou PBI não está pronto para fechar (pbi); ci: 6 CI vermelho, 7 CI ainda rodando no fim da espera.
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -87,8 +95,10 @@ function config({ required = true } = {}) {
   if (!existsSync(p) && required) return null;
   let c = {};
   if (existsSync(p)) try { c = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { die(`.claude/fabrica.json inválido: ${e.message}`); }
-  c = { enabled: true, threshold: 3, subagentes: 2, branch_prefix: 'fabrica/', base: 'main', merge: 'manual', ...c };
-  if (!/^[A-Za-z0-9._/-]+\/$/.test(c.branch_prefix)) die('branch_prefix precisa terminar em / e só ter [A-Za-z0-9._/-]');
+  c = { enabled: true, threshold: 3, subagentes: 2, branch_prefix: 'fabrica/', pbi_prefix: 'pbi/', base: 'main', merge: 'manual', ci_completo: 'ci-completo', ...c };
+  for (const k of ['branch_prefix', 'pbi_prefix']) if (!/^[A-Za-z0-9._/-]+\/$/.test(c[k])) die(`${k} precisa terminar em / e só ter [A-Za-z0-9._/-]`);
+  if (c.branch_prefix.startsWith(c.pbi_prefix) || c.pbi_prefix.startsWith(c.branch_prefix)) die('branch_prefix e pbi_prefix precisam ser diferentes, sem um começar pelo outro');
+  if (typeof c.ci_completo !== 'string' || !c.ci_completo) die('ci_completo precisa ser o nome do check do CI completo');
   if (!Number.isInteger(c.threshold) || c.threshold < 1) die('threshold precisa ser inteiro maior que 0');
   if (!Number.isInteger(c.subagentes) || c.subagentes < 1) die('subagentes precisa ser inteiro maior que 0');
   if (!['manual', 'auto'].includes(c.merge)) die('merge precisa ser "manual" ou "auto"');
@@ -134,19 +144,25 @@ function overlap(a, b) {
 }
 
 // Atividades da fábrica: uma por branch <prefixo><id>/<slug> no remoto, com o estado do PR dela.
+// A branch <pbi_prefix><n>/<slug> é a atividade do PBI (kind pbi); sem PR, ela não ocupa vaga: as tasks ocupam.
 function activities(c) {
   const slug = repoSlug();
-  const heads = run('git', ['ls-remote', '--heads', 'origin', `${c.branch_prefix}*`]).split('\n').filter(Boolean)
+  const heads = run('git', ['ls-remote', '--heads', 'origin', `${c.branch_prefix}*`, `${c.pbi_prefix}*`]).split('\n').filter(Boolean)
     .map((l) => l.split('\t')[1].replace('refs/heads/', ''));
   const prs = gh(`repos/${slug}/pulls`, 'state=all', 'per_page=100', 'sort=updated', 'direction=desc') || [];
+  const kindOf = (b) => (b.startsWith(c.pbi_prefix) ? 'pbi' : b.startsWith(c.branch_prefix) ? 'item' : null);
+  const prefixOf = (b) => (kindOf(b) === 'pbi' ? c.pbi_prefix : c.branch_prefix);
+  const prOf = (pr) => (pr ? { number: pr.number, url: pr.html_url, title: pr.title } : null);
   const out = [];
   for (const branch of heads) {
-    const rest = branch.slice(c.branch_prefix.length);
+    const kind = kindOf(branch);
+    if (!kind) continue;
+    const rest = branch.slice(prefixOf(branch).length);
     const id = rest.split('/')[0];
     if (!ID.test(id) || !rest.includes('/')) continue;
     const pr = prs.find((p) => p.head?.ref === branch);
     let status;
-    if (!pr) status = 'andamento';
+    if (!pr) status = kind === 'pbi' ? 'pbi (tasks)' : 'andamento';
     else if (pr.merged_at) status = 'mesclado';
     else if (pr.state === 'closed') status = 'fechado';
     else if (pr.draft) status = 'andamento';
@@ -156,15 +172,16 @@ function activities(c) {
       const pending = runs.some((r) => r.status !== 'completed');
       status = bad ? 'andamento (CI vermelho)' : pending ? 'andamento (CI rodando)' : c.merge === 'auto' ? 'pronto para merge' : 'aguardando seu merge';
     }
-    out.push({ id, branch, status, pr: pr ? { number: pr.number, url: pr.html_url, title: pr.title } : null });
+    out.push({ id, kind, branch, base: pr?.base?.ref || null, status, pr: prOf(pr) });
   }
   // PR da fábrica encerrado cuja branch já foi apagada (o merge apaga): continua contando como atividade do item,
   // para o item mesclado não voltar à fila quando a fonte não o fecha
   for (const pr of prs) {
     const branch = pr.head?.ref || '';
-    const id = branch.slice(c.branch_prefix.length).split('/')[0];
-    if (!branch.startsWith(c.branch_prefix) || heads.includes(branch) || pr.state !== 'closed' || !ID.test(id)) continue;
-    out.push({ id, branch, status: pr.merged_at ? 'mesclado' : 'fechado', pr: { number: pr.number, url: pr.html_url, title: pr.title } });
+    const kind = kindOf(branch);
+    const id = kind ? branch.slice(prefixOf(branch).length).split('/')[0] : '';
+    if (!kind || heads.includes(branch) || pr.state !== 'closed' || !ID.test(id)) continue;
+    out.push({ id, kind, branch, base: pr.base?.ref || null, status: pr.merged_at ? 'mesclado' : 'fechado', pr: prOf(pr) });
   }
   return out;
 }
@@ -295,7 +312,14 @@ function closeItem(c, id, prUrl) {
   return `item ${id} fechado no ${s.type}`;
 }
 
-function sourceItems(c) {
+// "pbi: <n>" numa linha do corpo liga a task ao PBI <n>: a mesma regra nas seis fontes (arquivo e comando não têm
+// sub-issue, e cada ferramenta modela pai e filho de um jeito).
+const pbiOf = (body) => /^pbi:\s*#?([A-Za-z0-9._-]{1,64})\s*$/im.exec(body || '')?.[1] || '';
+const withPbi = (i, pbi = pbiOf(i.body)) => (pbi && pbi !== i.id ? { ...i, pbi } : i);
+
+function sourceItems(c) { return rawItems(c).map((i) => withPbi(i, i.pbi || pbiOf(i.body))); }
+
+function rawItems(c) {
   const s = c.source;
   if (!s) die('fonte da fila não configurada em .claude/fabrica.json (source)');
   if (['gitlab', 'azure', 'bitbucket'].includes(s.type)) return remoteItems(s).filter((i) => ID.test(i.id) && i.title);
@@ -310,12 +334,46 @@ function sourceItems(c) {
   let items;
   try { items = JSON.parse(run('sh', ['-c', s.run], { timeout: 60000 })); } catch (e) { die(`comando da fila falhou: ${e.message}`, 3); }
   if (!Array.isArray(items)) die('o comando da fila precisa imprimir um array JSON');
-  return items.filter((i) => i && ID.test(String(i.id)) && i.title).map((i) => ({ id: String(i.id), title: String(i.title), body: String(i.body || ''), url: i.url }));
+  return items.filter((i) => i && ID.test(String(i.id)) && i.title).map((i) => ({ id: String(i.id), title: String(i.title), body: String(i.body || ''), url: i.url, ...(i.pbi ? { pbi: String(i.pbi) } : {}) }));
 }
 
+// Tasks de um PBI: as da fila que apontam para ele e as atividades cujo PR tem a branch dele como base; faltam são as
+// ainda não mescladas.
+function pbiTasks(c, n, acts, items) {
+  const branch = acts.find((a) => a.kind === 'pbi' && a.id === n)?.branch || null;
+  const tarefas = [];
+  const add = (id, title, estado, pr) => { if (!tarefas.some((t) => t.id === id)) tarefas.push({ id, title, estado, pr }); };
+  for (const i of items) {
+    if (i.pbi !== n) continue;
+    const a = acts.find((x) => x.kind === 'item' && x.id === i.id && x.status !== 'fechado');
+    add(i.id, i.title, a ? a.status : 'na fila', a?.pr || null);
+  }
+  for (const a of acts) if (a.kind === 'item' && a.status !== 'fechado' && (a.base || '').startsWith(`${c.pbi_prefix}${n}/`)) add(a.id, a.pr?.title || '', a.status, a.pr);
+  return { branch, tarefas, faltam: tarefas.filter((t) => t.estado !== 'mesclado').map((t) => t.id) };
+}
+
+// Fila: item avulso sem atividade aberta, como sempre; PBI como um grupo com as tasks e o estado de cada uma.
 function list(c) {
   const acts = activities(c);
-  return sourceItems(c).filter((i) => ID.test(i.id) && !acts.some((a) => a.id === i.id && a.status !== 'fechado'));
+  const items = sourceItems(c).filter((i) => ID.test(i.id));
+  const parents = new Set([...items.map((i) => i.pbi), ...acts.filter((a) => a.kind === 'pbi').map((a) => a.id)].filter(Boolean));
+  const out = [];
+  const seen = new Set();
+  const group = (n) => {
+    if (seen.has(n)) return;
+    seen.add(n);
+    if (acts.some((a) => a.kind === 'pbi' && a.id === n && a.status === 'mesclado')) return;
+    const it = items.find((i) => i.id === n);
+    const t = pbiTasks(c, n, acts, items);
+    out.push({ id: n, title: it?.title || '', ...(it?.url ? { url: it.url } : {}), pbi: true, branch: t.branch, tarefas: t.tarefas.map(({ id, title, estado }) => ({ id, title, estado })) });
+  };
+  for (const i of items) {
+    if (i.pbi) group(i.pbi);
+    else if (parents.has(i.id)) group(i.id);
+    else if (!acts.some((a) => a.id === i.id && a.status !== 'fechado')) out.push(i);
+  }
+  for (const n of parents) group(n);
+  return out;
 }
 
 // Caminhos que cada atividade aberta já ocupa: os arquivos que o PR ou a branch mudou e o escopo do plano dela.
@@ -323,7 +381,7 @@ function busyPaths(c, acts) {
   const slug = repoSlug();
   const out = [];
   for (const a of acts.filter((x) => !['mesclado', 'fechado'].includes(x.status))) {
-    const cmp = gh(`repos/${slug}/compare/${encodeURIComponent(c.base)}...${encodeURIComponent(a.branch)}`) || {};
+    const cmp = gh(`repos/${slug}/compare/${encodeURIComponent(a.base || c.base)}...${encodeURIComponent(a.branch)}`) || {};
     const paths = (cmp.files || []).map((f) => f.filename);
     try {
       const f = gh(`repos/${slug}/contents/docs/planos/${a.id}.md`, `ref=${a.branch}`);
@@ -331,7 +389,7 @@ function busyPaths(c, acts) {
       const scope = txt.split(/^## /m).find((s) => s.startsWith('Escopo')) || '';
       for (const m of scope.matchAll(/^- `?([^`\s]+)`?$/gm)) paths.push(m[1]);
     } catch { /* plano ainda não está na branch */ }
-    out.push({ who: `atividade ${a.id}`, id: a.id, paths: paths.filter((p) => !p.startsWith('docs/planos/')) });
+    out.push({ who: a.kind === 'pbi' ? `branch do PBI ${a.id}` : `atividade ${a.id}`, id: a.id, pbi: a.kind === 'pbi' ? a.id : null, paths: paths.filter((p) => !p.startsWith('docs/planos/')) });
   }
   return out;
 }
@@ -340,7 +398,7 @@ function readEstimates(file) {
   let est;
   try { est = JSON.parse(readFileSync(file, 'utf8')); } catch (e) { die(`estimativas ilegíveis: ${e.message}`); }
   if (!Array.isArray(est)) die('estimativas: um array de {id, paths, depends_on, risk}');
-  return est.map((e) => ({ id: String(e.id), title: e.title ? String(e.title) : '', body: e.body ? String(e.body) : '', paths: Array.isArray(e.paths) ? e.paths.map(String) : [], depends_on: (e.depends_on || []).map(String), risk: String(e.risk || '').toUpperCase() }));
+  return est.map((e) => ({ id: String(e.id), title: e.title ? String(e.title) : '', body: e.body ? String(e.body) : '', paths: Array.isArray(e.paths) ? e.paths.map(String) : [], depends_on: (e.depends_on || []).map(String), risk: String(e.risk || '').toUpperCase(), pbi: e.pbi ? String(e.pbi) : '' }));
 }
 
 function plan(c, file) {
@@ -349,10 +407,15 @@ function plan(c, file) {
   const busy = [...busyPaths(c, acts), ...localSessions().map((s) => ({ who: `sessão local ${s.branch}`, id: null, paths: s.paths }))];
   const open = new Set(acts.filter((a) => !['mesclado', 'fechado'].includes(a.status)).map((a) => a.id));
   const backlog = new Set(est.map((e) => e.id));
+  const items = c.source ? sourceItems(c) : [];
+  const pbiOfEst = (e) => e.pbi || items.find((i) => i.id === e.id)?.pbi || '';
+  const parents = new Set([...items.map((i) => i.pbi), ...est.map(pbiOfEst), ...acts.filter((a) => a.kind === 'pbi').map((a) => a.id)].filter(Boolean));
   const out = { paralelo: [], depois: [], precisa: [] };
   const chosen = [];
   for (const e of est) {
     if (!ID.test(e.id)) { out.precisa.push({ id: e.id, motivo: 'id fora do formato' }); continue; }
+    if (parents.has(e.id)) { out.depois.push({ id: e.id, motivo: 'PBI: entra pelas tasks dele' }); continue; }
+    const pbi = pbiOfEst(e);
     if (open.has(e.id)) { out.depois.push({ id: e.id, motivo: 'já tem atividade aberta' }); continue; }
     if (!e.paths.length) { out.precisa.push({ id: e.id, motivo: 'sem estimativa de caminhos' }); continue; }
     // com merge auto, CRITICA entra no lote; o merge exige a revisão crítica registrada
@@ -360,14 +423,34 @@ function plan(c, file) {
     const dep = e.depends_on.find((d) => open.has(d) || (backlog.has(d) && d !== e.id));
     if (dep) { out.depois.push({ id: e.id, motivo: `depende de ${dep}` }); continue; }
     const hit = (others) => { for (const o of others) for (const p of e.paths) for (const q of o.paths) if (overlap(p, q)) return { o, p, q }; return null; };
-    const b = hit(busy);
+    // a task não conflita com a branch do próprio PBI (ela nasce dela); com as outras tasks dele, sim
+    const b = hit(busy.filter((o) => !(pbi && o.pbi === pbi)));
     if (b) { out.depois.push({ id: e.id, motivo: `${b.p} sobrepõe ${b.q} da ${b.o.who}` }); continue; }
     const m = hit(chosen);
     if (m) { out.depois.push({ id: e.id, motivo: `${m.p} sobrepõe ${m.q} do item ${m.o.id}, que entra antes` }); continue; }
     chosen.push(e);
-    out.paralelo.push({ id: e.id, risk: e.risk || null, paths: e.paths });
+    out.paralelo.push({ id: e.id, risk: e.risk || null, paths: e.paths, ...(pbi ? { pbi } : {}) });
   }
   return out;
+}
+
+const remoteHeads = (pattern) => run('git', ['ls-remote', '--heads', 'origin', pattern]).split('\n').filter(Boolean)
+  .map((l) => l.split('\t')[1].replace('refs/heads/', ''));
+
+// Branch do PBI: a que já existe no remoto, ou uma nova a partir da base. O push sem força é a trava: duas tasks
+// iniciadas ao mesmo tempo ficam com a mesma branch.
+function ensurePbi(c, n, title) {
+  if (!ID.test(n)) throw new Fail(`PBI fora do formato: ${n}`, 2);
+  const have = remoteHeads(`${c.pbi_prefix}${n}/*`)[0];
+  if (have) return have;
+  const branch = `${c.pbi_prefix}${n}/${slugify(title || n)}`;
+  git('fetch', '-q', 'origin', c.base);
+  try { git('push', '-q', 'origin', `FETCH_HEAD:refs/heads/${branch}`); } catch (err) {
+    const other = remoteHeads(`${c.pbi_prefix}${n}/*`)[0];
+    if (other) return other;
+    throw err;
+  }
+  return branch;
 }
 
 function startItem(c, est, id, slug, sub = false) {
@@ -376,12 +459,16 @@ function startItem(c, est, id, slug, sub = false) {
   const e = est.find((x) => x.id === id);
   if (!e || !e.paths.length) throw new Fail(`item ${id} sem estimativa de caminhos`, 2);
   // Sem fila configurada (levantamento), o item vem da própria estimativa: título e descrição
-  const item = c.source ? sourceItems(c).find((i) => i.id === id) : (e.title ? { id, title: e.title, body: e.body } : null);
+  const items = c.source ? sourceItems(c) : [];
+  const item = c.source ? items.find((i) => i.id === id) : (e.title ? { id, title: e.title, body: e.body } : null);
   if (!item) throw new Fail(c.source ? `item ${id} não está na fila` : `item ${id} sem title na estimativa (sem fila configurada)`, 2);
   const branch = `${c.branch_prefix}${id}/${slug}`;
-  if (activities(c).some((a) => a.id === id && a.status !== 'fechado')) throw new Fail(`item ${id} já tem atividade aberta`, 4);
+  if (activities(c).some((a) => a.kind === 'item' && a.id === id && a.status !== 'fechado')) throw new Fail(`item ${id} já tem atividade aberta`, 4);
   const auto = c.merge === 'auto';
-  git('fetch', '-q', 'origin', c.base);
+  // task de PBI: nasce da branch do PBI (criada na primeira task) e o PR vai para ela
+  const pbi = item.pbi || e.pbi || '';
+  const prBase = pbi ? ensurePbi(c, pbi, items.find((i) => i.id === pbi)?.title || est.find((x) => x.id === pbi)?.title) : c.base;
+  git('fetch', '-q', 'origin', prBase);
   const wt = mkdtempSync(join(tmpdir(), 'fabrica-'));
   try {
     git('worktree', 'add', '-q', '-b', branch, wt, 'FETCH_HEAD');
@@ -394,12 +481,13 @@ function startItem(c, est, id, slug, sub = false) {
       `# ${id}: ${item.title}`, '',
       auto ? `Aprovado: ${today} pela fábrica automática ("merge": "auto" no .claude/fabrica.json), item do backlog sem pedido no chat`
         : `Aprovado: ${today} por ${who}, no chat da sessão (item do backlog aprovado pelo desenvolvedor)`,
-      item.url ? `Origem: ${item.url}` : `Origem: ${c.source ? `fila ${c.source.type}` : 'levantamento de pendências'}`, '',
+      item.url ? `Origem: ${item.url}` : `Origem: ${c.source ? `fila ${c.source.type}` : 'levantamento de pendências'}`,
+      ...(pbi ? [`PBI: ${pbi} (o PR desta task vai para ${prBase}, não para ${c.base})`] : []), '',
       '## Pedido', '', item.body.trim() || item.title, '',
       '## Escopo', '', `Estimado na análise do backlog; sair dele pede o desenvolvedor.`, '', ...e.paths.map((p) => `- \`${p}\``), '',
       '## Entrega', '',
-      auto ? `Push da branch ${branch} e PR rotulado com o nível de risco. Com CI verde, a revisão independente registrada no PR sem achado confirmado (e a revisão crítica, em CRITICA), a própria sessão faz o merge pelo backlog.mjs merge e repõe a fila.${close}`
-        : `Push da branch ${branch} e PR rotulado com o nível de risco, com CI verde e sem achado confirmado. O merge é do desenvolvedor.${close}`, '',
+      auto ? `Push da branch ${branch} e PR ${pbi ? `para ${prBase}, ` : ''}rotulado com o nível de risco. Com CI verde, a revisão independente registrada no PR sem achado confirmado (e a revisão crítica, em CRITICA), a própria sessão faz o merge pelo backlog.mjs merge e repõe a fila.${close}`
+        : `Push da branch ${branch} e PR ${pbi ? `para ${prBase}, ` : ''}rotulado com o nível de risco, com CI verde e sem achado confirmado. O merge é do desenvolvedor.${close}`, '',
     ].join('\n'));
     run('git', ['add', rel], { cwd: wt });
     run('git', ['commit', '-q', '-m', `docs(plano): ${id} aprovado para a fábrica`], { cwd: wt });
@@ -411,15 +499,16 @@ function startItem(c, est, id, slug, sub = false) {
     }
     const sha = run('git', ['rev-parse', '--short', 'HEAD'], { cwd: wt }).trim();
     const phash = run('git', ['hash-object', '--', rel], { cwd: wt }).trim();
-    const head = `Execute o plano aprovado em ${rel} (branch ${branch}, commit ${sha}, hash do plano ${phash}). Faça git fetch origin ${branch} e trabalhe nessa branch. A aprovação está no próprio plano: confira que git hash-object ${rel} dá exatamente ${phash} (senão recuse e devolva) e execute como plano aprovado na nuvem, sem perguntar de novo.`;
+    const para = pbi ? ` O PR vai para ${prBase} (base do PBI ${pbi}), não para ${c.base}.` : '';
+    const head = `Execute o plano aprovado em ${rel} (branch ${branch}, commit ${sha}, hash do plano ${phash}). Faça git fetch origin ${branch} e trabalhe nessa branch. A aprovação está no próprio plano: confira que git hash-object ${rel} dá exatamente ${phash} (senão recuse e devolva) e execute como plano aprovado na nuvem, sem perguntar de novo.${para}`;
     if (sub) {
       const msg = `Implemente o plano aprovado em ${rel} (branch ${branch}, commit ${sha}, hash do plano ${phash}) no worktree em que você está, que já tem essa branch. Confira que git hash-object ${rel} dá exatamente ${phash} (senão pare e devolva). Fique no escopo do plano, com testes, e rode os testes da área. Commite em Conventional Commits e faça push da branch (git push -u origin ${branch}). Não abra PR, não faça merge nem reponha a fila: a sessão que chamou você faz isso. Devolva, em poucas linhas: o que mudou, os testes rodados com o resultado e o commit da cabeça; ou o bloqueio na primeira linha.`;
-      return { branch, mensagem: msg };
+      return { branch, base: prBase, mensagem: msg };
     }
     const tail = auto
       ? ' Entregue por PR dessa branch; com o PR pronto, registre a revisão independente (backlog.mjs review), faça o merge (backlog.mjs merge) e reponha a fila (backlog.mjs refill), como a seção Sessão do item da fábrica descreve. Só encerre o turno depois do merge e da reposição, ou com o bloqueio na primeira linha da resposta.'
       : ' Entregue por PR dessa branch e só encerre o turno com o PR pronto (CI verde, sem achado confirmado) ou com o bloqueio na primeira linha da resposta. Nunca faça merge.';
-    return { branch, mensagem: head + tail };
+    return { branch, base: prBase, mensagem: head + tail };
   } finally {
     try { git('worktree', 'remove', '--force', wt); } catch { rmSync(wt, { recursive: true, force: true }); }
     try { git('branch', '-D', branch); } catch { /* a branch fica só no remoto */ }
@@ -477,9 +566,9 @@ function review(c, n, opts) {
 // <para> e o diff do item contra a base (desde o ponto em que cada um encontra a base) é o mesmo, pelo git patch-id,
 // que ignora números de linha. Mudança do próprio item, ou contexto de um trecho do item alterado pela base, muda o
 // patch-id e pede revisão nova. Qualquer falha (fetch, commit ausente) conta como não.
-function onlyBaseSince(c, ref, from, to) {
+function onlyBaseSince(baseRef, ref, from, to) {
   try {
-    git('fetch', '-q', 'origin', c.base);
+    git('fetch', '-q', 'origin', baseRef);
     const base = git('rev-parse', 'FETCH_HEAD');
     git('fetch', '-q', 'origin', ref);
     if (git('rev-parse', 'FETCH_HEAD') !== to) return false;
@@ -493,8 +582,31 @@ function onlyBaseSince(c, ref, from, to) {
   } catch { return false; }
 }
 
+// O PBI só tem os squash das tasks mescladas nele e merges da base? Então a revisão dele é a soma das revisões das
+// tasks. fora: commits do PBI que não são nem uma coisa nem outra; semRevisao: tasks mescladas sem registro da fábrica.
+function tasksCover(c, slug, login, ref, sha) {
+  const prs = (gh(`repos/${slug}/pulls`, 'state=closed', `base=${ref}`, 'per_page=100') || [])
+    .filter((p) => p.base?.ref === ref && p.merged_at && p.merge_commit_sha);
+  const squash = new Set(prs.map((p) => p.merge_commit_sha));
+  const fora = [];
+  try {
+    git('fetch', '-q', 'origin', c.base);
+    const base = git('rev-parse', 'FETCH_HEAD');
+    git('fetch', '-q', 'origin', ref);
+    if (git('rev-parse', 'FETCH_HEAD') !== sha) return { fora: [sha], semRevisao: [], prs: [] };
+    const anc = (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: project }).status === 0;
+    for (const line of git('rev-list', '--first-parent', '--parents', `${git('merge-base', base, sha)}..${sha}`).split('\n').filter(Boolean)) {
+      const [h, , p2] = line.split(' ');
+      if (!squash.has(h) && !(p2 && anc(p2, base))) fora.push(h);
+    }
+  } catch { return { fora: [sha], semRevisao: [], prs: [] }; }
+  const semRevisao = prs.filter((p) => !(gh(`repos/${slug}/issues/${p.number}/comments`, 'per_page=100') || [])
+    .some((m) => m.user?.login === login && MARK.exec(m.body || '')?.[2] === '0')).map((p) => p.number);
+  return { fora, semRevisao, prs: prs.map((p) => p.number) };
+}
+
 // Merge conferido: tudo precisa valer no commit que está na cabeça agora, e o merge vai preso a ele (sha=), para um
-// push no meio não entrar sem revisão.
+// push no meio não entrar sem revisão. Três tipos: item avulso (base), task (base é a branch do PBI) e PBI (base).
 function merge(c, n) {
   if (!/^\d+$/.test(n)) throw new Fail(`número de PR inválido: ${n}`, 2);
   if (c.merge !== 'auto') throw new Fail('merge manual: o merge é do desenvolvedor ("merge": "auto" no .claude/fabrica.json liga o automático)', 2);
@@ -504,14 +616,37 @@ function merge(c, n) {
   if (!pr || pr.state !== 'open') not('não está aberto');
   if (pr.draft) not('está em draft');
   const ref = pr.head?.ref || '';
-  if (!ref.startsWith(c.branch_prefix) || !ID.test(ref.slice(c.branch_prefix.length).split('/')[0])) not(`a branch ${ref} não é da fábrica`);
+  const kind = ref.startsWith(c.pbi_prefix) ? 'pbi' : ref.startsWith(c.branch_prefix) ? 'item' : null;
+  const id = kind ? ref.slice((kind === 'pbi' ? c.pbi_prefix : c.branch_prefix).length).split('/')[0] : '';
+  if (!kind || !ID.test(id)) not(`a branch ${ref} não é da fábrica`);
   if (pr.head?.repo?.full_name && pr.head.repo.full_name !== slug) not('a branch vem de um fork');
-  if (pr.base?.ref !== c.base) not(`a base é ${pr.base?.ref}, não ${c.base}`);
+  const baseRef = pr.base?.ref || '';
+  const pbiDaTask = kind === 'item' && baseRef.startsWith(c.pbi_prefix) ? baseRef.slice(c.pbi_prefix.length).split('/')[0] : '';
+  if (!pbiDaTask && baseRef !== c.base) not(`a base é ${baseRef}, não ${c.base}${kind === 'item' ? ' nem a branch de um PBI' : ''}`);
   const sha = pr.head.sha;
   if (pr.mergeable === null || pr.mergeable === undefined || pr.mergeable_state === 'unknown') not('o GitHub ainda calcula se dá merge; tente de novo em instantes');
-  if (pr.mergeable_state === 'behind') not(`atrás de ${c.base}: traga a base para a branch por merge e espere o CI (a revisão anterior vale se só a base entrar)`);
-  if (pr.mergeable === false || pr.mergeable_state === 'dirty') not(`conflito com ${c.base}: resolva na branch, espere o CI e registre a revisão de novo`);
+  if (pr.mergeable_state === 'behind' && !pbiDaTask) not(`atrás de ${baseRef}: traga a base para a branch por merge e espere o CI (a revisão anterior vale se só a base entrar)`);
+  if (pr.mergeable === false || pr.mergeable_state === 'dirty') not(`conflito com ${baseRef}: resolva na branch, espere o CI e registre a revisão de novo`);
   if (pr.mergeable_state === 'blocked') not('uma regra de proteção da branch bloqueia (revisão ou check obrigatório)');
+  if (kind === 'pbi') {
+    const t = pbiTasks(c, id, activities(c), c.source ? sourceItems(c) : []);
+    if (t.faltam.length) not(`task(s) do PBI ${id} ainda aberta(s): ${t.faltam.join(', ')}`);
+    if (!t.tarefas.length) not(`o PBI ${id} não tem task mesclada`);
+  }
+  if (pbiDaTask) {
+    // a task entra com a branch do PBI atualizada: senão a fábrica traz por merge (update-branch), nunca rebase
+    let atual = false;
+    try {
+      git('fetch', '-q', 'origin', baseRef);
+      const ph = git('rev-parse', 'FETCH_HEAD');
+      git('fetch', '-q', 'origin', ref);
+      atual = git('rev-parse', 'FETCH_HEAD') === sha && spawnSync('git', ['merge-base', '--is-ancestor', ph, sha], { cwd: project }).status === 0;
+    } catch { /* conta como desatualizada */ }
+    if (!atual) {
+      try { ghSend('PUT', `repos/${slug}/pulls/${n}/update-branch`, [`expected_head_sha=${sha}`]); } catch (e) { not(`a branch da task não tem ${baseRef} atualizada, e trazer por merge falhou (${e.message}): faça o merge na branch`); }
+      not(`a branch da task não tinha ${baseRef} atualizada: trazida agora por merge (update-branch); espere o CI e rode o merge de novo (a revisão vale se só a base entrar)`);
+    }
+  }
   const runs = gh(`repos/${slug}/commits/${sha}/check-runs`, 'per_page=100')?.check_runs || [];
   const st = gh(`repos/${slug}/commits/${sha}/status`) || {};
   if (!runs.length && !st.total_count) not('nenhum check de CI no commit');
@@ -525,19 +660,88 @@ function merge(c, n) {
   let revisao = `do commit ${sha.slice(0, 7)}`;
   if (!mark) {
     const prev = all.at(-1);
-    if (prev && onlyBaseSince(c, ref, prev[1], sha)) { mark = prev; revisao = `do commit ${prev[1].slice(0, 7)}, reaproveitada: até ${sha.slice(0, 7)} só a base entrou`; }
-    else not(`sem revisão registrada no commit ${sha.slice(0, 7)} (backlog.mjs review)${prev ? `; desde a revisão do commit ${prev[1].slice(0, 7)} o próprio item mudou` : ''}`);
+    if (prev && onlyBaseSince(baseRef, ref, prev[1], sha)) { mark = prev; revisao = `do commit ${prev[1].slice(0, 7)}, reaproveitada: até ${sha.slice(0, 7)} só a base entrou`; }
+    else if (kind === 'pbi') {
+      const cov = tasksCover(c, slug, login, ref, sha);
+      if (cov.fora.length) not(`sem revisão registrada no commit ${sha.slice(0, 7)}, e o PBI tem commit fora das tasks (${cov.fora.map((h) => h.slice(0, 7)).join(', ')}): revise esse trecho e registre (backlog.mjs review)`);
+      if (cov.semRevisao.length) not(`task(s) mesclada(s) sem revisão registrada da fábrica: PR ${cov.semRevisao.map((x) => `#${x}`).join(', ')}`);
+      revisao = `das tasks (PRs ${cov.prs.map((x) => `#${x}`).join(', ')}): o PBI só tem o squash delas e merges de ${c.base}`;
+    } else not(`sem revisão registrada no commit ${sha.slice(0, 7)} (backlog.mjs review)${prev ? `; desde a revisão do commit ${prev[1].slice(0, 7)} o próprio item mudou` : ''}`);
   }
-  if (Number(mark[2]) !== 0) not(`${mark[2]} achado(s) confirmado(s) na revisão`);
   const labels = (pr.labels || []).map((l) => /^risco:(\w+)$/i.exec(l.name || '')?.[1]?.toUpperCase()).filter(Boolean);
-  if ([...labels, mark[3]].includes('CRITICA') && !mark[4]) not('risco CRITICA sem a revisão crítica registrada (review --critica)');
+  const critica = [...labels, mark?.[3]].includes('CRITICA');
+  if (mark) {
+    if (Number(mark[2]) !== 0) not(`${mark[2]} achado(s) confirmado(s) na revisão`);
+    if (critica && !mark[4]) not('risco CRITICA sem a revisão crítica registrada (review --critica)');
+  }
+  // CI completo: o PBI (vai para a base) e a task CRITICA; o projeto marca o job completo pelo nome do check
+  if ((kind === 'pbi' || (pbiDaTask && critica)) && !runs.some((r) => r.name === c.ci_completo && r.conclusion === 'success')) {
+    not(`sem o CI completo verde no commit (check "${c.ci_completo}"${kind === 'pbi' ? '' : ', exigido em task CRITICA'}): o workflow do projeto roda o completo em PR para ${c.base} e em PR com rótulo risco:CRITICA`);
+  }
   ghSend('PUT', `repos/${slug}/pulls/${n}/merge`, [`sha=${sha}`, 'merge_method=squash']);
-  const id = ref.slice(c.branch_prefix.length).split('/')[0];
   let branch;
   try { ghSend('DELETE', `repos/${slug}/git/refs/heads/${ref.split('/').map(enc).join('/')}`); branch = `branch ${ref} apagada`; } catch (e) { branch = `branch ${ref} não foi apagada (${e.message})`; }
   let fonte;
-  try { fonte = closeItem(c, id, pr.html_url); } catch (e) { fonte = `item ${id} não foi fechado na fonte (${e.message}); feche à mão`; }
-  return { mesclado: Number(n), sha, item: id, revisao, branch, fonte };
+  if (kind === 'pbi' && c.source?.type === 'file') fonte = `PBI ${id}: marque [x] em ${c.source.path}`;
+  else try { fonte = closeItem(c, id, pr.html_url); } catch (e) { fonte = `item ${id} não foi fechado na fonte (${e.message}); feche à mão`; }
+  const out = { mesclado: Number(n), sha, [kind === 'pbi' ? 'pbi' : 'item']: id, revisao, branch, fonte };
+  if (pbiDaTask) {
+    try {
+      const faltam = pbiTasks(c, pbiDaTask, activities(c), c.source ? sourceItems(c) : []).faltam.filter((x) => x !== id);
+      out.pbi = { id: pbiDaTask, faltam, proximo: faltam.length ? `tasks abertas: ${faltam.join(', ')}` : `todas as tasks mescladas: backlog.mjs pbi ${pbiDaTask}` };
+    } catch (e) { out.pbi = { id: pbiDaTask, proximo: `estado das tasks ilegível (${e.message})` }; }
+  }
+  return out;
+}
+
+// Fecha o PBI: com todas as tasks mescladas na branch dele, traz a base por merge (sem rebase nem force push) e abre o
+// PR para a base, com as tasks e o maior risco entre elas. Com o PR já aberto, devolve ele.
+function closePbi(c, n) {
+  if (!ID.test(n)) throw new Fail(`PBI fora do formato: ${n}`, 2);
+  const slug = repoSlug();
+  const acts = activities(c);
+  const items = c.source ? sourceItems(c) : [];
+  const t = pbiTasks(c, n, acts, items);
+  if (!t.branch) throw new Fail(`PBI ${n} sem branch ${c.pbi_prefix}${n}/* (nenhuma task iniciada)`, 2);
+  const nao = (why) => { throw new Fail(`PBI ${n} não está pronto para fechar: ${why}`, 5); };
+  if (t.faltam.length) nao(`task(s) aberta(s): ${t.faltam.join(', ')}`);
+  const feitas = t.tarefas.filter((x) => x.estado === 'mesclado');
+  if (!feitas.length) nao('nenhuma task mesclada');
+  const aberto = acts.find((a) => a.kind === 'pbi' && a.id === n && a.pr && !['mesclado', 'fechado'].includes(a.status));
+  if (aberto) return { pr: aberto.pr.number, url: aberto.pr.url, branch: t.branch, ja_aberto: true };
+  git('fetch', '-q', 'origin', c.base);
+  const baseHead = git('rev-parse', 'FETCH_HEAD');
+  git('fetch', '-q', 'origin', t.branch);
+  const wt = mkdtempSync(join(tmpdir(), 'fabrica-pbi-'));
+  let trouxe = false;
+  try {
+    git('worktree', 'add', '-q', '--detach', wt, 'FETCH_HEAD');
+    if (spawnSync('git', ['merge-base', '--is-ancestor', baseHead, 'HEAD'], { cwd: wt }).status !== 0) {
+      const m = spawnSync('git', ['merge', '--no-edit', '-q', '-m', `Merge ${c.base} into ${t.branch}`, baseHead], { cwd: wt, encoding: 'utf8' });
+      if (m.status !== 0) { spawnSync('git', ['merge', '--abort'], { cwd: wt }); nao(`conflito ao trazer ${c.base} para ${t.branch}: resolva por merge na branch do PBI`); }
+      run('git', ['push', '-q', 'origin', `HEAD:refs/heads/${t.branch}`], { cwd: wt, timeout: 60000 });
+      trouxe = true;
+    }
+  } finally {
+    try { git('worktree', 'remove', '--force', wt); } catch { rmSync(wt, { recursive: true, force: true }); }
+  }
+  const login = gh('user')?.login;
+  let risco = 'TRIVIAL';
+  for (const f of feitas) {
+    if (!f.pr) continue;
+    for (const m of gh(`repos/${slug}/issues/${f.pr.number}/comments`, 'per_page=100') || []) {
+      const k = m.user?.login === login && MARK.exec(m.body || '');
+      if (k && LEVELS.indexOf(k[3]) > LEVELS.indexOf(risco)) risco = k[3];
+    }
+  }
+  const title = items.find((i) => i.id === n)?.title || t.branch.split('/').pop();
+  const body = [`PBI ${n}: ${title}. Entra na ${c.base} pelo CI completo, com as tasks abaixo já mescladas na ${t.branch}.`, '',
+    '## Tasks', '', ...feitas.map((f) => `- ${f.id}: ${f.title || '(sem título)'}${f.pr ? ` (${f.pr.url})` : ''}`), '',
+    `Risco: ${risco}, o maior entre as tasks.`].join('\n');
+  const novo = ghSend('POST', `repos/${slug}/pulls`, [`title=PBI ${n}: ${title}`, `head=${t.branch}`, `base=${c.base}`, `body=${body}`]);
+  if (!novo?.number) throw new Fail('o GitHub não devolveu o número do PR do PBI', 3);
+  ghSend('POST', `repos/${slug}/issues/${novo.number}/labels`, [`labels[]=risco:${risco}`]);
+  return { pr: novo.number, url: novo.html_url, branch: t.branch, risco, tarefas: feitas.map((f) => f.id), base_trazida: trouxe };
 }
 
 const sleep = (sec) => { if (sec > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, sec * 1000); };
@@ -579,17 +783,29 @@ function ci(c, n, { esperar = 0, intervalo = 60 } = {}) {
 // Tabela por PR aberto da fábrica: cada check, o que falta e o que é do desenvolvedor.
 function status(c) {
   const slug = repoSlug();
-  const open = activities(c).filter((a) => !['mesclado', 'fechado'].includes(a.status));
+  const acts = activities(c);
+  const open = acts.filter((a) => !['mesclado', 'fechado'].includes(a.status));
+  let items = null;
   const sinal = (e) => (e === 'rodando' ? '…' : OK.includes(e) ? '✓' : '✗');
   const linhas = ['| Item | PR | Checks | Falta | Seu |', '|---|---|---|---|---|'];
   for (const a of open) {
+    if (!a.pr && a.kind === 'pbi') {
+      let falta;
+      try {
+        items ??= c.source ? sourceItems(c) : [];
+        const t = pbiTasks(c, a.id, acts, items);
+        falta = t.faltam.length ? `tasks: ${t.faltam.join(', ')}` : `abrir o PR do PBI (backlog.mjs pbi ${a.id})`;
+      } catch (e) { falta = `conferir (${e.message})`; }
+      linhas.push(`| ${a.id} (PBI) | sem PR (${a.branch}) | — | ${falta} | nada |`);
+      continue;
+    }
     if (!a.pr) { linhas.push(`| ${a.id} | sem PR (${a.branch}) | — | implementação | nada |`); continue; }
     let r;
     try { r = ci(c, String(a.pr.number)); } catch (e) { linhas.push(`| ${a.id} | #${a.pr.number} | CI ilegível (${e.message}) | conferir | nada |`); continue; }
     const checks = r.checks.map((x) => `${x.nome} ${sinal(x.estado)}`).join(', ') || 'nenhum ainda';
     const falta = r.estado === 'vermelho' ? `corrigir: ${r.falhas.join(', ')}` : r.estado === 'rodando' ? 'CI rodando' : c.merge === 'auto' ? 'revisão registrada e merge da fábrica' : 'nada da fábrica';
     const seu = r.estado === 'verde' && c.merge !== 'auto' ? 'merge' : 'nada';
-    linhas.push(`| ${a.id} | #${a.pr.number} | ${checks} | ${falta} | ${seu} |`);
+    linhas.push(`| ${a.id}${a.kind === 'pbi' ? ' (PBI)' : ''} | #${a.pr.number} | ${checks} | ${falta} | ${seu} |`);
   }
   return open.length ? linhas.join('\n') : 'Fábrica: nenhuma atividade aberta.';
 }
@@ -654,9 +870,13 @@ switch (cmd) {
     process.exit(r.estado === 'verde' ? 0 : r.estado === 'vermelho' ? 6 : 7);
   }
   case 'status': console.log(guard(() => status(c))); break;
+  case 'pbi':
+    if (args.length !== 1) die('uso: backlog.mjs pbi <n>');
+    json(guard(() => closePbi(c, args[0])));
+    break;
   case 'merge':
     if (args.length !== 1) die('uso: backlog.mjs merge <pr>');
     json(guard(() => merge(c, args[0])));
     break;
-  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> [--subagente] | refill <estimativas.json> [--subagentes] | review <pr> --confirmados <n> --risco <nível> [--critica] | merge <pr> | ci <pr> [--esperar <s>] [--intervalo <s>] | status');
+  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> [--subagente] | refill <estimativas.json> [--subagentes] | review <pr> --confirmados <n> --risco <nível> [--critica] | merge <pr> | ci <pr> [--esperar <s>] [--intervalo <s>] | status | pbi <n>');
 }
