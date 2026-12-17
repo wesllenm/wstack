@@ -2,7 +2,7 @@
 
 Com `.claude/fabrica.json` no projeto, cada sessão nova começa pelo estado das atividades (linhas `Fábrica:` do SessionStart). A meta é `threshold` atividades em execução (padrão 3). Dois modos, pela chave `merge`:
 - `"manual"` (padrão): abaixo da meta, o `lead` analisa o backlog e sugere o que pode rodar em paralelo; o desenvolvedor aprova os itens; cada item aprovado vira uma sessão na nuvem que entrega um PR, e o merge é do desenvolvedor.
-- `"auto"`: a fábrica é contínua. Abaixo da meta, o `lead` repõe sem perguntar (Reposição); cada sessão de item entrega o PR, registra a revisão independente, faz o squash merge pelo `backlog.mjs merge` (que apaga a branch e fecha o item na fonte) e repõe a fila; um pulso de hora em hora cobre a sessão que caiu. O `.claude/fabrica.json` é caminho protegido: ligar o modo automático é decisão do desenvolvedor.
+- `"auto"`: a fábrica é contínua. Abaixo da meta, o `lead` repõe sem perguntar (Reposição); cada item é executado numa sessão própria, quando esta sessão consegue abrir uma, ou por um subagente desta sessão (Execução por subagente). Quem conduz o item entrega o PR, registra a revisão independente, faz o squash merge pelo `backlog.mjs merge` (que apaga a branch e fecha o item na fonte) e repõe a fila; um pulso de hora em hora cobre a sessão que caiu. O `.claude/fabrica.json` é caminho protegido: ligar o modo automático é decisão do desenvolvedor.
 
 Fora do `backlog.mjs merge`, nada da fábrica mescla, aprova PR ou liga auto-merge.
 
@@ -41,10 +41,37 @@ Sem `merge` no arquivo, perguntar uma vez se o merge é automático e gravar a r
 
 Com `"merge": "auto"`, no lugar da Análise e sugestão, sem perguntar e sem esperar resposta:
 1. `backlog.mjs list` e as estimativas como no passo 2 da Análise, gravadas na pasta temporária.
-2. `node <plugin>/scripts/backlog.mjs refill <estimativas.json>`: conta o que está em execução (PR pronto para merge ocupa vaga), inicia os primeiros itens do lote paralelo até a meta, com a branch e o plano de cada um, e devolve `iniciados` (com a `mensagem` de cada sessão) e `fora` (com o motivo). CRITICA entra no lote; o merge dela exige a revisão crítica. A branch é a trava: item que outra sessão iniciou ao mesmo tempo sai em `fora`.
-3. Abrir uma sessão por item iniciado, como no passo 2 de Itens aprovados.
-4. Item em `fora` com motivo que só o desenvolvedor resolve (sem estimativa de caminhos, id fora do formato): uma linha por `PushNotification`, uma vez por item.
-5. Na nuvem, garantir o pulso (abaixo).
+2. Escolher o meio, sem perguntar: com ferramenta para abrir sessão nesta sessão (tarefa agendada que cria sessão nova, ou `claude --cloud` no terminal), sessão por item; sem ela (é o caso de uma sessão na nuvem sem a ferramenta), subagente por item.
+3. `node <plugin>/scripts/backlog.mjs refill <estimativas.json>`, com `--subagentes` no segundo caso: conta o que está em execução (PR pronto para merge ocupa vaga), inicia os primeiros itens do lote paralelo até a meta, com a branch e o plano de cada um, e devolve `iniciados` (com a `mensagem` de cada um) e `fora` (com o motivo). Com `--subagentes`, a meta é o menor entre `threshold` e `subagentes` do `.claude/fabrica.json` (padrão 2), e a mensagem é a do subagente. CRITICA entra no lote; o merge dela exige a revisão crítica. A branch é a trava: item que outra sessão iniciou ao mesmo tempo sai em `fora`.
+4. Sessão por item: abrir uma por item iniciado, como no passo 2 de Itens aprovados. Subagente por item: seguir Execução por subagente.
+5. Item em `fora` com motivo que só o desenvolvedor resolve (sem estimativa de caminhos, id fora do formato): uma linha por `PushNotification`, uma vez por item.
+6. Na nuvem, garantir o pulso (abaixo).
+
+## Execução por subagente
+
+Sem ferramenta para abrir sessão, esta sessão conduz cada item iniciado até o merge, sem pedir permissão nem confirmação para nenhum passo abaixo:
+1. Worktree próprio por item, na branch dele: `git fetch origin <branch>` e `git worktree add <pasta temporária>/fabrica-<id> -B <branch> FETCH_HEAD`.
+2. Um `implementer` em segundo plano por item, com a `mensagem` do refill, exata, e o caminho do worktree como pasta de trabalho. Ele implementa, testa, commita e faz push; não abre PR.
+3. Quando ele volta: as lentes e o `review-verifier` sobre o diff da branch contra a base, em subagentes que não carregam o contexto da implementação (`revisao.md`), e o `review-critical` em CRITICA; achado confirmado se corrige no worktree, com push. Depois o PR da branch, rotulado com o nível de risco, pela API REST.
+4. CI: `backlog.mjs ci <pr> --esperar 1500` em segundo plano, uma espera por PR. Saída 7 (ainda rodando no fim da espera, por exemplo com o runner ocupado e o PR na fila) é normal: começar outra espera igual, sem avisar ninguém. O próprio `ci` reexecuta uma vez o job do GitHub Actions cancelado ou estourado. Saída 6 é falha: Falha de CI, abaixo. Saída 0: seguir.
+5. `backlog.mjs review <pr> --confirmados <n> --risco <nível>` e `backlog.mjs merge <pr>`, como nos passos 3 a 5 da Sessão do item. Atrás da base: trazer a base, push e voltar ao passo 4; se só a base entrou desde a revisão, o `merge` aceita a revisão anterior (o diff do item contra a base é o mesmo pelo `git patch-id`) e diz isso em `revisao`; mudança do próprio item pede revisão nova.
+6. Depois do merge: remover o worktree, reposição (com `--subagentes`) e o aviso ao desenvolvedor (Relatório).
+
+Itens independentes andam em paralelo: enquanto um espera o CI, outro é implementado ou revisado.
+
+### Falha de CI
+
+Diagnosticar antes de chamar alguém, lendo o log do job (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`):
+- Job cancelado por tempo ou por o runner parar: o `ci` já reexecutou uma vez; cancelado de novo é falha de ambiente, que vai para o desenvolvedor (abaixo).
+- Teste que falha por instabilidade ou ambiente (teste de tempo sob carga, limite de pulls do Docker Hub, corrida já descrita nos gotchas): reexecutar uma vez (`gh api -X POST repos/<owner>/<repo>/actions/runs/<run>/rerun-failed-jobs`). Se repetir, corrigir o teste num commit próprio, sem pular nem desligar, com a prova de que ele ainda pega o defeito original (o teste corrigido falha com o defeito reintroduzido).
+- Regressão da mudança: corrigir no worktree do item, revisar de novo (passo 3) e enviar.
+- Falha que vem da base (o mesmo teste falha na base, e outro PR o corrige): esperar esse PR entrar, trazer a base para a branch sem o desenvolvedor pedir e voltar ao passo 4.
+
+### Relatório
+
+O desenvolvedor só é chamado para o que exige uma pessoa: apagar a branch remota quando o `merge` diz que não conseguiu (o proxy da nuvem recusa `DELETE` de ref), registrar runner ou criar segredo, merge de PR que não é da fábrica e decisão de produto. Sem pergunta no meio do ciclo.
+
+Aviso por `PushNotification`, uma linha, quando um PR da fábrica fica pronto para o merge de uma pessoa (modo manual), quando um item é mesclado e quando algo da lista acima precisa dele. Fora disso, não interromper. Pedido de andamento ("como está?") responde com `backlog.mjs status`: uma tabela por PR com cada check, o que falta e o que é do desenvolvedor (normalmente nada).
 
 ## Pulso
 

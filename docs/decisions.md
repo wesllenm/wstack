@@ -1667,3 +1667,27 @@ bloqueada pelo `Stop`, nas três tentativas, por duas causas:
 
 A rodada custou US$ 1,29 nominais. As seis tarefas de código não foram medidas de novo na 0.0.70, para poupar a cota
 da conta. O caminho delas (lembrete depois do `git commit`) não mudou.
+
+## 2026-12-17: fábrica por subagentes quando a sessão não abre outra sessão
+
+**Decisão:** sem ferramenta para abrir sessão (tarefa agendada ou `claude --cloud`), a reposição roda
+`backlog.mjs refill --subagentes`, e cada item vira um subagente `implementer` em segundo plano, num worktree da branch
+do item. A sessão da `lead` conduz o resto de cada item: lentes e verificador, PR, espera do CI, `review`, `merge` e a
+reposição seguinte. O número de itens por vez vem de `subagentes` no `.claude/fabrica.json` (padrão 2), limitado pelo
+`threshold`. Entram também:
+- `backlog.mjs ci <pr> --esperar <s>`: espera o CI do commit da cabeça, reexecuta uma vez o job cancelado do GitHub
+  Actions e sai com 0 (verde), 6 (vermelho) ou 7 (ainda rodando: a sessão abre outra espera, sem avisar);
+- `backlog.mjs status`: tabela por PR com checks, o que falta e o que cabe ao desenvolvedor;
+- `merge` com revisão de commit anterior: vale se esse commit é ancestral da cabeça e o diff do item contra a base tem
+  o mesmo `git patch-id --stable`, ou seja, só a base entrou. Mudança do próprio item pede `review` de novo.
+
+**Por quê:** a fábrica dependia de abrir uma sessão na nuvem por item, e há ambientes (Projects, sessão sem tarefa
+agendada) em que a sessão não tem essa ferramenta; ali a fila parava. Trazer a base para a branch depois da revisão
+exigia revisar de novo um diff que não mudou.
+
+**Alternativas descartadas:** rodar os itens em série na própria sessão (perde o paralelo e enche o contexto);
+aproveitar a revisão em qualquer commit novo sem conferir o diff (a correção do item passaria sem revisão).
+
+**Limites:** o caminho por subagente é texto da skill (`reference/fabrica.md`), não garantido por hook; reexecução só
+em job do GitHub Actions; o desenvolvedor continua necessário para apagar branch remota quando o proxy recusa DELETE,
+registrar runner ou segredo, mesclar PR fora da fábrica e decidir produto.
