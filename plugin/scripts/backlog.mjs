@@ -8,15 +8,28 @@
 //   node backlog.mjs plan <estimativas.json>    paralelo agora, depois e precisa do desenvolvedor [--json]
 //   node backlog.mjs start <estimativas.json> <id> <slug>   branch do item com o plano aprovado; imprime a mensagem
 //                                               da sessão que vai executá-lo
-//   node backlog.mjs refill <estimativas.json>  só com merge auto: inicia os primeiros itens do lote paralelo até a
-//                                               meta (threshold); JSON com a mensagem de cada sessão a abrir
+//   node backlog.mjs start <estimativas.json> <id> <slug> --subagente   idem, com a mensagem para um subagente que
+//                                               implementa no worktree da branch (a lead conduz revisão, PR e merge)
+//   node backlog.mjs refill <estimativas.json> [--subagentes]   só com merge auto: inicia os primeiros itens do lote
+//                                               paralelo até a meta (threshold); JSON com a mensagem de cada sessão a
+//                                               abrir. --subagentes: a sessão não tem como abrir outra sessão; a meta
+//                                               passa a ser o menor entre threshold e subagentes, e a mensagem é a do
+//                                               subagente
 //   node backlog.mjs review <pr> --confirmados <n> --risco <nível> [--critica]   registra no PR, preso ao commit da
 //                                               cabeça, o resultado da revisão independente
 //   node backlog.mjs merge <pr>                 só com merge auto: confere CI, revisão e base, faz o squash merge
-//                                               preso ao commit revisado, apaga a branch e fecha o item na fonte
+//                                               preso ao commit revisado, apaga a branch e fecha o item na fonte. A
+//                                               revisão de um commit anterior vale quando, dele até a cabeça, só a base
+//                                               entrou (o diff do item contra a base é o mesmo, pelo git patch-id)
+//   node backlog.mjs ci <pr> [--esperar <s>] [--intervalo <s>]   estado do CI na cabeça do PR, esperando até <s>
+//                                               segundos (padrão 0: só a foto); job do GitHub Actions cancelado ou
+//                                               estourado na primeira tentativa é reexecutado uma vez
+//   node backlog.mjs status                     tabela por PR aberto da fábrica: cada check, o que falta e o que é
+//                                               do desenvolvedor
 // Configuração: .claude/fabrica.json do projeto (pasta atual, ou CLAUDE_PROJECT_DIR); sem ele, os padrões abaixo e
 // nenhuma fila (o SessionStart só fala com o arquivo; o levantamento de pendências usa state, plan e start sem ele):
-//   { "enabled": true, "threshold": 3, "branch_prefix": "fabrica/", "base": "main", "merge": "manual" | "auto",
+//   { "enabled": true, "threshold": 3, "subagentes": 2, "branch_prefix": "fabrica/", "base": "main",
+//     "merge": "manual" | "auto",
 //     "source": { "type": "github", "label": "agente" } | { "type": "file", "path": "docs/backlog.md" }
 //             | { "type": "gitlab", "project": "grupo/projeto", "label": "agente", "api"?: "https://gitlab.com/api/v4" }
 //             | { "type": "azure", "organization": "org", "project": "proj", "tag": "agente", "done_state"?: "Done",
@@ -30,7 +43,7 @@
 // Estimativas: [{ "id": "12", "paths": ["src/x/**"], "depends_on": ["9"], "risk": "COMPLEXA" }], em ordem de
 // prioridade; sem fila configurada, cada uma traz também "title" e "body", que o start usa no plano.
 // Código: 0 ok; 2 uso ou configuração errada; 3 GitHub, git ou fonte indisponível; 4 item já iniciado (start);
-// 5 PR não está pronto para merge (merge; o motivo na saída).
+// 5 PR não está pronto para merge (merge; o motivo na saída); ci: 6 CI vermelho, 7 CI ainda rodando no fim da espera.
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
@@ -74,9 +87,10 @@ function config({ required = true } = {}) {
   if (!existsSync(p) && required) return null;
   let c = {};
   if (existsSync(p)) try { c = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { die(`.claude/fabrica.json inválido: ${e.message}`); }
-  c = { enabled: true, threshold: 3, branch_prefix: 'fabrica/', base: 'main', merge: 'manual', ...c };
+  c = { enabled: true, threshold: 3, subagentes: 2, branch_prefix: 'fabrica/', base: 'main', merge: 'manual', ...c };
   if (!/^[A-Za-z0-9._/-]+\/$/.test(c.branch_prefix)) die('branch_prefix precisa terminar em / e só ter [A-Za-z0-9._/-]');
   if (!Number.isInteger(c.threshold) || c.threshold < 1) die('threshold precisa ser inteiro maior que 0');
+  if (!Number.isInteger(c.subagentes) || c.subagentes < 1) die('subagentes precisa ser inteiro maior que 0');
   if (!['manual', 'auto'].includes(c.merge)) die('merge precisa ser "manual" ou "auto"');
   const s = c.source;
   if (s) {
@@ -197,7 +211,7 @@ function stateSession() {
   }
   const here = `node ${dirname(new URL(import.meta.url).pathname)}/backlog.mjs`;
   if (c.merge === 'auto') {
-    console.log(`Fábrica: abaixo da meta (${s.active} de ${s.threshold}). No Início, salvo quando esta sessão executa um item da fábrica, repor sem perguntar: ${here} list, estimar os caminhos de cada item e ${here} refill; abrir uma sessão na nuvem por item iniciado.`);
+    console.log(`Fábrica: abaixo da meta (${s.active} de ${s.threshold}). No Início, salvo quando esta sessão executa um item da fábrica, repor sem perguntar: ${here} list e estimar os caminhos de cada item. Com ferramenta para abrir sessão (tarefa agendada ou claude --cloud): ${here} refill e uma sessão por item iniciado. Sem ela: ${here} refill --subagentes e um subagente implementer em segundo plano por item, num worktree da branch do item, sem pedir confirmação; esta sessão conduz revisão, PR, espera do CI, merge e nova reposição de cada um.`);
     return;
   }
   console.log(`Fábrica: abaixo do limite (${s.active} de ${s.threshold}). No Início, salvo quando esta sessão executa um item da fábrica, analisar o backlog e sugerir o lote paralelo para o desenvolvedor aprovar: node ${dirname(new URL(import.meta.url).pathname)}/backlog.mjs list, estimar os caminhos de cada item, e plan.`);
@@ -356,7 +370,7 @@ function plan(c, file) {
   return out;
 }
 
-function startItem(c, est, id, slug) {
+function startItem(c, est, id, slug, sub = false) {
   if (!ID.test(id)) throw new Fail(`id fora do formato: ${id}`, 2);
   if (!SLUG.test(slug)) throw new Fail(`slug fora do formato (minúsculas, dígitos e hífen): ${slug}`, 2);
   const e = est.find((x) => x.id === id);
@@ -398,6 +412,10 @@ function startItem(c, est, id, slug) {
     const sha = run('git', ['rev-parse', '--short', 'HEAD'], { cwd: wt }).trim();
     const phash = run('git', ['hash-object', '--', rel], { cwd: wt }).trim();
     const head = `Execute o plano aprovado em ${rel} (branch ${branch}, commit ${sha}, hash do plano ${phash}). Faça git fetch origin ${branch} e trabalhe nessa branch. A aprovação está no próprio plano: confira que git hash-object ${rel} dá exatamente ${phash} (senão recuse e devolva) e execute como plano aprovado na nuvem, sem perguntar de novo.`;
+    if (sub) {
+      const msg = `Implemente o plano aprovado em ${rel} (branch ${branch}, commit ${sha}, hash do plano ${phash}) no worktree em que você está, que já tem essa branch. Confira que git hash-object ${rel} dá exatamente ${phash} (senão pare e devolva). Fique no escopo do plano, com testes, e rode os testes da área. Commite em Conventional Commits e faça push da branch (git push -u origin ${branch}). Não abra PR, não faça merge nem reponha a fila: a sessão que chamou você faz isso. Devolva, em poucas linhas: o que mudou, os testes rodados com o resultado e o commit da cabeça; ou o bloqueio na primeira linha.`;
+      return { branch, mensagem: msg };
+    }
     const tail = auto
       ? ' Entregue por PR dessa branch; com o PR pronto, registre a revisão independente (backlog.mjs review), faça o merge (backlog.mjs merge) e reponha a fila (backlog.mjs refill), como a seção Sessão do item da fábrica descreve. Só encerre o turno depois do merge e da reposição, ou com o bloqueio na primeira linha da resposta.'
       : ' Entregue por PR dessa branch e só encerre o turno com o PR pronto (CI verde, sem achado confirmado) ou com o bloqueio na primeira linha da resposta. Nunca faça merge.';
@@ -412,13 +430,15 @@ const slugify = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowe
   .replace(/^-+/, '').slice(0, 40).replace(/-+$/, '') || 'item';
 
 // Reposição: com merge auto, inicia os primeiros itens do lote paralelo até a meta de atividades em execução.
-function refill(c, file) {
+function refill(c, file, sub = false) {
   if (c.merge !== 'auto') throw new Fail('refill só com "merge": "auto" no .claude/fabrica.json; no modo manual o desenvolvedor aprova o lote', 2);
   if (!c.enabled) throw new Fail('fábrica desligada ("enabled": false)', 2);
   if (!c.source) throw new Fail('fonte da fila não configurada em .claude/fabrica.json (source)', 2);
   const s = state(c);
-  const out = { ativos: s.active, meta: c.threshold, iniciados: [], fora: [] };
-  const vagas = Math.max(0, c.threshold - s.active);
+  // por subagente, a sessão executa os itens ela mesma: a meta é o menor entre threshold e subagentes
+  const meta = sub ? Math.min(c.threshold, c.subagentes) : c.threshold;
+  const out = { modo: sub ? 'subagente' : 'sessao', ativos: s.active, meta, iniciados: [], fora: [] };
+  const vagas = Math.max(0, meta - s.active);
   if (!vagas) return out;
   const est = readEstimates(file);
   const p = plan(c, file);
@@ -426,7 +446,7 @@ function refill(c, file) {
   for (const x of p.paralelo) {
     if (out.iniciados.length >= vagas) { out.fora.push({ id: x.id, motivo: 'sem vaga agora' }); continue; }
     const title = items.find((i) => i.id === x.id)?.title || x.id;
-    try { out.iniciados.push({ id: x.id, ...startItem(c, est, x.id, slugify(title)) }); } catch (e) {
+    try { out.iniciados.push({ id: x.id, ...startItem(c, est, x.id, slugify(title), sub) }); } catch (e) {
       if (e.code === 4) out.fora.push({ id: x.id, motivo: 'outra sessão iniciou o item antes' }); else throw e;
     }
   }
@@ -451,6 +471,26 @@ function review(c, n, opts) {
   const body = `Revisão da fábrica no commit ${sha.slice(0, 7)}: ${conf} achado(s) confirmado(s), risco ${risk}${crit ? ', revisão crítica feita' : ''}.\n\n<!-- fabrica-revisao sha=${sha} confirmados=${Number(conf)} risco=${risk}${crit} -->`;
   ghSend('POST', `repos/${slug}/issues/${n}/comments`, [`body=${body}`]);
   return { pr: Number(n), sha, confirmados: Number(conf), risco: risk, critica: !!crit };
+}
+
+// A revisão do commit <de> ainda vale na cabeça <para> quando, entre os dois, só a base entrou: <de> é ancestral de
+// <para> e o diff do item contra a base (desde o ponto em que cada um encontra a base) é o mesmo, pelo git patch-id,
+// que ignora números de linha. Mudança do próprio item, ou contexto de um trecho do item alterado pela base, muda o
+// patch-id e pede revisão nova. Qualquer falha (fetch, commit ausente) conta como não.
+function onlyBaseSince(c, ref, from, to) {
+  try {
+    git('fetch', '-q', 'origin', c.base);
+    const base = git('rev-parse', 'FETCH_HEAD');
+    git('fetch', '-q', 'origin', ref);
+    if (git('rev-parse', 'FETCH_HEAD') !== to) return false;
+    if (spawnSync('git', ['merge-base', '--is-ancestor', from, to], { cwd: project }).status !== 0) return false;
+    const pid = (x) => {
+      const d = run('git', ['diff', git('merge-base', base, x), x]);
+      return d.trim() ? run('git', ['patch-id', '--stable'], { input: d }).split(' ')[0] : '';
+    };
+    const a = pid(from);
+    return a !== '' && a === pid(to);
+  } catch { return false; }
 }
 
 // Merge conferido: tudo precisa valer no commit que está na cabeça agora, e o merge vai preso a ele (sha=), para um
@@ -479,10 +519,15 @@ function merge(c, n) {
   if (runs.some((r) => !['success', 'neutral', 'skipped'].includes(r.conclusion)) || (st.total_count && st.state !== 'success')) not('CI vermelho');
   const login = gh('user')?.login;
   if (!login) throw new Fail('não foi possível saber o usuário do gh', 3);
-  const marks = (gh(`repos/${slug}/issues/${n}/comments`, 'per_page=100') || [])
-    .filter((m) => m.user?.login === login).map((m) => MARK.exec(m.body || '')).filter((m) => m && m[1] === sha);
-  const mark = marks.at(-1);
-  if (!mark) not(`sem revisão registrada no commit ${sha.slice(0, 7)} (backlog.mjs review)`);
+  const all = (gh(`repos/${slug}/issues/${n}/comments`, 'per_page=100') || [])
+    .filter((m) => m.user?.login === login).map((m) => MARK.exec(m.body || '')).filter(Boolean);
+  let mark = all.filter((m) => m[1] === sha).at(-1);
+  let revisao = `do commit ${sha.slice(0, 7)}`;
+  if (!mark) {
+    const prev = all.at(-1);
+    if (prev && onlyBaseSince(c, ref, prev[1], sha)) { mark = prev; revisao = `do commit ${prev[1].slice(0, 7)}, reaproveitada: até ${sha.slice(0, 7)} só a base entrou`; }
+    else not(`sem revisão registrada no commit ${sha.slice(0, 7)} (backlog.mjs review)${prev ? `; desde a revisão do commit ${prev[1].slice(0, 7)} o próprio item mudou` : ''}`);
+  }
   if (Number(mark[2]) !== 0) not(`${mark[2]} achado(s) confirmado(s) na revisão`);
   const labels = (pr.labels || []).map((l) => /^risco:(\w+)$/i.exec(l.name || '')?.[1]?.toUpperCase()).filter(Boolean);
   if ([...labels, mark[3]].includes('CRITICA') && !mark[4]) not('risco CRITICA sem a revisão crítica registrada (review --critica)');
@@ -492,7 +537,61 @@ function merge(c, n) {
   try { ghSend('DELETE', `repos/${slug}/git/refs/heads/${ref.split('/').map(enc).join('/')}`); branch = `branch ${ref} apagada`; } catch (e) { branch = `branch ${ref} não foi apagada (${e.message})`; }
   let fonte;
   try { fonte = closeItem(c, id, pr.html_url); } catch (e) { fonte = `item ${id} não foi fechado na fonte (${e.message}); feche à mão`; }
-  return { mesclado: Number(n), sha, item: id, branch, fonte };
+  return { mesclado: Number(n), sha, item: id, revisao, branch, fonte };
+}
+
+const sleep = (sec) => { if (sec > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, sec * 1000); };
+const CANCELADO = ['cancelled', 'timed_out', 'stale'];
+const OK = ['success', 'neutral', 'skipped'];
+
+// CI na cabeça do PR (relida a cada volta: um push novo muda o commit). Job do GitHub Actions cancelado ou estourado é
+// reexecutado uma vez (rerun-failed-jobs, só na primeira tentativa do run); a falha de teste fica para quem chamou.
+function ci(c, n, { esperar = 0, intervalo = 60 } = {}) {
+  if (!/^\d+$/.test(n)) throw new Fail(`número de PR inválido: ${n}`, 2);
+  const slug = repoSlug();
+  const fim = Date.now() + esperar * 1000;
+  const reexecutados = [];
+  for (;;) {
+    const pr = gh(`repos/${slug}/pulls/${n}`);
+    const sha = pr?.head?.sha;
+    if (!sha) throw new Fail(`PR ${n} sem commit de cabeça`, 3);
+    const runs = gh(`repos/${slug}/commits/${sha}/check-runs`, 'per_page=100')?.check_runs || [];
+    const st = gh(`repos/${slug}/commits/${sha}/status`) || {};
+    let agora = 0;
+    for (const r of runs) {
+      if (r.status !== 'completed' || !CANCELADO.includes(r.conclusion) || r.app?.slug !== 'github-actions') continue;
+      const id = new RegExp(`^https://github\\.com/${slug.replace(/\./g, '\\.')}/actions/runs/(\\d+)/`).exec(r.details_url || '')?.[1];
+      if (!id || reexecutados.includes(id)) continue;
+      if ((gh(`repos/${slug}/actions/runs/${id}`)?.run_attempt || 1) >= 2) continue;
+      ghSend('POST', `repos/${slug}/actions/runs/${id}/rerun-failed-jobs`);
+      reexecutados.push(id); agora++;
+    }
+    const checks = runs.map((r) => ({ nome: r.name || '?', estado: r.status !== 'completed' ? 'rodando' : r.conclusion }));
+    const falhas = checks.filter((x) => x.estado !== 'rodando' && !OK.includes(x.estado)).map((x) => `${x.nome} (${x.estado})`);
+    if (st.total_count && !['success', 'pending'].includes(st.state)) falhas.push(`status (${st.state})`);
+    const rodando = agora > 0 || !runs.length && !st.total_count || checks.some((x) => x.estado === 'rodando') || (st.total_count && st.state === 'pending');
+    const estado = agora > 0 ? 'rodando' : falhas.length ? 'vermelho' : rodando ? 'rodando' : 'verde';
+    if (estado !== 'rodando' || Date.now() >= fim) return { pr: Number(n), sha, estado, checks, falhas, reexecutados };
+    sleep(Math.min(intervalo, Math.max(1, (fim - Date.now()) / 1000)));
+  }
+}
+
+// Tabela por PR aberto da fábrica: cada check, o que falta e o que é do desenvolvedor.
+function status(c) {
+  const slug = repoSlug();
+  const open = activities(c).filter((a) => !['mesclado', 'fechado'].includes(a.status));
+  const sinal = (e) => (e === 'rodando' ? '…' : OK.includes(e) ? '✓' : '✗');
+  const linhas = ['| Item | PR | Checks | Falta | Seu |', '|---|---|---|---|---|'];
+  for (const a of open) {
+    if (!a.pr) { linhas.push(`| ${a.id} | sem PR (${a.branch}) | — | implementação | nada |`); continue; }
+    let r;
+    try { r = ci(c, String(a.pr.number)); } catch (e) { linhas.push(`| ${a.id} | #${a.pr.number} | CI ilegível (${e.message}) | conferir | nada |`); continue; }
+    const checks = r.checks.map((x) => `${x.nome} ${sinal(x.estado)}`).join(', ') || 'nenhum ainda';
+    const falta = r.estado === 'vermelho' ? `corrigir: ${r.falhas.join(', ')}` : r.estado === 'rodando' ? 'CI rodando' : c.merge === 'auto' ? 'revisão registrada e merge da fábrica' : 'nada da fábrica';
+    const seu = r.estado === 'verde' && c.merge !== 'auto' ? 'merge' : 'nada';
+    linhas.push(`| ${a.id} | #${a.pr.number} | ${checks} | ${falta} | ${seu} |`);
+  }
+  return open.length ? linhas.join('\n') : 'Fábrica: nenhuma atividade aberta.';
 }
 
 function printPlan(p) {
@@ -521,14 +620,18 @@ switch (cmd) {
     if (args.includes('--json')) json(p); else printPlan(p);
     break;
   }
-  case 'start':
-    if (args.length !== 3) die('uso: backlog.mjs start <estimativas.json> <id> <slug>');
-    console.log(guard(() => startItem(c, readEstimates(args[0]), args[1], args[2])).mensagem);
+  case 'start': {
+    const sub = args[3] === '--subagente';
+    if (args.length !== 3 && !(args.length === 4 && sub)) die('uso: backlog.mjs start <estimativas.json> <id> <slug> [--subagente]');
+    console.log(guard(() => startItem(c, readEstimates(args[0]), args[1], args[2], sub)).mensagem);
     break;
-  case 'refill':
-    if (args.length !== 1) die('uso: backlog.mjs refill <estimativas.json>');
-    json(guard(() => refill(c, args[0])));
+  }
+  case 'refill': {
+    const sub = args[1] === '--subagentes';
+    if (args.length !== 1 && !(args.length === 2 && sub)) die('uso: backlog.mjs refill <estimativas.json> [--subagentes]');
+    json(guard(() => refill(c, args[0], sub)));
     break;
+  }
   case 'review': {
     const opts = {};
     for (let i = 1; i < args.length; i++) {
@@ -539,9 +642,21 @@ switch (cmd) {
     json(guard(() => review(c, args[0], opts)));
     break;
   }
+  case 'ci': {
+    const o = {};
+    for (let i = 1; i < args.length; i++) {
+      if (['--esperar', '--intervalo'].includes(args[i]) && /^\d+$/.test(args[i + 1] || '')) o[args[i].slice(2)] = Number(args[++i]);
+      else die(`argumento inválido: ${args[i]}`);
+    }
+    if (!args[0]) die('uso: backlog.mjs ci <pr> [--esperar <s>] [--intervalo <s>]');
+    const r = guard(() => ci(c, args[0], o));
+    json(r);
+    process.exit(r.estado === 'verde' ? 0 : r.estado === 'vermelho' ? 6 : 7);
+  }
+  case 'status': console.log(guard(() => status(c))); break;
   case 'merge':
     if (args.length !== 1) die('uso: backlog.mjs merge <pr>');
     json(guard(() => merge(c, args[0])));
     break;
-  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> | refill <estimativas.json> | review <pr> --confirmados <n> --risco <nível> [--critica] | merge <pr>');
+  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> [--subagente] | refill <estimativas.json> [--subagentes] | review <pr> --confirmados <n> --risco <nível> [--critica] | merge <pr> | ci <pr> [--esperar <s>] [--intervalo <s>] | status');
 }

@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.70.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.71.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -40,7 +40,10 @@ fim; o que precisa durar (código, configuração do workflow, aprendizado, deci
 
 Com `.claude/fabrica.json` no projeto, a fábrica mantém uma meta de atividades em execução (`threshold`, padrão 3) a
 partir do backlog: issues do GitHub, GitLab ou Bitbucket, work items do Azure DevOps, um arquivo do repositório ou um
-comando. Cada item vira uma sessão na nuvem que entrega um PR, sem arquivo em comum com o que já roda.
+comando. Cada item vira uma sessão na nuvem que entrega um PR, sem arquivo em comum com o que já roda. Sem ferramenta
+para abrir sessão, cada item vira um subagente `implementer` em segundo plano, num worktree da branch do item, e a
+sessão da `lead` conduz o resto (revisão, PR, espera do CI, merge e reposição), até `subagentes` itens por vez
+(padrão 2).
 
 Com `"merge": "auto"`, a fábrica é contínua e você não precisa aprovar nada:
 - **revisão:** a própria sessão do item roda a revisão independente (lentes e verificador sem o contexto da
@@ -105,6 +108,10 @@ laranja, o ciclo de correção, que a sessão do item repete até ficar pronta o
 - **Merge automático:** o `backlog.mjs merge` só mescla com tudo valendo no commit da cabeça (CI verde, revisão
   registrada por `backlog.mjs review` sem achado confirmado e a crítica em CRITICA, branch em dia com a base), e o
   merge vai preso a esse commit. Sem `"merge": "auto"` no `.claude/fabrica.json` (caminho protegido), ele recusa.
+  Se depois da revisão só a base entrou na branch (o diff do item continua o mesmo), a revisão anterior vale; mudança
+  do próprio item pede revisão nova.
+- **CI e andamento:** `backlog.mjs ci <pr> --esperar <s>` espera o CI do commit da cabeça e reexecuta uma vez o job
+  cancelado; `backlog.mjs status` devolve uma tabela por PR com os checks, o que falta e o que cabe a você.
 
 ## Como uma tarefa anda
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # backlog.mjs (fábrica de PRs): estado das atividades pelos PRs e CI, fila das três fontes sem o que já tem atividade,
 # lote paralelo sem sobreposição com PRs abertos, planos das branches, sessões locais e entre os próprios itens, e o
-# início de um item (branch com o plano aprovado e a mensagem com o hash). Sem rede: remoto bare no lugar do GitHub
+# início de um item (branch com o plano aprovado e a mensagem com o hash), o modo por subagente, a espera de CI com
+# rerun do cancelado, o merge com a revisão de um commit anterior quando só a base entrou e a tabela de status. Sem rede: remoto bare no lugar do GitHub
 # (insteadOf) e um gh falso que responde de arquivos da fixture.
 # Uso: test-backlog.sh    Código: 0 todos passaram, 1 algum falhou.
 set -uo pipefail
@@ -225,6 +226,72 @@ git --git-dir="$remote" update-ref -d refs/heads/fabrica/3/c
 [ "$(bl state | jq -r '.activities[] | select(.id == "3") | .status')" = mesclado ] && ok branch-apagada-conta || fail branch-apagada-conta "$(bl state | jq -c '.activities')"
 echo '{"source": {"type": "file", "path": "docs/backlog.md"}}' > "$p/.claude/fabrica.json"
 bl merge 12 > /dev/null 2>&1; [ $? = 2 ] && ok merge-manual || fail merge-manual 'mesclou no modo manual'
+
+# --- fábrica sem ferramenta de sessão: itens por subagente, CI esperado com rerun, revisão depois de trazer a base ---
+cfg 20 "$FILE_SRC"
+out=$(bl state --session)
+grep -q 'refill --subagentes e um subagente implementer em segundo plano por item, num worktree da branch do item, sem pedir confirmação' <<< "$out" && grep -q 'Com ferramenta para abrir sessão' <<< "$out" && ok sub-texto-sessao || fail sub-texto-sessao "$out"
+cat >> "$p/docs/backlog.md" << 'EOF'
+- [ ] 33: Exportar CSV
+- [ ] 34: Filtro por data
+EOF
+echo '[{"id":"33","paths":["src/n/**"]},{"id":"34","paths":["src/o/**"]}]' > "$work/est3.json"
+ativos=$(bl state | jq .active)
+printf '{"merge": "auto", "threshold": 50, "subagentes": %s, "source": %s}\n' "$((ativos + 1))" "$FILE_SRC" > "$p/.claude/fabrica.json"
+r=$(bl refill "$work/est3.json" --subagentes) || fail sub-refill "saiu $?"
+[ "$(jq -c '[.modo, .meta, [.iniciados[].id]]' <<< "$r")" = "[\"subagente\",$((ativos + 1)),[\"33\"]]" ] && [ "$(jq -r '.fora[] | select(.id == "34") | .motivo' <<< "$r")" = 'sem vaga agora' ] && ok sub-refill-meta || fail sub-refill-meta "$r"
+m=$(jq -r '.iniciados[0].mensagem' <<< "$r")
+h=$(git --git-dir="$remote" show fabrica/33/exportar-csv:docs/planos/33.md | git hash-object --stdin)
+grep -q "no worktree em que você está" <<< "$m" && grep -q "hash do plano $h" <<< "$m" && grep -q 'Não abra PR, não faça merge' <<< "$m" && ok sub-mensagem || fail sub-mensagem "$m"
+[ "$(bl refill "$work/est3.json" | jq -r .modo)" = sessao ] && ok sub-modo-sessao || fail sub-modo-sessao 'refill sem a opção não é por sessão'
+printf '{"merge": "auto", "subagentes": 0, "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+bl state > /dev/null 2>&1; [ $? = 2 ] && ok sub-config-invalida || fail sub-config-invalida 'aceitou subagentes 0'
+
+# merge com a revisão de um commit anterior: vale quando só a base entrou desde ele, não quando o item mudou
+cfg 3 "$FILE_SRC"
+git -C "$p" checkout -q -b fabrica/40/r origin/main 2> /dev/null || git -C "$p" checkout -q -b fabrica/40/r main
+mkdir -p "$p/src"; printf 'a\nb\nc\n' > "$p/src/r.js"; git -C "$p" add src/r.js; git -C "$p" commit -qm 'feat: r'
+A=$(git -C "$p" rev-parse HEAD)
+git -C "$p" push -q origin fabrica/40/r 2> /dev/null
+git -C "$p" checkout -q main; printf 'outro\n' > "$p/outro.txt"; git -C "$p" add outro.txt; git -C "$p" commit -qm 'chore: main anda'
+git -C "$p" push -q origin main 2> /dev/null
+git -C "$p" checkout -q fabrica/40/r; git -C "$p" merge -q --no-edit main > /dev/null
+M=$(git -C "$p" rev-parse HEAD)
+git -C "$p" push -q origin fabrica/40/r 2> /dev/null
+pr40() { printf '{"number":40,"state":"open","draft":false,"mergeable":true,"mergeable_state":"clean","html_url":"u40","head":{"ref":"fabrica/40/r","sha":"%s","repo":{"full_name":"acme/app"}},"base":{"ref":"main"},"labels":[]}\n' "$1" > "${g}_pulls_40.json"
+  echo '{"check_runs":[{"status":"completed","conclusion":"success"}]}' > "${g}_commits_$1_check-runs.json"; }
+pr40 "$M"
+printf '[%s]\n' "$(mark fabrica-bot "$A" 0 SIMPLES)" > "${g}_issues_40_comments.json"
+rm -f "$calls"; o=$(bl merge 40); rc=$?
+[ "$rc" = 0 ] && grep -q "^PUT repos/acme/app/pulls/40/merge -f sha=$M" "$calls" && jq -r .revisao <<< "$o" | grep -q "reaproveitada: até ${M:0:7} só a base entrou" && ok merge-so-base || fail merge-so-base "rc=$rc $o"
+printf 'a\nB\nc\n' > "$p/src/r.js"; git -C "$p" commit -qm 'fix: r' src/r.js
+N=$(git -C "$p" rev-parse HEAD); git -C "$p" push -q origin fabrica/40/r 2> /dev/null
+pr40 "$N"
+rm -f "$calls"; o=$(bl merge 40); rc=$?
+[ "$rc" = 5 ] && grep -q "o próprio item mudou" <<< "$o" && ! grep -q '/merge' "$calls" 2> /dev/null && ok merge-base-e-item || fail merge-base-e-item "rc=$rc $o"
+git -C "$p" checkout -q main
+
+# ci: foto verde, vermelho e rodando; cancelado na primeira tentativa é reexecutado uma vez, na segunda não
+C=cccccccccccccccccccccccccccccccccccccccc
+printf '{"number":50,"head":{"sha":"%s"}}\n' "$C" > "${g}_pulls_50.json"
+runs() { printf '{"check_runs":[%s]}\n' "$1" > "${g}_commits_${C}_check-runs.json"; }
+civ() { o=$(bl ci 50 "${@:3}"); local rc=$?; [ "$rc" = "$2" ] || { fail "$1" "rc=$rc $o"; return 1; }; } # civ <caso> <código> [opções]: a saída em $o
+runs '{"name":"Linux","status":"completed","conclusion":"success"}'
+civ ci-verde 0 && { [ "$(jq -r .estado <<< "$o")" = verde ] && ok ci-verde || fail ci-verde "$o"; }
+runs '{"name":"Linux","status":"completed","conclusion":"success"},{"name":"Windows","status":"completed","conclusion":"failure"}'
+civ ci-vermelho 6 && { [ "$(jq -c .falhas <<< "$o")" = '["Windows (failure)"]' ] && ok ci-vermelho || fail ci-vermelho "$o"; }
+runs '{"name":"Windows","status":"in_progress","conclusion":null}'
+civ ci-rodando 7 && { [ "$(jq -r .estado <<< "$o")" = rodando ] && ok ci-rodando || fail ci-rodando "$o"; }
+t0=$(date +%s); civ ci-espera 7 --esperar 2 --intervalo 1 && { [ $(( $(date +%s) - t0 )) -ge 2 ] && ok ci-espera-ate-o-limite || fail ci-espera-ate-o-limite 'saiu antes do limite'; }
+runs '{"name":"Windows","status":"completed","conclusion":"cancelled","app":{"slug":"github-actions"},"details_url":"https://github.com/acme/app/actions/runs/777/job/1"}'
+echo '{"run_attempt":1}' > "${g}_actions_runs_777.json"
+rm -f "$calls"; civ ci-cancelado 7 && grep -q '^POST repos/acme/app/actions/runs/777/rerun-failed-jobs' "$calls" && [ "$(jq -c .reexecutados <<< "$o")" = '["777"]' ] && ok ci-cancelado-reexecuta || fail ci-cancelado-reexecuta "$o / $(cat "$calls" 2>&1)"
+echo '{"run_attempt":2}' > "${g}_actions_runs_777.json"
+rm -f "$calls"; civ ci-cancelado-de-novo 6 && [ ! -s "$calls" ] && ok ci-cancelado-uma-vez || fail ci-cancelado-uma-vez "$o / $(cat "$calls" 2>&1)"
+
+# status: uma linha por PR aberto da fábrica, com os checks e o que é do desenvolvedor
+st=$(bl status)
+grep -q '^| Item | PR | Checks | Falta | Seu |$' <<< "$st" && grep -q '^| 1 | sem PR (fabrica/1/a) | — | implementação | nada |$' <<< "$st" && grep -qE '^\| 2 \| #12 \| .*✓ \| revisão registrada e merge da fábrica \| nada \|$' <<< "$st" && ok status-tabela || fail status-tabela "$st"
 
 # fontes GitLab, Azure DevOps e Bitbucket: servidor local no lugar da API; credencial do ambiente no cabeçalho
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
