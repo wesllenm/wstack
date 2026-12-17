@@ -16,13 +16,17 @@ fail() { echo "FALHOU [$1]: $2"; fails=$((fails + 1)); }
 bl() { (cd "$p" && node "$plugin/scripts/backlog.mjs" "$@"); }
 
 # gh falso: "api -X GET <caminho> [-f k=v]..."; responde $FAKE_GH_DIR/<caminho com / trocado por _>.json, ou [] sem arquivo.
-# Outros métodos (POST, PUT, PATCH) vão para $FAKE_GH_DIR/calls.log, uma linha por chamada, e respondem {}.
+# Outros métodos (POST, PUT, PATCH) vão para $FAKE_GH_DIR/calls.log, uma linha por chamada, e respondem
+# $FAKE_GH_DIR/<método>_<caminho>.json, ou {} sem arquivo.
 mkdir -p "$work/bin" "$work/gh"
 cat > "$work/bin/gh" << 'EOF'
 #!/usr/bin/env bash
 [ "${FAKE_GH_FAIL:-}" = 1 ] && { echo "HTTP 403: API rate limit exceeded" >&2; exit 1; }
 [ "$1 $2" = "api -X" ] || { echo "gh falso: chamada inesperada: $*" >&2; exit 9; }
-if [ "$3" != GET ]; then printf '%s\n' "${*:3}" | tr '\n' ' ' >> "$FAKE_GH_DIR/calls.log"; echo >> "$FAKE_GH_DIR/calls.log"; echo '{}'; exit 0; fi
+if [ "$3" != GET ]; then
+  printf '%s\n' "${*:3}" | tr '\n' ' ' >> "$FAKE_GH_DIR/calls.log"; echo >> "$FAKE_GH_DIR/calls.log"
+  f="$FAKE_GH_DIR/$3_$(printf '%s' "$4" | tr '/' '_').json"; if [ -f "$f" ]; then cat "$f"; else echo '{}'; fi; exit 0
+fi
 f="$FAKE_GH_DIR/$(printf '%s' "$4" | tr '/' '_').json"
 if [ -f "$f" ]; then cat "$f"; else echo '[]'; fi
 EOF
@@ -292,6 +296,97 @@ rm -f "$calls"; civ ci-cancelado-de-novo 6 && [ ! -s "$calls" ] && ok ci-cancela
 # status: uma linha por PR aberto da fábrica, com os checks e o que é do desenvolvedor
 st=$(bl status)
 grep -q '^| Item | PR | Checks | Falta | Seu |$' <<< "$st" && grep -q '^| 1 | sem PR (fabrica/1/a) | — | implementação | nada |$' <<< "$st" && grep -qE '^\| 2 \| #12 \| .*✓ \| revisão registrada e merge da fábrica \| nada \|$' <<< "$st" && ok status-tabela || fail status-tabela "$st"
+
+# --- PBI com tasks: branch do PBI, CI rápido por task, completo na task CRITICA e no PBI, fechamento ---
+cfg 20 "$FILE_SRC"
+cat >> "$p/docs/backlog.md" << 'EOF'
+- [ ] 70: Checkout em etapas
+- [ ] 71: Etapa de endereço
+  pbi: 70
+- [ ] 72: Etapa de pagamento
+  pbi: 70
+- [ ] 73: Etapa de revisão
+  pbi: 70
+EOF
+l=$(bl list)
+[ "$(jq -c '[.[] | select(.pbi) | [.id, [.tarefas[] | [.id, .estado]]]]' <<< "$l")" = '[["70",[["71","na fila"],["72","na fila"],["73","na fila"]]]]' ] && jq -e '[.[].id] | index("71") == null and index("7") != null' <<< "$l" > /dev/null && ok pbi-list || fail pbi-list "$l"
+echo '[{"id":"70","paths":["src/co/**"]},{"id":"71","paths":["src/co/end/**"]},{"id":"72","paths":["src/co/end/x.js"]},{"id":"73","paths":["src/co/rev/**"]}]' > "$work/est4.json"
+pj=$(bl plan "$work/est4.json" --json)
+[ "$(jq -c '[.paralelo[] | [.id, .pbi]]' <<< "$pj")" = '[["71","70"],["73","70"]]' ] && [ "$(mot 72)" = 'src/co/end/x.js sobrepõe src/co/end/** do item 71, que entra antes' ] && [ "$(mot 70)" = 'PBI: entra pelas tasks dele' ] && ok pbi-plan || fail pbi-plan "$pj"
+PB=pbi/70/checkout-em-etapas
+m=$(bl start "$work/est4.json" 71 endereco) || fail pbi-start "saiu $?"
+git --git-dir="$remote" merge-base --is-ancestor "$PB" fabrica/71/endereco 2> /dev/null && grep -q "O PR vai para $PB" <<< "$m" && git --git-dir="$remote" show fabrica/71/endereco:docs/planos/71.md | grep -q "^PBI: 70 (o PR desta task vai para $PB" && ok pbi-start || fail pbi-start "$m"
+bl start "$work/est4.json" 73 revisao > /dev/null || fail pbi-uma-branch "saiu $?"
+[ "$(git --git-dir="$remote" for-each-ref --format='%(refname)' refs/heads/pbi/)" = "refs/heads/$PB" ] && ok pbi-uma-branch || fail pbi-uma-branch "$(git --git-dir="$remote" for-each-ref refs/heads/pbi/)"
+! git --git-dir="$remote" show fabrica/33/exportar-csv:docs/planos/33.md | grep -q '^PBI:' && git --git-dir="$remote" merge-base --is-ancestor fabrica/33/exportar-csv~1 main && ok pbi-avulso-intacto || fail pbi-avulso-intacto 'item avulso ganhou PBI ou saiu de fora da base'
+
+prj() { # prj <n> <head> <sha> <base> [labels]
+  printf '{"number":%s,"state":"open","draft":false,"mergeable":true,"mergeable_state":"clean","html_url":"https://github.com/acme/app/pull/%s","head":{"ref":"%s","sha":"%s","repo":{"full_name":"acme/app"}},"base":{"ref":"%s"},"labels":%s}\n' "$1" "$1" "$2" "$3" "$4" "${5:-[]}" > "${g}_pulls_$1.json"; }
+chk() { printf '{"check_runs":[%s]}\n' "$2" > "${g}_commits_$1_check-runs.json"; }
+cmts() { local n=$1; shift; printf '[%s]\n' "$(IFS=,; echo "$*")" > "${g}_issues_${n}_comments.json"; }
+mrg() { rm -f "$calls"; o=$(bl merge "$1"); rc=$?; }
+RAP='{"name":"ci-rapido","status":"completed","conclusion":"success"}'
+COMP='{"name":"ci-completo","status":"completed","conclusion":"success"}'
+gp() { git -C "$p" "$@"; }
+commit_em() { mkdir -p "$p/$(dirname "$1")"; echo "$2" > "$p/$1"; gp add "$1"; gp commit -qm "$3"; }
+gp fetch -q origin
+# a task 73 entra antes no PBI (squash simulado na branch dele)
+gp checkout -q -B pbiw "origin/$PB"; commit_em src/co/rev/a.js r 'feat: revisão (#73)'; S73=$(gp rev-parse HEAD); gp push -q origin "HEAD:$PB" 2> /dev/null
+# task 71 com commit próprio, sem a branch do PBI atualizada: o merge traz por update-branch e para
+gp checkout -q -B t71 origin/fabrica/71/endereco; commit_em src/co/end/a.js e 'feat: endereço'; T1=$(gp rev-parse HEAD); gp push -q origin HEAD:fabrica/71/endereco 2> /dev/null
+prj 71 fabrica/71/endereco "$T1" "$PB"; chk "$T1" "$RAP"; cmts 71 "$(mark fabrica-bot "$T1" 0 SIMPLES)"
+mrg 71
+[ "$rc" = 5 ] && grep -q 'trazida agora por merge' <<< "$o" && grep -q "^PUT repos/acme/app/pulls/71/update-branch -f expected_head_sha=$T1" "$calls" && ! grep -q 'pulls/71/merge' "$calls" && ok pbi-task-atualiza || fail pbi-task-atualiza "rc=$rc $o"
+# com a branch do PBI trazida por merge: CI rápido verde e a revisão de antes (só a base entrou) bastam
+gp fetch -q origin; gp merge -q --no-edit "origin/$PB" > /dev/null; T2=$(gp rev-parse HEAD); gp push -q origin HEAD:fabrica/71/endereco 2> /dev/null
+prj 71 fabrica/71/endereco "$T2" "$PB"; chk "$T2" "$RAP"
+mrg 71
+[ "$rc" = 0 ] && grep -q "^PUT repos/acme/app/pulls/71/merge -f sha=$T2" "$calls" && jq -r .revisao <<< "$o" | grep -q 'só a base entrou' && [ "$(jq -c .pbi.faltam <<< "$o")" = '["72","73"]' ] && ok pbi-task-merge || fail pbi-task-merge "rc=$rc $o"
+gp checkout -q pbiw; gp checkout t71 -- src/co/end/a.js; gp commit -qm 'feat: endereço (#71)'; S71=$(gp rev-parse HEAD); gp push -q origin "HEAD:$PB" 2> /dev/null
+# task CRITICA: o CI rápido não basta, exige o check do CI completo
+gp checkout -q -B t72 pbiw; commit_em src/co/end/x.js x 'feat: pagamento'; T72=$(gp rev-parse HEAD); gp push -q origin HEAD:fabrica/72/pagamento 2> /dev/null
+prj 72 fabrica/72/pagamento "$T72" "$PB" '[{"name":"risco:critica"}]'; chk "$T72" "$RAP"; cmts 72 "$(mark fabrica-bot "$T72" 0 CRITICA ' critica=ok')"
+mrg 72
+[ "$rc" = 5 ] && grep -q 'sem o CI completo verde no commit (check "ci-completo", exigido em task CRITICA)' <<< "$o" && ! grep -q 'pulls/72/merge' "$calls" 2> /dev/null && ok pbi-task-critica-sem-completo || fail pbi-task-critica-sem-completo "rc=$rc $o"
+chk "$T72" "$RAP,$COMP"; mrg 72
+[ "$rc" = 0 ] && grep -q "^PUT repos/acme/app/pulls/72/merge -f sha=$T72" "$calls" && ok pbi-task-critica-com-completo || fail pbi-task-critica-com-completo "rc=$rc $o"
+# PBI com task aberta: nem fecha nem mescla
+o=$(bl pbi 70); rc=$?
+[ "$rc" = 5 ] && grep -q 'task(s) aberta(s): 71, 72, 73' <<< "$o" && ok pbi-fechar-com-task-aberta || fail pbi-fechar-com-task-aberta "rc=$rc $o"
+PH=$(git --git-dir="$remote" rev-parse "$PB")
+prj 80 "$PB" "$PH" main; chk "$PH" "$RAP,$COMP"; cmts 80
+mrg 80
+[ "$rc" = 5 ] && grep -q 'task(s) do PBI 70 ainda aberta(s): 71, 72, 73' <<< "$o" && ! grep -q 'pulls/80/merge' "$calls" 2> /dev/null && ok pbi-merge-com-task-aberta || fail pbi-merge-com-task-aberta "rc=$rc $o"
+# as três mescladas (squash na branch do PBI) e a base andou: o fechamento traz a base por merge e abre o PR
+gp checkout -q pbiw; gp checkout t72 -- src/co/end/x.js; gp commit -qm 'feat: pagamento (#72)'; S72=$(gp rev-parse HEAD); gp push -q origin "HEAD:$PB" 2> /dev/null
+jq --arg pb "$PB" --arg a "$S71" --arg b "$S72" --arg c "$S73" '. + [
+  {number:71,state:"closed",draft:false,merged_at:"2026-12-17T00:00:00Z",merge_commit_sha:$a,html_url:"https://github.com/acme/app/pull/71",title:"Etapa de endereço",head:{ref:"fabrica/71/endereco",sha:"x"},base:{ref:$pb}},
+  {number:72,state:"closed",draft:false,merged_at:"2026-12-17T00:00:00Z",merge_commit_sha:$b,html_url:"https://github.com/acme/app/pull/72",title:"Etapa de pagamento",head:{ref:"fabrica/72/pagamento",sha:"x"},base:{ref:$pb}},
+  {number:73,state:"closed",draft:false,merged_at:"2026-12-17T00:00:00Z",merge_commit_sha:$c,html_url:"https://github.com/acme/app/pull/73",title:"Etapa de revisão",head:{ref:"fabrica/73/revisao",sha:"x"},base:{ref:$pb}}]' "${g}_pulls.json" > "$work/pulls.tmp" && mv "$work/pulls.tmp" "${g}_pulls.json"
+cmts 73 "$(mark fabrica-bot "$S73" 0 COMPLEXA)"
+gp checkout -q main; commit_em outro2.txt o 'chore: main anda de novo'; MAIN2=$(gp rev-parse HEAD); gp push -q origin main 2> /dev/null
+echo '{"number":80,"html_url":"https://github.com/acme/app/pull/80"}' > "$work/gh/POST_repos_acme_app_pulls.json"
+rm -f "$calls"; o=$(bl pbi 70); rc=$?
+[ "$rc" = 0 ] && [ "$(jq -c '[.pr, .risco, .base_trazida, .tarefas]' <<< "$o")" = '[80,"CRITICA",true,["71","72","73"]]' ] \
+  && [ "$(git --git-dir="$remote" rev-parse "$PB^1") $(git --git-dir="$remote" rev-parse "$PB^2")" = "$S72 $MAIN2" ] \
+  && grep -q "^POST repos/acme/app/pulls -f title=PBI 70: Checkout em etapas -f head=$PB -f base=main .*- 71: Etapa de endereço (https://github.com/acme/app/pull/71)" "$calls" \
+  && grep -q '^POST repos/acme/app/issues/80/labels -f labels\[\]=risco:CRITICA' "$calls" && ok pbi-fechar || fail pbi-fechar "rc=$rc $o / $(cat "$calls" 2>&1)"
+# PR do PBI: CI completo obrigatório; a revisão é a das tasks quando o PBI só tem o squash delas e o merge da base
+PH=$(git --git-dir="$remote" rev-parse "$PB")
+prj 80 "$PB" "$PH" main '[{"name":"risco:CRITICA"}]'; chk "$PH" "$RAP"; cmts 80
+mrg 80
+[ "$rc" = 5 ] && grep -q 'sem o CI completo verde no commit (check "ci-completo")' <<< "$o" && ok pbi-merge-sem-completo || fail pbi-merge-sem-completo "rc=$rc $o"
+chk "$PH" "$RAP,$COMP"; mrg 80
+[ "$rc" = 0 ] && grep -q "^PUT repos/acme/app/pulls/80/merge -f sha=$PH" "$calls" && jq -r .revisao <<< "$o" | grep -q '^das tasks (PRs #71, #72, #73)' && [ "$(jq -r .fonte <<< "$o")" = 'PBI 70: marque [x] em docs/backlog.md' ] && ok pbi-merge || fail pbi-merge "rc=$rc $o"
+# commit próprio no PBI, fora das tasks: pede revisão registrada
+gp fetch -q origin; gp checkout -q -B pbiw "origin/$PB"; commit_em src/co/z.js z 'fix: ajuste no PBI'; PX=$(gp rev-parse HEAD); gp push -q origin "HEAD:$PB" 2> /dev/null
+prj 80 "$PB" "$PX" main; chk "$PX" "$RAP,$COMP"
+mrg 80
+[ "$rc" = 5 ] && grep -q "o PBI tem commit fora das tasks (${PX:0:7})" <<< "$o" && ! grep -q 'pulls/80/merge' "$calls" 2> /dev/null && ok pbi-commit-proprio || fail pbi-commit-proprio "rc=$rc $o"
+# o PR do PBI mesclado sai da fila, como o GitHub mostra depois do merge
+jq --arg pb "$PB" '. + [{number:80,state:"closed",draft:false,merged_at:"2026-12-17T01:00:00Z",html_url:"https://github.com/acme/app/pull/80",title:"PBI 70",head:{ref:$pb,sha:"x"},base:{ref:"main"}}]' "${g}_pulls.json" > "$work/pulls.tmp" && mv "$work/pulls.tmp" "${g}_pulls.json"
+[ "$(bl list | jq '[.[] | select(.id == "70")] | length')" = 0 ] && ok pbi-mesclado-sai-da-fila || fail pbi-mesclado-sai-da-fila "$(bl list)"
+gp checkout -q main
 
 # fontes GitLab, Azure DevOps e Bitbucket: servidor local no lugar da API; credencial do ambiente no cabeçalho
 export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost

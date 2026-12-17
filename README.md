@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.71.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.72.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -110,6 +110,10 @@ laranja, o ciclo de correção, que a sessão do item repete até ficar pronta o
   merge vai preso a esse commit. Sem `"merge": "auto"` no `.claude/fabrica.json` (caminho protegido), ele recusa.
   Se depois da revisão só a base entrou na branch (o diff do item continua o mesmo), a revisão anterior vale; mudança
   do próprio item pede revisão nova.
+- **PBI:** tasks com `pbi: <n>` no corpo entram numa branch `pbi/<n>/<slug>` e passam só pelo CI rápido; o PBI
+  inteiro entra na base uma vez, pelo CI completo (`backlog.mjs pbi <n>` abre o PR dele). Contrato com o workflow do
+  projeto: PR para `pbi/*` roda o rápido, PR para a base e PR com `risco:CRITICA` rodam o completo, que publica o check
+  `ci-completo` (`ci_completo` no `.claude/fabrica.json`). Item sem PBI não muda.
 - **CI e andamento:** `backlog.mjs ci <pr> --esperar <s>` espera o CI do commit da cabeça e reexecuta uma vez o job
   cancelado; `backlog.mjs status` devolve uma tabela por PR com os checks, o que falta e o que cabe a você.
 

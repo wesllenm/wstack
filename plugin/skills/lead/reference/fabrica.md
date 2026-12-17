@@ -26,6 +26,8 @@ Sem `source` no `.claude/fabrica.json`, perguntar ao desenvolvedor de onde vêm 
 - `{"type": "bitbucket", "workspace": "<ws>", "repo": "<repo>"}`: issues novas ou abertas (`"component"` filtra);
 - `{"type": "command", "run": "<comando>"}`: Jira ou outra fonte; o comando imprime `[{"id", "title", "body", "url"}]`. O merge não fecha o item nessa fonte.
 
+Task de PBI, em qualquer fonte: uma linha `pbi: <id do PBI>` no corpo do item (no arquivo, indentada abaixo dele; no comando, também o campo `pbi`). Ver PBI, abaixo.
+
 Credencial de GitLab, Azure DevOps e Bitbucket (escrita, para o merge fechar o item): na nuvem, segredo de rede do host no ambiente (pedir com a ferramenta de credencial); no terminal, `GITLAB_TOKEN`, `AZURE_DEVOPS_TOKEN` ou `BITBUCKET_TOKEN`. Nunca no arquivo. O código, os PRs e o merge ficam no GitHub.
 
 Sem `merge` no arquivo, perguntar uma vez se o merge é automático e gravar a resposta junto da fonte.
@@ -52,7 +54,7 @@ Com `"merge": "auto"`, no lugar da Análise e sugestão, sem perguntar e sem esp
 Sem ferramenta para abrir sessão, esta sessão conduz cada item iniciado até o merge, sem pedir permissão nem confirmação para nenhum passo abaixo:
 1. Worktree próprio por item, na branch dele: `git fetch origin <branch>` e `git worktree add <pasta temporária>/fabrica-<id> -B <branch> FETCH_HEAD`.
 2. Um `implementer` em segundo plano por item, com a `mensagem` do refill, exata, e o caminho do worktree como pasta de trabalho. Ele implementa, testa, commita e faz push; não abre PR.
-3. Quando ele volta: as lentes e o `review-verifier` sobre o diff da branch contra a base, em subagentes que não carregam o contexto da implementação (`revisao.md`), e o `review-critical` em CRITICA; achado confirmado se corrige no worktree, com push. Depois o PR da branch, rotulado com o nível de risco, pela API REST.
+3. Quando ele volta: as lentes e o `review-verifier` sobre o diff da branch contra a base, em subagentes que não carregam o contexto da implementação (`revisao.md`), e o `review-critical` em CRITICA; achado confirmado se corrige no worktree, com push. Depois o PR da branch para a `base` que o refill devolveu (a branch do PBI, em task de PBI; senão a base do projeto), rotulado com o nível de risco, pela API REST.
 4. CI: `backlog.mjs ci <pr> --esperar 1500` em segundo plano, uma espera por PR. Saída 7 (ainda rodando no fim da espera, por exemplo com o runner ocupado e o PR na fila) é normal: começar outra espera igual, sem avisar ninguém. O próprio `ci` reexecuta uma vez o job do GitHub Actions cancelado ou estourado. Saída 6 é falha: Falha de CI, abaixo. Saída 0: seguir.
 5. `backlog.mjs review <pr> --confirmados <n> --risco <nível>` e `backlog.mjs merge <pr>`, como nos passos 3 a 5 da Sessão do item. Atrás da base: trazer a base, push e voltar ao passo 4; se só a base entrou desde a revisão, o `merge` aceita a revisão anterior (o diff do item contra a base é o mesmo pelo `git patch-id`) e diz isso em `revisao`; mudança do próprio item pede revisão nova.
 6. Depois do merge: remover o worktree, reposição (com `--subagentes`) e o aviso ao desenvolvedor (Relatório).
@@ -93,12 +95,25 @@ Para cada item aprovado:
 
 ## Sessão do item
 
-Executa como plano aprovado na nuvem (`nuvem.md`), dentro do escopo do plano: sair dele, ou uma pergunta que só o desenvolvedor responde, é bloqueio dito na primeira linha da resposta, e a sessão termina ali. Entrega por PR da própria branch, rotulado com o nível de risco. Antes de encerrar o turno, acompanhar o CI do PR até terminar e corrigir falha e achado confirmado; com merge manual, o turno só termina com o PR pronto (CI verde, sem achado confirmado) ou com o bloqueio, porque é o fim do turno que dispara o push e o e-mail.
+Executa como plano aprovado na nuvem (`nuvem.md`), dentro do escopo do plano: sair dele, ou uma pergunta que só o desenvolvedor responde, é bloqueio dito na primeira linha da resposta, e a sessão termina ali. Entrega por PR da própria branch para a base que a mensagem diz (a branch do PBI, em task de PBI), rotulado com o nível de risco. Antes de encerrar o turno, acompanhar o CI do PR até terminar e corrigir falha e achado confirmado; com merge manual, o turno só termina com o PR pronto (CI verde, sem achado confirmado) ou com o bloqueio, porque é o fim do turno que dispara o push e o e-mail.
 
 Com `"merge": "auto"`, depois do PR:
 1. Acompanhar o CI até verde, corrigindo a falha.
 2. Revisão independente sobre o diff do PR contra a base, em subagentes que não carregam o contexto da implementação: as lentes e o `review-verifier` pelo pipeline da revisão (`revisao.md`), e o `review-critical` em CRITICA. Achado confirmado se corrige na branch; novo push volta ao passo 1.
 3. `node <plugin>/scripts/backlog.mjs review <pr> --confirmados <n> --risco <nível do classify-diff> [--critica]`: grava no PR o resultado preso ao commit da cabeça. `--confirmados` é a contagem real; `--critica` só depois do `review-critical` sem achado confirmado.
 4. `node <plugin>/scripts/backlog.mjs merge <pr>`: confere PR aberto da fábrica, base, CI verde, revisão do mesmo commit sem achado confirmado (e a crítica, se o rótulo ou a revisão dizem CRITICA) e faz o squash merge preso a esse commit; depois apaga a branch e fecha o item na fonte (`fonte` e `branch` da saída dizem o que não deu certo).
-5. Saída 5 é o motivo, numa linha: CI rodando, esperar; atrás da base ou em conflito, `git fetch origin <base>`, `git merge --no-edit FETCH_HEAD`, resolver dentro do escopo, push e voltar ao passo 1 (o commit novo pede revisão nova); conflito fora do escopo é bloqueio.
+5. Saída 5 é o motivo, numa linha: CI rodando, esperar; atrás da base ou em conflito, `git fetch origin <base>`, `git merge --no-edit FETCH_HEAD`, resolver dentro do escopo, push e voltar ao passo 1 (se só a base entrou, o `merge` aceita a revisão anterior; resolução de conflito muda o diff e pede revisão nova); conflito fora do escopo é bloqueio. Em task de PBI, o próprio `merge` traz a branch do PBI por merge (`update-branch`) quando ela andou: esperar o CI e rodar o `merge` de novo.
 6. Reposição, e só então encerrar o turno, com o relatório: PR mesclado, item fechado na fonte e itens iniciados.
+
+## PBI
+
+Entrega com várias tasks que só fazem sentido juntas, num projeto com CI completo demorado: agrupar num PBI. Item sem `pbi:` segue avulso, com PR para a base e o CI completo, como sempre. Use PBI quando as tasks vão para produção juntas e o CI completo por task custa caro; use item avulso quando cada mudança se sustenta sozinha.
+
+- `list` mostra o PBI como um grupo, com as tasks e o estado de cada uma; estimar as tasks `na fila`, não o PBI (o `plan` deixa o PBI em "depois"). Duas tasks do mesmo PBI que tocam os mesmos caminhos não rodam juntas, pela regra de sempre.
+- A primeira task iniciada cria `<pbi_prefix><n>/<slug>` (padrão `pbi/`) a partir da base; cada task nasce dela, e o PR da task vai para ela. O `refill` e o `start` devolvem essa `base`.
+- `merge` da task: revisão registrada e CI verde, que no PR para `pbi/*` é o CI rápido do projeto. Se a branch do PBI andou, o `merge` a traz por merge (`update-branch`) e para; com o CI verde de novo, a revisão anterior vale (só a base entrou). Task CRITICA exige também o check do CI completo (`ci_completo`, padrão `ci-completo`) verde. Depois, fecha a task na fonte; a saída `pbi.proximo` diz o que falta.
+- Com todas as tasks mescladas, `node <plugin>/scripts/backlog.mjs pbi <n>`: traz a base para a branch do PBI por merge, abre o PR dela para a base com as tasks e rotula com o maior risco entre elas. Código 5: task aberta ou conflito com a base (resolver por merge na branch do PBI). Depois, o ciclo de sempre: CI (`backlog.mjs ci`), `merge`.
+- `merge` do PBI: todas as tasks mescladas, CI verde com o check do CI completo e revisão. Se a branch do PBI só tem o squash das tasks mescladas pela fábrica e merges da base, a revisão é a das tasks, e nada se revisa de novo; commit próprio do PBI fora das tasks pede revisão desse trecho, registrada com `backlog.mjs review` no PR do PBI. Depois, fecha o PBI na fonte (no arquivo, marcar `[x]` à mão).
+- Branch do PBI só anda por merge: nunca rebase nem force push nela.
+
+Contrato com o CI do projeto, que o workflow precisa seguir: PR com base `pbi/*` roda o CI rápido; PR com base na base do projeto roda o completo; PR com o rótulo `risco:CRITICA` roda o completo sempre. O job completo publica um check com o nome de `ci_completo`; sem ele verde, a fábrica não mescla PBI nem task CRITICA.
