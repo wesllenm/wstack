@@ -509,7 +509,7 @@ function merge(c, n) {
   if (pr.base?.ref !== c.base) not(`a base é ${pr.base?.ref}, não ${c.base}`);
   const sha = pr.head.sha;
   if (pr.mergeable === null || pr.mergeable === undefined || pr.mergeable_state === 'unknown') not('o GitHub ainda calcula se dá merge; tente de novo em instantes');
-  if (pr.mergeable_state === 'behind') not(`atrás de ${c.base}: traga a base para a branch, espere o CI e registre a revisão de novo`);
+  if (pr.mergeable_state === 'behind') not(`atrás de ${c.base}: traga a base para a branch por merge e espere o CI (a revisão anterior vale se só a base entrar)`);
   if (pr.mergeable === false || pr.mergeable_state === 'dirty') not(`conflito com ${c.base}: resolva na branch, espere o CI e registre a revisão de novo`);
   if (pr.mergeable_state === 'blocked') not('uma regra de proteção da branch bloqueia (revisão ou check obrigatório)');
   const runs = gh(`repos/${slug}/commits/${sha}/check-runs`, 'per_page=100')?.check_runs || [];
