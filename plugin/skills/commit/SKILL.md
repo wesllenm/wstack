@@ -68,7 +68,7 @@ Quando o plano prevê PR, a descrição é um resumo de um minuto para quem tem 
 - `## Trade-offs`: o que a escolha custa e a alternativa descartada, quando houver uma;
 - `## Raio de impacto`: quem ou o que a mudança toca, e por que é seguro ou arriscado; vem da skill `blast-radius` quando ela rodou, com o fato de segurança e o degrau de prova;
 - `## Ordem de merge`: só em PR de tarefa com repositórios companheiros (abaixo);
-- `## Verificação`: cada linha um comando real e o resultado (gates, testes novos, condução na aplicação com o caminho da evidência); número de performance com unidade, antes e depois.
+- `## Verificação`: cada linha um comando real e o resultado (gates, testes novos, condução na aplicação com o caminho da evidência); a execução da funcionalidade de verdade (requisição HTTP, comando da CLI, Playwright) com o comando e o trecho da saída, ou `não exercitado: <motivo>`; número de performance com unidade, antes e depois.
 
 Com repositórios companheiros (chave `companion` do `risk.conf`): um commit e um PR por repositório, na branch de atividade de cada um. Primeiro o PR de quem expõe o contrato, que aceita o formato antigo e o novo até o outro entrar (se não der, a seção pede merge em sequência, sem deploy entre eles). Cada PR abre com `Par: <owner>/<repo>#<n>` e traz a mesma `## Ordem de merge`. Rótulo de risco: o da tarefa (`classify-diff.sh --companions`).
 
@@ -76,7 +76,7 @@ Commits pequenos e ordenados, cada um podendo virar PR sozinho. Correção de um
 
 PR pela API REST do GitHub (`gh api`), não pelo `gh pr`: os subcomandos dele (create, list, view, edit) usam GraphQL, que a sessão na nuvem recusa (HTTP 403), e a REST funciona nos dois lugares. O `gh api` preenche `{owner}/{repo}` pelo repositório da pasta.
 
-O PR abre em draft (`-F draft=true`) enquanto houver verificação pendente (revisão pesada pendente, lacuna de lente, fato de segurança não provado, CI ainda não rodado na branch); sai de draft quando a pendência fecha (no terminal local, `gh pr ready <n>`; na nuvem, `gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review`, porque a REST pública não tira de draft). Aqui o wstack difere de propósito do fluxo que abre direto para merge.
+O PR abre cedo, no primeiro push da branch, para o CI rodar enquanto o trabalho segue, e abre em draft (`-F draft=true`) enquanto houver verificação pendente (revisão pesada pendente, lacuna de lente, fato de segurança não provado, CI ainda não rodado na branch); sai de draft quando a pendência fecha (no terminal local, `gh pr ready <n>`; na nuvem, `gh api -X POST repos/{owner}/{repo}/pulls/<n>/ccr/ready_for_review`, porque a REST pública não tira de draft). Aqui o wstack difere de propósito do fluxo que abre direto para merge.
 
 Conferir o corpo com `node ${CLAUDE_PLUGIN_ROOT}/scripts/slop-check.mjs --pr <arquivo>` (skill `unslop`). Abrir com `gh api repos/{owner}/{repo}/pulls -f title='<título do commit principal>' -f head=<branch> -f base=<base> -F body=@<arquivo na pasta temporária> -F draft=true` e rotular com o nível de risco do `classify-diff.sh` (`gh api repos/{owner}/{repo}/issues/<n>/labels -f 'labels[]=risco:<trivial|simples|complexa|critica>'`).
 

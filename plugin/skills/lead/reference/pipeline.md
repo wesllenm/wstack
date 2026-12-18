@@ -22,7 +22,7 @@ O checkpoint alimenta a decisão de delegar em paralelo e de abrir atividades em
 **Blast radius.** Em CRITICA, e em COMPLEXA que toque contrato público, migration ou mensageria, carregar a skill `blast-radius` depois do escopo e antes da arena e do plano. O teste que falha se o fato de segurança não valer é o primeiro item do contrato do `implementer`, rodado antes do código; riscos confirmados viram foco das lentes; em CRITICA, o resultado vai ao `review-critical`. Fato abaixo do degrau 4 depois da implementação: `não provado` (`revisao.md`, etapa 3).
 - Auditoria de testes: `test-audit` modo auditoria → descoberta com `explore` em paralelo → candidatos com evidência no plano → aprovação (vale só para os listados) → lote por fronteira → validação → revisão pela seção Revisão (`review-critical` se remover contrato/segurança/arquitetura) → commit → handoff.
 
-Se o verificador confirmar achado bloqueante ou importante, corrigir dentro do escopo e revisar o delta (no máximo duas rodadas). Se o achado revelar decisão nova, interromper.
+Se o verificador confirmar achado que segura a entrega (`revisao.md`, etapa 3), corrigir dentro do escopo e revisar o delta (no máximo duas rodadas); o resto vira acompanhamento. Se o achado revelar decisão nova, interromper.
 
 ## Auditoria de testes como tarefa
 

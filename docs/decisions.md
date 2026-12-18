@@ -1737,3 +1737,29 @@ laço, variável), que o hook pede com razão; a correção ali é a sessão faz
 
 **Alternativas descartadas:** afrouxar o formato fechado do push para aceitar `cd <pasta> && git push` (o `cd` muda o
 repositório que o hook confere); uma lista de subcomandos do git com `push` no meio (só o `stash` aparece hoje).
+
+## 2026-12-18: só o demonstrável segura a entrega, PR cedo, lição sobe na escada e nova tentativa limpa
+
+**Decisão:** quatro regras no `lead`, sem mudança de hook nem de script:
+- **Revisão:** seguram o commit e o PR, e abrem rodada de correção, só o bloqueante confirmado, o importante com prova
+  executada que falha no HEAD, o gate determinístico vermelho e a documentação que o diff deixou errada. Importante
+  confirmado só por leitura e nit viram acompanhamento (Follow-ups do relatório e `## Escopo` do PR). Na fábrica, o
+  `--confirmados` do `backlog.mjs review` conta só o que segura, e o merge automático não espera o acompanhamento.
+- **PR cedo e prova real:** o PR abre em draft no primeiro push da branch, para o CI rodar junto com o trabalho. Diff
+  com comportamento visível sem `verify-<app>` leva a execução real (HTTP, CLI ou Playwright) na `## Verificação`, ou
+  `não exercitado: <motivo>`.
+- **Lição vira estrutura:** na segunda ocorrência, o destino padrão é o degrau 1 ou 2 da escada; parar no 3 ou no 4
+  pede o motivo e a linha em Backlog de mecanismo, que a manutenção do aprendizado passa a promover.
+- **Nova tentativa:** quando o `implementer` falha, a próxima tentativa vai para um subagente novo com o contrato
+  original e o relatório da falha, nunca o transcript; a rodada de correção da revisão já seguia essa regra.
+
+**Por quê:** rodadas de revisão se arrastavam por achado de opinião, que pela régua antiga era corrigido como
+qualquer importante; o PR só abria no fim, então o CI rodava depois de todo o trabalho; e a tentativa que continua no
+contexto da anterior tende a repetir a suposição que já caiu. Ideias do playbook de autopilot do pstack, adaptadas.
+
+**Alternativas descartadas:** mudar o `backlog.mjs` para separar contagens (a regra de qual achado segura fica na
+triagem, e o script só confere o número); obrigar a execução real mesmo sem como subir a aplicação (vira bloqueio sem
+valor; o `não exercitado` fica visível no PR).
+
+**Limites:** a regra de triagem é orientação, nenhum hook confere a classificação de um achado como acompanhamento; na
+execução por subagente da fábrica, o PR continua abrindo depois da revisão.
