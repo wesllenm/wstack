@@ -1720,3 +1720,20 @@ não o que rodou).
 
 **Limites:** conflito resolvido dentro do merge da base na branch do PBI não é revisado de novo; o fechamento do PBI
 no arquivo de backlog é à mão; apagar a branch do PBI continua com o desenvolvedor quando o proxy recusa `DELETE`.
+
+## 2026-12-18: `git stash push` e `.git` excluído não pedem mais aprovação
+
+**Decisão:** o `push-guard` tira `git [-C dir] stash push` do texto antes de procurar push, e o `path-guard` tira a
+exclusão de `.git` (`--exclude`, `--exclude-dir`, o glob negado do `rg`) antes de conferir as travas. As mensagens que
+a fábrica entrega à sessão do item e ao `implementer` pedem o push numa chamada só para ele, com a pasta por extenso.
+- **Só o stash como subcomando:** o git não deixa um alias esconder comando embutido, e o trecho tirado vira espaço,
+  então outro push no mesmo comando continua visto e julgado como antes.
+- **Exclusão não toca a pasta:** o `.git` citado em outro argumento continua pedindo. Com `--delete-excluded` o
+  `rsync` apagaria a pasta excluída no destino, então ali a exclusão continua contando.
+
+**Por quê:** num projeto que usa a fábrica, 6 dos 73 pedidos de permissão de três sessões entre 14 e 18/12 vieram
+dessas duas formas, sem nenhum risco por trás. Outros 22 vieram de push fora do formato fechado (`cd &&`, heredoc,
+laço, variável), que o hook pede com razão; a correção ali é a sessão fazer o push sozinho na chamada.
+
+**Alternativas descartadas:** afrouxar o formato fechado do push para aceitar `cd <pasta> && git push` (o `cd` muda o
+repositório que o hook confere); uma lista de subcomandos do git com `push` no meio (só o `stash` aparece hoje).

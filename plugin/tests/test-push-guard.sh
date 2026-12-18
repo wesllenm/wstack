@@ -46,6 +46,14 @@ expect ok 'git push -u origin claude/exec-manutencao-aprendizado-pyaaqb'
 expect ok 'git push origin abc123:refs/heads/wip/permissoes-1'
 expect ok 'git push -u origin chore/a:chore/a'
 expect ask 'git status && git push -u origin chore/a'
+# git stash push guarda mudança local: não é push, em qualquer posição do comando; outro push no mesmo comando segue julgado
+expect ok 'git stash push -- src'
+expect ok 'git -C /tmp/claude-0/scratchpad/fabrica-164 stash push -- src/NTimes.Web/src/routes'
+expect ok 'cd sub && git stash push -q -m "antes do bench" -- src && git stash pop -q'
+expect ok $'python3 - <<\'EOF\'\nprint(1)\nEOF\ngit stash push -q -- src tests\ngit stash pop -q'
+expect ask 'git stash push -- src && git push -u origin chore/a'
+expect ask 'git stash push; git push origin chore/a'
+expect ask 'git -c alias.x=y stash push && git push origin chore/a'
 # verificação pendente (o Stop encerrou um turno pela exceção): push de branch recusado, checkpoint wip/ segue
 # um marcador por sessão: qualquer um deles segura o push
 mkdir -p "$hermetic/.claude/.session" && printf 'verificação verde (sessão s2)\nhead: abc\n' > "$hermetic/.claude/.session/unverified-s2"

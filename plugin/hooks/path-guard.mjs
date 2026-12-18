@@ -122,6 +122,8 @@ const IMPLICIT = [
 // confere só segredo. rg fica fora (--pre executa um programa).
 const READONLY = /^(?:cat|ls|grep|head|tail|wc|shellcheck|node --check)(?: [^;&|`$()<>\n\r]*)?$/;
 const MAX = 20000;
+// Opção que exclui .git (com ou sem aspas e barra no fim): --exclude, --exclude-dir, e o glob negado do rg (-g, --glob, --iglob)
+const EXCLUDE_GIT = /(?<=\s)(?:--exclude(?:-dir)?(?:=|\s+)(['"]?)\.git\/?\1|(?:-g|--i?glob)(?:=|\s+)(['"]?)!\.git(?:\/\*{1,2})?\/?\2)(?=\s|$)/gi;
 
 const real = (p) => { try { return realpathSync.native(p).replace(/\\/g, '/'); } catch { return p.replace(/\\/g, '/'); } };
 const hit = (list, text) => list.find(([, re]) => re.test(text))?.[0];
@@ -161,7 +163,11 @@ export function verdict(cmd, cwd) {
   // URL de repositório remoto (https://…/x.git, ssh://…, git@host:x.git) não é caminho da máquina: o .git do fim dela
   // não é a pasta .git do repositório. Só a conferência das travas ignora a URL; segredo e programa já foram vistos acima.
   const local = text.replace(/(?:https?|ssh|git):\/\/[^\s'"`;&|)]+|(?<![\w/.-])[A-Za-z0-9._-]+@[A-Za-z0-9.-]+:[^\s'"`;&|)]+/gi, ' <url> ');
-  const guard = hit(guards, local);
+  // .git como padrão de exclusão (rsync, tar e grep --exclude=.git, grep --exclude-dir=.git, rg -g '!.git') tira a pasta da
+  // operação, não a toca: não conta como citação da trava. Com --delete-excluded o rsync apagaria a pasta excluída no
+  // destino, então ali a exclusão continua contando. Só a conferência das travas ignora o padrão, como com a URL acima.
+  const kept = /--delete-excluded/i.test(local) ? local : local.replace(EXCLUDE_GIT, ' <exclusão> ');
+  const guard = hit(guards, kept);
   if (guard) return `ASK o comando cita uma trava do harness (${guard}): no modo automático o Claude Code não aplica o ask de Edit a comandos de terminal`;
   return '';
 }
