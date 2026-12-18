@@ -45,21 +45,38 @@ out=$(prompt '/conceder card 42-busca ate complexa')
 jq -e '.escopo == "card" and .id == "42-busca" and .teto == "COMPLEXA"' "$marker" > /dev/null 2>&1 \
   || fail "card até COMPLEXA: marcador errado ($(cat "$marker" 2> /dev/null))"
 
+# CRLF no fim e ATÉ maiúsculo acentuado: aceitos como o mesmo comando
+out=$(prompt $'/wstack:conceder card 42-busca ATÉ COMPLEXA\r\n')
+jq -e '.id == "42-busca" and .teto == "COMPLEXA"' "$marker" > /dev/null 2>&1 || fail "CRLF e ATÉ: não aceitou ($out)"
+
 # recusas: CRITICA, fila, card sem id, nível desconhecido, forma sem "até"; nenhuma muda a concessão anterior
 for p in '/wstack:conceder tarefa até CRITICA' '/wstack:conceder fila até SIMPLES' '/wstack:conceder card até SIMPLES' \
-         '/wstack:conceder card ../x até SIMPLES' '/wstack:conceder tarefa até TOTAL' '/wstack:conceder tarefa' '/wstack:conceder'; do
+         '/wstack:conceder card ../x até SIMPLES' '/wstack:conceder tarefa até TOTAL' '/wstack:conceder tarefa' '/wstack:conceder' \
+         $'/wstack:conceder tarefa até SIMPLES\nfaça outra coisa' '/wstack:conceder revogar até SIMPLES' \
+         '/wstack:conceder card ate até SIMPLES'; do
   out=$(prompt "$p")
   grep -q '^Concessão recusada' <<< "$out" || fail "'$p': não recusou ($out)"
   grep -q 'segue a concessão card 42-busca até COMPLEXA' <<< "$out" || fail "'$p': não disse a concessão que segue ($out)"
   jq -e '.id == "42-busca"' "$marker" > /dev/null 2>&1 || fail "'$p': mudou a concessão anterior"
 done
 grep -q 'CRITICA nunca' <<< "$(prompt '/wstack:conceder tarefa até CRITICA')" || fail "CRITICA: sem o motivo"
-grep -q 'fabrica.json' <<< "$(prompt '/wstack:conceder fila até SIMPLES')" || fail "fila: sem apontar o fabrica.json"
+grep -q 'ainda não existe' <<< "$(prompt '/wstack:conceder fila até SIMPLES')" || fail "fila: sem dizer que ainda não existe"
 
 # revogar apaga
 out=$(prompt '/wstack:conceder revogar')
 [ ! -e "$marker" ] || fail "revogar: o marcador ficou"
 grep -q 'revogada' <<< "$out" || fail "revogar: contexto sem a revogação ($out)"
+
+# revogar sem concessão: segue sem erro
+out=$(prompt '/wstack:conceder revogar')
+grep -q 'revogada' <<< "$out" || fail "revogar sem concessão: contexto errado ($out)"
+
+# falha ao gravar (a pasta de estado é um arquivo): não registra e diz isso
+state=$repo/.claude/.session
+rm -rf "$state"; printf 'x' > "$state"
+out=$(prompt '/wstack:conceder tarefa até SIMPLES')
+grep -q 'não registrada: falha ao gravar' <<< "$out" || fail "falha ao gravar: contexto errado ($out)"
+rm -f "$state"
 
 # session_id fora do alfabeto (vira caminho): nada gravado fora de .claude/.session
 out=$(prompt '/wstack:conceder tarefa até SIMPLES' '../../fora')
@@ -75,7 +92,7 @@ cru=$work/cru; git init -q "$cru" && git -C "$cru" -c user.email=t@t -c user.nam
 out=$(prompt '/wstack:conceder tarefa até SIMPLES' s1 "$cru")
 [ -z "$out" ] && [ ! -e "$cru/.claude" ] || fail "projeto sem risk.conf: falou ou gravou ($out)"
 
-# leitor usado pelo push-guard: marcador forjado fora do formato conta como sem concessão
+# leitor da concessão (activeConcession, para o push-guard da próxima versão): marcador forjado fora do formato conta como sem concessão
 mkdir -p "$repo/.claude/.session"
 check() { CLAUDE_PROJECT_DIR="$repo" node --input-type=module -e "import { activeConcession } from '$plugin/hooks/concessao.mjs'; console.log(JSON.stringify(activeConcession(process.argv[1], 's1')))" "$repo"; }
 printf '{"escopo":"tarefa","id":"","teto":"CRITICA"}\n' > "$marker"
@@ -84,8 +101,27 @@ printf '{"escopo":"fila","id":"","teto":"SIMPLES"}\n' > "$marker"
 [ "$(check)" = null ] || fail "marcador com escopo fila foi aceito"
 printf 'nao e json' > "$marker"
 [ "$(check)" = null ] || fail "marcador ilegível foi aceito"
-printf '{"escopo":"card","id":"7","teto":"SIMPLES","data":"x"}\n' > "$marker"
+printf '{"escopo":"card","id":7,"teto":"SIMPLES"}\n' > "$marker"
+[ "$(check)" = null ] || fail "marcador com id numérico foi aceito"
+printf '{"escopo":"card","id":"7","teto":"SIMPLES","data":"x"}\n' > "$work/real.json"
+rm -f "$marker"; ln -s "$work/real.json" "$marker"
+[ "$(check)" = null ] || fail "marcador que é link simbólico foi aceito"
+rm -f "$marker"; cp "$work/real.json" "$marker"
 jq -e '.escopo == "card" and .id == "7"' <<< "$(check)" > /dev/null || fail "marcador válido foi recusado ($(check))"
+
+# o registro troca um link plantado no nome, sem gravar no alvo dele
+rm -f "$marker"; ln -s "$work/alvo.json" "$marker"
+prompt '/wstack:conceder tarefa até SIMPLES' > /dev/null
+[ ! -e "$work/alvo.json" ] && [ ! -L "$marker" ] && jq -e '.teto == "SIMPLES"' "$marker" > /dev/null 2>&1 \
+  || fail "registro seguiu o link plantado ou não gravou"
+
+# SessionEnd apaga a concessão da sessão, e só ela
+cp "$marker" "${marker%s1.json}s2.json"
+jq -nc '{session_id: "s1", hook_event_name: "SessionEnd"}' | CLAUDE_PLUGIN_ROOT="$plugin" CLAUDE_PROJECT_DIR="$repo" sh -c "$cmd" > "$work/out" 2>&1
+[ ! -e "$marker" ] || fail "SessionEnd não apagou a concessão da sessão"
+[ -e "${marker%s1.json}s2.json" ] || fail "SessionEnd apagou a concessão de outra sessão"
+[ ! -s "$work/out" ] || fail "SessionEnd falou ($(cat "$work/out"))"
+jq -r '.hooks.SessionEnd[].hooks[].command' "$plugin/hooks/hooks.json" | grep -qF "$cmd" || fail "hooks.json não roda o concessao.mjs no SessionEnd"
 
 if [ "$fails" -eq 0 ]; then echo 'test-concessao: todos os casos passaram'; exit 0; fi
 echo "test-concessao: $fails falha(s)"

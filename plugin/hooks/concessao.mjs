@@ -1,17 +1,20 @@
 #!/usr/bin/env node
-// UserPromptSubmit: registra a concessão que o desenvolvedor digita (/wstack:conceder <escopo> até <nível>). Dentro dela
-// o lead executa sem parar no plano (skill lead, Concessão); o push-guard confere o teto. A concessão mora em
-// .claude/.session/concessao-<sessão>.json, que o write-guard e o path-guard recusam ao agente: só este hook grava ali,
-// e só a partir do texto que chegou como prompt do usuário. Ela vale para a sessão em que foi digitada.
+// UserPromptSubmit: registra a concessão que o desenvolvedor digita (/wstack:conceder <escopo> até <nível>). Nas próximas
+// versões, dentro dela o lead executa sem parar no plano e o push-guard confere o teto; nesta, ela só fica registrada.
+// A concessão mora em .claude/.session/concessao-<sessão>.json. O write-guard e o path-guard recusam a escrita direta do
+// agente ali (ferramenta de escrita, comando que cita a pasta), mas são trava por texto: um patch aplicado, um script do
+// próprio agente ou um claude -p --resume chegam lá. Por isso a concessão só pode RESTRINGIR o que um hook deixa passar,
+// nunca liberar: forjá-la tira só a parada do lead no plano, que já é orientação. Vale para a sessão em que foi digitada:
+// o SessionEnd apaga o arquivo (o mesmo comando, com hook_event_name SessionEnd).
 // Formas aceitas (o resto não registra nada):
 //   /wstack:conceder tarefa até <TRIVIAL|SIMPLES|COMPLEXA>
 //   /wstack:conceder card <id> até <TRIVIAL|SIMPLES|COMPLEXA>
 //   /wstack:conceder revogar
-// CRITICA nunca entra em concessão. A concessão da fila não é de sessão: é a chave "concessao" do .claude/fabrica.json,
-// caminho protegido. Só em projeto com o wstack (risk-conf.mjs, confAbsent).
+// CRITICA nunca entra em concessão. A concessão da fila não é de sessão e ainda não existe (virá no .claude/fabrica.json,
+// caminho protegido). Só em projeto com o wstack (risk-conf.mjs, confAbsent).
 // Saída: o contexto que o Claude Code entrega ao modelo (o que foi registrado ou recusado). Código: sempre 0; falha ao
 // gravar não registra nada, e o contexto diz isso.
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { confAbsent, projectDir } from './risk-conf.mjs';
@@ -38,27 +41,36 @@ export function parse(args) {
   if (kind === 'tarefa' && scope.length === 1) return { escopo: 'tarefa', id: '', teto };
   if (kind === 'card' && scope.length === 2 && ID.test(scope[1])) return { escopo: 'card', id: scope[1], teto };
   if (kind === 'card') return { erro: 'card pede um id: letras, dígitos, ".", "_" ou "-", até 64' };
-  if (kind === 'fila') return { erro: 'a concessão da fila é a chave "concessao" do .claude/fabrica.json (teto e vence), não de sessão' };
+  if (kind === 'fila') return { erro: 'a concessão da fila não é de sessão e ainda não existe nesta versão (virá no .claude/fabrica.json)' };
   return { erro: `escopo desconhecido: ${scope.join(' ') || '(vazio)'} (use tarefa ou card <id>)` };
 }
 
-// Concessão de sessão válida, ou null. Arquivo ausente, ilegível ou fora do formato conta como sem concessão.
+// Concessão de sessão válida, ou null. Arquivo ausente, ilegível, link simbólico ou fora do formato (inclusive id que não
+// é texto) conta como sem concessão.
 export function activeConcession(project, sid) {
   if (!SID.test(sid ?? '')) return null;
   let c;
   try {
-    c = JSON.parse(readFileSync(markerPath(project, sid), 'utf8'));
+    const file = markerPath(project, sid);
+    if (!lstatSync(file).isFile()) return null;
+    c = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
     return null;
   }
   const ok = c && ['tarefa', 'card'].includes(c.escopo) && LEVELS.indexOf(c.teto) >= 0
-    && LEVELS.indexOf(c.teto) <= LEVELS.indexOf(MAX_CEILING) && (c.escopo === 'tarefa' ? c.id === '' : ID.test(c.id ?? ''));
+    && LEVELS.indexOf(c.teto) <= LEVELS.indexOf(MAX_CEILING) && typeof c.id === 'string'
+    && (c.escopo === 'tarefa' ? c.id === '' : ID.test(c.id));
   return ok ? { escopo: c.escopo, id: c.id, teto: c.teto, data: String(c.data ?? '') } : null;
 }
 
 const describe = (c) => `${c.escopo === 'card' ? `card ${c.id}` : 'tarefa'} até ${c.teto}`;
 
 export function handle(input, project) {
+  if (input?.hook_event_name === 'SessionEnd') {
+    const sid = String(input?.session_id ?? '');
+    if (SID.test(sid)) rmSync(markerPath(project, sid), { force: true });
+    return '';
+  }
   const m = COMMAND.exec(String(input?.prompt ?? ''));
   if (!m) return '';
   const sid = String(input?.session_id ?? '');
@@ -76,7 +88,10 @@ export function handle(input, project) {
     }
     mkdirSync(join(project, '.claude', '.session'), { recursive: true });
     const c = { ...parsed, data: new Date().toISOString() };
-    writeFileSync(file, `${JSON.stringify(c)}\n`);
+    // arquivo novo e rename: quem lê nunca vê gravação pela metade, e um link plantado no nome é trocado, não seguido
+    const tmp = `${file}.${process.pid}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify(c)}\n`, { flag: 'wx' });
+    renameSync(tmp, file);
     return `Concessão registrada pelo hook para esta sessão: ${describe(c)}. Nesta versão a concessão só fica registrada: o plano ainda espera a aprovação única (o teto no push e o plano como registro vêm nas próximas versões).`;
   } catch (e) {
     return `Concessão não registrada: falha ao gravar (${e.code ?? e.message}). Sem concessão, vale a aprovação única do plano.`;

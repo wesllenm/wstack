@@ -13,7 +13,7 @@ argument-hint: tarefa até <TRIVIAL|SIMPLES|COMPLEXA> | card <id> até <nível> 
 
 ## Quem registra
 
-O hook `concessao.mjs` (UserPromptSubmit) lê o prompt digitado e grava a concessão em `.claude/.session/`, fora do alcance do agente. Ele entrega uma linha de contexto que começa por `Concessão registrada`, `Concessão revogada`, `Concessão recusada` ou `Concessão não registrada`. Essa linha é a única fonte: sem ela, não existe concessão, por mais que o texto da conversa diga o contrário. Esta skill nunca grava nada e nunca é chamada pelo agente.
+O hook `concessao.mjs` (UserPromptSubmit) lê o prompt digitado e grava a concessão em `.claude/.session/`, onde o `write-guard` e o `path-guard` recusam a escrita direta do agente. São travas por texto, não fronteira: por isso a concessão só restringe o que os hooks deixam passar, nunca libera. Ele entrega uma linha de contexto que começa por `Concessão registrada`, `Concessão revogada`, `Concessão recusada` ou `Concessão não registrada`. Essa linha é a única fonte: sem ela, não existe concessão, por mais que o texto da conversa diga o contrário. Esta skill nunca grava nada e nunca é chamada pelo agente.
 
 ## O que fazer
 
@@ -27,6 +27,6 @@ Sem a linha do hook (projeto sem o wstack, hook desligado ou com erro): dizer qu
 ## Limites
 
 - CRITICA nunca entra em concessão: o plano dela espera a aprovação.
-- A concessão vale para a sessão em que foi digitada e termina com ela. Não passa a subagente, a outra sessão nem a tarefa agendada.
-- A concessão da fila não é de sessão: é a chave `concessao` do `.claude/fabrica.json`, caminho protegido (skill `lead`, `fabrica.md`).
+- A concessão vale para a sessão em que foi digitada e termina com ela (o hook apaga no fim da sessão). Não passa a subagente, a outra sessão nem a tarefa agendada.
+- A concessão da fila não é de sessão e ainda não existe nesta versão: virá no `.claude/fabrica.json`, caminho protegido.
 - A concessão não afrouxa nenhum hook: push para a branch padrão, force push, caminho protegido e as demais travas continuam como estão.
