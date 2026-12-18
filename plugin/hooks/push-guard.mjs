@@ -83,12 +83,16 @@ const FLAG = '(?:-u|--set-upstream|-q|--quiet|-v|--verbose|--porcelain|--dry-run
 const SINK = '(?:/dev/null|/tmp/[A-Za-z0-9._/-]+)';
 const REDIR = `(?:[12]?>&[12]|&>>? *${SINK}|[12]?>>? *${SINK})`;
 const DIR = '[A-Za-z0-9._/][A-Za-z0-9._/-]*';
+// git stash push guarda mudança local e não fala com remoto: o "push" dele não é o subcomando push. A forma sai do texto
+// antes de procurar push, só com o stash como subcomando (git [-C dir] stash push; o git não deixa um alias esconder comando
+// embutido). Trocada por espaço: outro push no mesmo comando continua visto e julgado como antes.
+const STASH_PUSH = new RegExp(`(^|[^A-Za-z0-9_.\\/-])git(?: +-C +${DIR})? +stash +push(?![A-Za-z0-9_.-])`, 'g');
 
 function verdict(cmd, cwd) {
   // o bash junta barra + quebra de linha antes de ler o comando: "pu\<LF>sh" é push, e "git \<LF>push" escaparia do
   // formato fechado e da busca de git ... push, que não atravessam a quebra
   const joined = cmd.replace(/\\\r?\n/g, '');
-  if (!/\bpush\b/.test(joined)) return 'OK';
+  if (!/\bpush\b/.test(joined.replace(STASH_PUSH, '$1 '))) return 'OK';
   const comp = companionVerdict(cmd, cwd);
   if (comp) return comp;
   const ext = optInVerdict(cmd, cwd);
@@ -117,7 +121,7 @@ function verdict(cmd, cwd) {
     return c ? `ASK a configuração do git desvia o push: ${c}` : published(dir, specs);
   }
   // fora do formato fechado: git ... push fora de aspas é sempre ASK (texto entre aspas é dado)
-  const bare = cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, ' ');
+  const bare = cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, ' ').replace(STASH_PUSH, '$1 ');
   if (/(^|[^A-Za-z0-9_.\/-])git\b[^\n]*\bpush\b/.test(bare)) return v.startsWith('ASK') ? v : 'ASK git push fora do formato liberado (use: git push -u origin <branch de atividade>, sozinho no comando)';
   return 'OK';
 }

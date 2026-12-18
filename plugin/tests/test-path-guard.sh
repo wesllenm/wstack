@@ -220,6 +220,19 @@ for c in 'cp x .git/config' 'git clone https://github.com/a/b.git .git' 'cp hook
   nuvem ask "$c"
   expect ask "$c"
 done
+# .git como padrão de exclusão tira a pasta da operação: livre (nuvem e local); com --delete-excluded o rsync a apagaria no
+# destino, e a pasta citada em outro argumento continua pedindo
+for c in 'rsync -a --exclude=bin --exclude=obj --exclude=.git /tmp/s/fabrica-148/ /tmp/s/mut148/' \
+  'rsync -a --exclude .git/ a/ b/' "tar -czf /tmp/x.tgz --exclude='.git' ." 'grep -rn foo . --exclude-dir=.git | head -5' \
+  "rg -n foo -g '!.git' . | head" 'rg -n foo --glob=!.git/** .'; do
+  nuvem livre "$c"
+  expect livre "$c"
+done
+for c in 'rsync -a --delete --delete-excluded --exclude=.git a/ b/' 'rsync -a --exclude=.git a/.git/ b/' \
+  'grep -rn foo --exclude-dir=.git .git/hooks | head' 'cp x .git/config --exclude=.git'; do
+  nuvem ask "$c"
+  expect ask "$c"
+done
 VCWD=$proj/.git/hooks nuvem ask 'cp a pre-push'
 VCWD=$proj/.git nuvem ask 'ls'
 nuvem livre 'git config --get user.name'

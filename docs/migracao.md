@@ -317,6 +317,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   Chaves novas e opcionais no `.claude/fabrica.json`: `pbi_prefix` (padrão `pbi/`) e `ci_completo` (padrão
   `ci-completo`). Quem não usa PBI não muda nada. Para usar, o workflow do projeto roda o CI rápido em PR para `pbi/*`,
   o completo em PR para a base e em PR com `risco:CRITICA`, e o job completo publica o check `ci-completo`.
+- 0.0.73: dois falsos alarmes a menos. O `push-guard` não lê mais `git stash push` como push, e o `path-guard` não
+  pede aprovação quando o `.git` aparece só como exclusão (`--exclude=.git`, `--exclude-dir=.git`, `rg -g '!.git'`),
+  fora do `rsync --delete-excluded`. As mensagens da fábrica pedem o push numa chamada só para ele. O projeto não
+  precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

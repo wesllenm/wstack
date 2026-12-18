@@ -51,7 +51,7 @@ Com `"merge": "auto"`, no lugar da Análise e sugestão, sem perguntar e sem esp
 
 ## Execução por subagente
 
-Sem ferramenta para abrir sessão, esta sessão conduz cada item iniciado até o merge, sem pedir permissão nem confirmação para nenhum passo abaixo:
+Sem ferramenta para abrir sessão, esta sessão conduz cada item iniciado até o merge, sem pedir permissão nem confirmação para nenhum passo abaixo (o push, aqui e no `implementer`, vai numa chamada só para ele: `git -C <pasta do worktree> push -u origin <branch>`, com a pasta por extenso e sem `cd`, `&&`, variável, heredoc ou laço no mesmo comando; o push-guard pede aprovação para qualquer outra forma):
 1. Worktree próprio por item, na branch dele: `git fetch origin <branch>` e `git worktree add <pasta temporária>/fabrica-<id> -B <branch> FETCH_HEAD`.
 2. Um `implementer` em segundo plano por item, com a `mensagem` do refill, exata, e o caminho do worktree como pasta de trabalho. Ele implementa, testa, commita e faz push; não abre PR.
 3. Quando ele volta: as lentes e o `review-verifier` sobre o diff da branch contra a base, em subagentes que não carregam o contexto da implementação (`revisao.md`), e o `review-critical` em CRITICA; achado confirmado se corrige no worktree, com push. Depois o PR da branch para a `base` que o refill devolveu (a branch do PBI, em task de PBI; senão a base do projeto), rotulado com o nível de risco, pela API REST.
