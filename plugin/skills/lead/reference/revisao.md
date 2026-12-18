@@ -56,22 +56,31 @@ Juntar os candidatos de todas as lentes e grupos, incluindo `review-critical`, `
 
 As provas do verificador rodam com as travas de Bash de sempre: não abrir exceção de permissão para elas. Triagem pelo `lead`:
 
-- `confirmado` bloqueante ou importante: corrigir dentro do escopo;
-- `confirmado` nit: corrigir se for barato e dentro do escopo; senão follow-up;
+- `confirmado` que segura a entrega (abaixo): corrigir dentro do escopo;
+- `confirmado` que não segura a entrega: corrigir na rodada que já vai acontecer, se for barato e dentro do escopo; senão acompanhamento;
 - `plausível` bloqueante ou importante: provar com um teste que falha (gate de autoria da `test-audit`), escrito pelo `implementer` a partir do `como provar` (com `falta prova`, o verificador já diz qual teste); rodado o teste, o candidato volta ao verificador com a prova. Se falhar, corrigir; se não falhar, descartar; se não der para provar, acionar o `review-critical`;
 - `plausível` nit e `refutado`: descartar;
 - `preexistente`: nunca corrigir na tarefa; follow-up no relatório;
 - achado que exige decisão nova de produto, arquitetura ou escopo: interromper.
+
+**O que segura a entrega.** Só o que dá para mostrar segura o commit e o PR e abre rodada de correção:
+- bloqueante confirmado;
+- importante confirmado com prova executada que falha no HEAD (o teste, o comando do verificador, a reprodução na aplicação);
+- gate determinístico vermelho (build, analisador, teste, CI);
+- documentação que o diff deixou errada, com a linha citada.
+
+Importante confirmado só por leitura, sem prova executada (inclusive `reuse`, `simplicity` e `scope`), e nit não seguram: viram **acompanhamento**, uma linha em Follow-ups do relatório e na `## Escopo` do PR com o achado e a evidência, e não abrem rodada sozinhos. Opinião não segura entrega; o que for defeito ganha prova e passa a segurar. Plausível segue a regra acima: provar ou descartar.
 
 Em CRITICA, executar a prova do fato de segurança devolvida pelo `review-critical` antes do commit: um teste novo passa pelo gate de autoria da `test-audit`; uma condução usa a skill `verify-<app>` do projeto. O relatório traz o fato, o degrau de prova alcançado (`review-rubric`, Degraus de prova) e a evidência. Fato abaixo do degrau 4 sai como `não provado` e o commit espera a decisão do desenvolvedor.
 
 ## 4. Corrigir e revisar o delta
 
 - Correções de simplicidade confirmadas: aplicar direto ou delegar ao `simplify` quando forem três ou mais.
+- Rodada de correção só por achado que segura a entrega (etapa 3); acompanhamento não conta para abrir rodada nem para o limite de duas.
 - Depois das correções, rodar de novo só as lentes que tiveram achado confirmado, sobre o delta, e o verificador sobre os novos candidatos.
-- Máximo de duas rodadas de correção; se restar bloqueante confirmado depois da segunda, interromper com o estado e os achados.
+- Máximo de duas rodadas de correção; se restar achado que segura a entrega depois da segunda, interromper com o estado e os achados.
 - Rodada de correção delegada vai para um subagente novo, com o contrato original, o relatório da rodada anterior e os achados confirmados; retomar o mesmo `implementer` só quando o estado dele (worktree com mudança não commitada) for caro de mover. Quem escreveu tende a defender o próprio código.
-- Cada achado termina com um destino: `corrigido`, `recusado` (com motivo) ou `não aplicável`; esse registro vai para o relatório.
+- Cada achado termina com um destino: `corrigido`, `acompanhamento`, `recusado` (com motivo) ou `não aplicável`; esse registro vai para o relatório.
 
 ## Calibração
 

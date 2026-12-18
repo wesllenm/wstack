@@ -18,7 +18,7 @@ Antes do relatório final:
 12. nada que já existia removido sem pergunta;
 13. todo comando de banco do diff com veredito da `query-plan`, nenhum **bloqueia** em aberto e planos brutos fora do repositório;
 14. nenhuma supressão nova de analisador (`#pragma warning disable`, `[SuppressMessage]`, `NoWarn`, regra rebaixada no `.editorconfig`) sem autorização;
-15. todo candidato de revisão tem veredito do `review-verifier` e todo confirmado tem destino (corrigido, recusado com motivo, não aplicável); nenhum bloqueante confirmado em aberto;
+15. todo candidato de revisão tem veredito do `review-verifier` e todo confirmado tem destino (corrigido, recusado com motivo, não aplicável); nenhum achado que segura a entrega (`revisao.md`, etapa 3) em aberto;
 16. em código crítico com mutação configurada, nenhum mutante sobrevivente em linha do diff sem teste ou justificativa de equivalência; relatórios de mutação fora do repositório;
 17. Totais de `docs/review-calibration.md` atualizados com os achados desta revisão e, na primeira tarefa da sessão, o feedback de PR lido ou registrado como não aplicável;
 18. leitura de banco e integração externa do diff com teste de contagem; com `quente:`, `bench-compare.sh` rodado e cada linha ALOCAÇÃO, ESCALA, ORÇAMENTO, EXCEÇÃO, TAMANHO ou REMOVIDO corrigida ou justificada; anomalias da suíte instrumentada com destino; resultados e perfis fora do repositório;
@@ -62,7 +62,7 @@ Revisões:
 - interrogate — não configurado | não aplicável (nível) | modelo — candidatos: N — descartados na ancoragem: N — confirmados: N | falhou: modelos — motivo — decisão (CRITICA: commit esperou o desenvolvedor)
 - security-agent (Opus) — executado ou não aplicável
 - rodadas de correção: N
-Achados confirmados: id — severidade — categoria — arquivo:linha — prova: comando → trecho da saída (ou degrau e motivo, sem prova exigida) — destino (corrigido | recusado: motivo | não aplicável)
+Achados confirmados: id — severidade — categoria — arquivo:linha — prova: comando → trecho da saída (ou degrau e motivo, sem prova exigida) — destino (corrigido | acompanhamento | recusado: motivo | não aplicável)
 Restrições em comentário: nenhuma | arquivo:linha — regra — garantia proposta (aprovada e implementada | proposta | não garantida)
 Preexistentes (follow-up): arquivo:linha — problema
 Calibração: nenhuma | categoria — refutados/recusados — proposta para Não reportar de docs/review-rubric.md
@@ -73,7 +73,7 @@ Arena: não aplicável | pergunta — propostas — reenquadrada — juiz: propo
 Aprendizado: nenhum | aceitas: lição — destino | rejeitadas: lição — motivo | backlog: lição — mecanismo proposto (linha em Backlog de mecanismo); falha recorrente — onde foi promovida | proposta; correções na sessão: nenhuma | fato — degrau — aplicado | proposta | recusado; linha adicionada em docs/review-calibration.md; feedback de PR: não lido | PRs #… — N comentários — escaparam: categorias — recusados: categorias; manutenção: não necessária | sugerida — motivo
 Limpeza: removido / mantido (motivo) / preexistente aguardando decisão
 Riscos e limitações:
-Follow-ups: candidatos de test-audit e itens fora do escopo
+Follow-ups: candidatos de test-audit, itens fora do escopo e achados de acompanhamento (achado — evidência)
 Stop condition: [x] critério ...
 🎯 Resultado final:
 

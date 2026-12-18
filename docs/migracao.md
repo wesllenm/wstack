@@ -321,6 +321,12 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   pede aprovação quando o `.git` aparece só como exclusão (`--exclude=.git`, `--exclude-dir=.git`, `rg -g '!.git'`),
   fora do `rsync --delete-excluded`. As mensagens da fábrica pedem o push numa chamada só para ele. O projeto não
   precisa mudar nada.
+- 0.0.74: quatro regras novas no `lead`, só de texto. Na revisão, só o que dá para mostrar segura a entrega
+  (bloqueante confirmado, prova que falha no HEAD, gate vermelho, documentação que o diff deixou errada); o resto vira
+  acompanhamento no PR, e na fábrica o `--confirmados` conta só o que segura. O PR abre em draft no primeiro push, e o
+  diff com comportamento visível leva a execução real da funcionalidade na `## Verificação`. Lição na segunda
+  ocorrência vai para o degrau 1 ou 2, ou leva o motivo. Nova tentativa do `implementer` vai para um subagente novo. O
+  projeto não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
