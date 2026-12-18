@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.74.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.75.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -258,7 +258,7 @@ segurança continuam (`docs/decisions.md`, plugin inerte sem risk.conf).
 plugin/
   .claude-plugin/plugin.json      nome e versão
   agents/       18 subagentes (wstack:<nome>)
-  skills/       35 skills (/wstack:<nome>); em lead/playbooks/, 6 playbooks por tipo de tarefa
+  skills/       36 skills (/wstack:<nome>); em lead/playbooks/, 6 playbooks por tipo de tarefa
   hooks/        hooks.json e as travas e verificações
   scripts/      scripts que as skills, os agentes e os hooks chamam
   cloud/        setup.sh do ambiente da nuvem
@@ -403,7 +403,8 @@ passam antes do commit e do fim do turno, não que existam. Que testes escrever,
 - **Workflow:** `lead` (o processo acima), `commit`, `review-rubric` (régua comum de severidade, evidência e formato
   dos achados), `test-audit` (gate de autoria de testes e auditoria), `recall` (sessões anteriores), `correct`
   (correção do desenvolvedor registrada na hora, com o degrau da escada), `unslop` (texto técnico em PT-BR sem
-  enfeite), `bootstrap` (adoção num projeto), `blast-radius` (o que a mudança pode quebrar fora do diff e o fato
+  enfeite), `bootstrap` (adoção num projeto), `conceder` (só por `/wstack:conceder`: concessão por escopo com teto
+  de risco, registrada pelo hook `concessao`), `blast-radius` (o que a mudança pode quebrar fora do diff e o fato
   de segurança que a prova, no plano de CRITICA e de COMPLEXA com contrato, migration ou mensageria), `no-prose`
   (só por `/no-prose`: troca o texto do projeto que o agente lê por código e mede o resto por ablação cega com o
   `scripts/ablation.mjs`).
@@ -448,7 +449,8 @@ veredito), escolhidas depois da classificação de risco: o risco decide os gate
 | `PostToolUse` Bash e edição | `registro-lembrete` | depois de comando git que cria commit (`commit`, `rebase`, `merge`, `cherry-pick`, `pull`, `revert`, `am`) e deixa commit de código sem linha de Registro, entrega o formato da linha e os valores desta sessão; ao gravar a linha com `pedidos:` abaixo da transcrição, diz o valor certo na hora; tudo antes do `Stop` cobrar |
 | `Stop` | `verify-on-stop` | não encerra com build, formato ou teste vermelho, nem sem registro de aprendizado depois de commit de código (com subagente em segundo plano rodando, o registro é cobrado no fim de turno depois que ele termina); os campos `princípios:` e `pedidos:` do registro são conferidos contra a transcrição da sessão; quando não consegue conferir (script, node ou entrada quebrados), bloqueia em vez de passar, e só libera com a exceção em `.claude/verify-blocked.md`, que só você aprova, vale para a sessão que a gravou e para um encerramento, e aparece para você ao encerrar |
 | `SessionStart` | `session-start`, `sessions.sh`, `map-staleness`, `remote-check`, `backlog.mjs`, `cloud-services` | versão em uso, registro da sessão, aviso de mapa de features velho, branch atrás ou divergente do remoto (com fetch), estado da fábrica de PRs e pedido de analisar o backlog ou de repor até a meta, serviços da nuvem |
-| `SessionEnd` | `sessions.sh` | tira a sessão do registro |
+| `UserPromptSubmit` | `concessao` | registra a concessão que você digita (`/wstack:conceder tarefa até SIMPLES`, `card <id> até <nível>`, `revogar`) em `.claude/.session/`, onde a escrita direta do agente é recusada, e a apaga no fim da sessão; CRITICA nunca entra |
+| `SessionEnd` | `sessions.sh`, `concessao` | tira a sessão do registro e apaga a concessão dela |
 | `Notification` | `notify` | aviso do sistema operacional quando a sessão espera você |
 
 Os hooks são cinto de segurança, não fronteira: leem o texto do comando, e um caminho montado para esconder não

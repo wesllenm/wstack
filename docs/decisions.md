@@ -1763,3 +1763,36 @@ valor; o `não exercitado` fica visível no PR).
 
 **Limites:** a regra de triagem é orientação, nenhum hook confere a classificação de um achado como acompanhamento; na
 execução por subagente da fábrica, o PR continua abrindo depois da revisão.
+
+## 2026-12-18: concessão por escopo, registrada por hook a partir do prompt
+
+**Decisão:** o desenvolvedor concede um escopo com teto de risco digitando `/wstack:conceder tarefa até <nível>` ou
+`/wstack:conceder card <id> até <nível>` (e `revogar`). O hook `concessao.mjs`, no `UserPromptSubmit`, reconhece só o
+prompt que é exatamente esse comando e grava `.claude/.session/concessao-<sessão>.json`, onde o `write-guard` e o
+`path-guard` recusam a escrita direta do agente; o `SessionEnd` apaga o arquivo. A skill `conceder` tem `disable-model-invocation` e só confirma o que o hook disse.
+- **Teto máximo COMPLEXA:** CRITICA nunca entra em concessão; o plano dela espera a aprovação.
+- **Só de sessão:** a concessão termina com a sessão e não passa a subagente nem a tarefa agendada. A da fila será a
+  chave `concessao` do `.claude/fabrica.json`, caminho protegido, com `vence` obrigatório.
+- **Não afrouxa trava:** a concessão só tira a parada do `lead` no plano. A trava que ela acrescenta é o teto no push
+  (próxima versão: acima do teto, o `push-guard` pede aprovação no terminal e recusa na nuvem).
+
+Ordem das versões: a 0.0.75 registra (este passo); a seguinte põe o teto no `push-guard`; a outra muda o texto do
+`lead` (plano como registro em `docs/planos/<id>.md` com a linha `Concessão:`). Até a última, nada muda no
+comportamento.
+
+**Por quê:** cada tarefa parava no plano esperando aprovação, inclusive as pequenas de uma fila que o desenvolvedor já
+tinha decidido. A concessão precisava morar num lugar que um hook lê, para o teto ser conferido e não ficar só como
+instrução.
+
+**Alternativas descartadas:** arquivo commitado por concessão de card (pesado para uma decisão de sessão); concessão
+dita no chat e lembrada pelo modelo (nenhum hook conseguiria conferir o teto); deixar CRITICA entrar com teto
+explícito (é o nível em que a aprovação do plano mais vale).
+
+**Limites:** o hook não sabe se o prompt veio de uma pessoa. Mensagem de tarefa agendada, de outra sessão ou de um
+`claude -p` que o agente rode pelo Bash também chega como prompt (o `prove-concessao.sh` mede o comando digitado e o
+controle pela ferramenta Skill, não esses caminhos). E o agente consegue forjar a concessão: o `write-guard` e o
+`path-guard` são trava por texto, e um patch aplicado (`git apply`), um script do próprio agente ou um `claude -p
+--resume` com o id da sessão gravam o arquivo sem passar por eles (revisão de segurança do PR 99). Daí a regra que vale
+para as versões seguintes: a concessão só restringe o que um hook deixa passar, nunca libera. Forjá-la tira só a
+parada do `lead` no plano, que já é orientação; apagá-la para fugir do teto é o mesmo desvio que apagar qualquer
+marcador, e o teto no push precisa ser desenhado sabendo disso.

@@ -327,6 +327,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   diff com comportamento visível leva a execução real da funcionalidade na `## Verificação`. Lição na segunda
   ocorrência vai para o degrau 1 ou 2, ou leva o motivo. Nova tentativa do `implementer` vai para um subagente novo. O
   projeto não precisa mudar nada.
+- 0.0.75: primeira parte da concessão por escopo. O hook `concessao` (`UserPromptSubmit`) registra a concessão que o
+  desenvolvedor digita com `/wstack:conceder tarefa até <nível>`, `card <id> até <nível>` ou `revogar`, e a skill
+  `conceder` só confirma. Nesta versão a concessão fica registrada, e nada muda no comportamento: o `push-guard` passa
+  a conferir o teto e o `lead` passa a segui-la nas próximas versões. O projeto não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
