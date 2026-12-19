@@ -253,6 +253,41 @@ grep -qF 'git -C <pasta do worktree> push -u origin' <<< "$m" && grep -qF 'sem c
 printf '{"merge": "auto", "subagentes": 0, "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
 bl state > /dev/null 2>&1; [ $? = 2 ] && ok sub-config-invalida || fail sub-config-invalida 'aceitou subagentes 0'
 
+# concessão da fila: item acima do teto ou sem nível estimado fica fora do lote, antes de contar as vagas; o item no
+# teto entra; o plano do iniciado traz a linha, também no modo manual
+cat >> "$p/docs/backlog.md" << 'EOF'
+- [ ] 35: Ajuste de texto
+- [ ] 36: Novo fluxo de pagamento
+- [ ] 37: Sem estimativa de risco
+- [ ] 38: Ordenar lista
+- [ ] 39: Corrigir rótulo
+EOF
+echo '[{"id":"36","paths":["src/q/**"],"risk":"COMPLEXA"},{"id":"35","paths":["src/p/**"],"risk":"TRIVIAL"},{"id":"38","paths":["src/t/**"],"risk":"SIMPLES"},{"id":"37","paths":["src/s/**"]},{"id":"39","paths":["src/u/**"],"risk":"TRIVIAL"}]' > "$work/est4.json"
+conc() { printf '{"merge": "%s", "threshold": %s, "source": %s, "concessao": {"teto": "SIMPLES", "vence": "%s"}}\n' "$1" "$2" "$FILE_SRC" "$3" > "$p/.claude/fabrica.json"; }
+conc auto 50 2999-12-31
+conc auto "$(($(bl state | jq .active) + 1))" 2999-12-31
+r=$(bl refill "$work/est4.json") || fail conc-refill "saiu $?"
+[ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["35"]' ] && ok conc-refill-lote || fail conc-refill-lote "$r"
+[ "$(jq -r '.fora[] | select(.id == "36") | .motivo' <<< "$r")" = 'COMPLEXA, acima do teto SIMPLES da concessão da fila' ] && ok conc-refill-acima || fail conc-refill-acima "$r"
+[ "$(jq -r '.fora[] | select(.id == "38") | .motivo' <<< "$r")" = 'sem vaga agora' ] && ok conc-refill-vaga || fail conc-refill-vaga "$r"
+[ "$(jq -r '.fora[] | select(.id == "37") | .motivo' <<< "$r")" = 'sem nível estimado, com a concessão da fila até SIMPLES' ] && ok conc-refill-sem-nivel || fail conc-refill-sem-nivel "$r"
+plano=$(git --git-dir="$remote" show fabrica/35/ajuste-de-texto:docs/planos/35.md 2> /dev/null)
+grep -q '^Concessão: fila até SIMPLES (vence 2999-12-31)' <<< "$plano" && ok conc-plano || fail conc-plano "$plano"
+# no teto: entra
+conc auto 50 2999-12-31
+r=$(bl refill "$work/est4.json")
+[ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["38","39"]' ] && ok conc-no-teto || fail conc-no-teto "$r"
+# modo manual: o item aprovado pelo desenvolvedor também traz a linha no plano
+printf -- '- [ ] 49: Rodapé\n' >> "$p/docs/backlog.md"
+echo '[{"id":"49","paths":["src/v/**"],"risk":"TRIVIAL"}]' > "$work/est5.json"
+conc manual 50 2999-12-31
+bl start "$work/est5.json" 49 rodape > /dev/null || fail conc-manual "saiu $?"
+grep -q '^Concessão: fila até SIMPLES' <<< "$(git --git-dir="$remote" show fabrica/49/rodape:docs/planos/49.md 2> /dev/null)" && ok conc-manual || fail conc-manual 'plano sem a linha Concessão no modo manual'
+# vencida: não vale, o lote volta ao de sempre
+conc auto 50 2000-01-01
+r=$(bl refill "$work/est4.json")
+[ "$(jq -c '[.iniciados[].id] | sort' <<< "$r")" = '["36","37"]' ] && ok conc-vencida || fail conc-vencida "$r"
+
 # merge com a revisão de um commit anterior: vale quando só a base entrou desde ele, não quando o item mudou
 cfg 3 "$FILE_SRC"
 git -C "$p" checkout -q -b fabrica/40/r origin/main 2> /dev/null || git -C "$p" checkout -q -b fabrica/40/r main

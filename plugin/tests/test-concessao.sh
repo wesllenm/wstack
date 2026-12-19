@@ -40,7 +40,8 @@ out=$(prompt '/wstack:conceder tarefa até SIMPLES')
 jq -e '.escopo == "tarefa" and .id == "" and .teto == "SIMPLES" and (.data | length > 0)' "$marker" > /dev/null 2>&1 \
   || fail "tarefa até SIMPLES: marcador errado ($(cat "$marker" 2> /dev/null))"
 grep -q 'registrada.*tarefa até SIMPLES' <<< "$out" || fail "tarefa até SIMPLES: contexto sem o registro ($out)"
-grep -q 'Push acima de SIMPLES pede aprovação' <<< "$out" || fail "tarefa até SIMPLES: contexto sem o teto no push ($out)"
+grep -q 'push acima dele pede aprovação' <<< "$out" || fail "tarefa até SIMPLES: contexto sem o teto no push ($out)"
+grep -q 'Dentro do teto, o plano é registro' <<< "$out" || fail "tarefa até SIMPLES: contexto sem o plano como registro ($out)"
 # card com id, "ate" sem acento, nível em minúsculas, sem o prefixo do plugin
 out=$(prompt '/conceder card 42-busca ate complexa')
 jq -e '.escopo == "card" and .id == "42-busca" and .teto == "COMPLEXA"' "$marker" > /dev/null 2>&1 \
@@ -93,7 +94,7 @@ cru=$work/cru; git init -q "$cru" && git -C "$cru" -c user.email=t@t -c user.nam
 out=$(prompt '/wstack:conceder tarefa até SIMPLES' s1 "$cru")
 [ -z "$out" ] && [ ! -e "$cru/.claude" ] || fail "projeto sem risk.conf: falou ou gravou ($out)"
 
-# leitor da concessão (activeConcession, para o push-guard da próxima versão): marcador forjado fora do formato conta como sem concessão
+# leitor da concessão (activeConcession, que o push-guard usa): marcador forjado fora do formato conta como sem concessão
 mkdir -p "$repo/.claude/.session"
 check() { CLAUDE_PROJECT_DIR="$repo" node --input-type=module -e "import { activeConcession } from '$plugin/hooks/concessao.mjs'; console.log(JSON.stringify(activeConcession(process.argv[1], 's1')))" "$repo"; }
 printf '{"escopo":"tarefa","id":"","teto":"CRITICA"}\n' > "$marker"
