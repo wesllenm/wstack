@@ -129,7 +129,7 @@ sed -i '/^companion = /d' "$P/.claude/risk.conf"; printf 'checkpoint = nada/* ->
 # --- push-guard: o push no companheiro vale com as regras do risk.conf dele (o app usa feat/, o servico sc/)
 push() { # push <cwd> <comando>: ok | ask | deny
   local out rc
-  out=$(jq -cn --arg c "$2" --arg d "$1" '{hook_event_name:"PreToolUse",tool_name:"Bash",cwd:$d,tool_input:{command:$c}}' |
+  out=$(jq -cn --arg c "$2" --arg d "$1" '{hook_event_name:"PreToolUse",tool_name:"Bash",session_id:"s1",cwd:$d,tool_input:{command:$c}}' |
     CLAUDE_PROJECT_DIR=$P bash "$plugin/hooks/push-guard.sh" 2> "$work/pgerr"); rc=$?
   if [ "$rc" = 2 ]; then echo deny; elif grep -q '"permissionDecision":"ask"' <<< "$out"; then echo ask; elif [ "$rc" = 0 ] && [ -z "$out" ]; then echo ok; else echo "rc=$rc"; fi
 }
@@ -152,6 +152,20 @@ rm -f "$P/.claude/.session/unverified-s1"
 mkdir -p "$C/.claude/.session" && printf 'exceção\n' > "$C/.claude/.session/unverified-s1"
 [ "$(push "$C" 'git push -u origin sc/tarefa')" = deny ] || fail push-pendente-no-companheiro "$(cat "$work/pgerr")"
 rm -f "$C/.claude/.session/unverified-s1"
+# a concessão digitada no projeto vale para o push do companheiro (teto TRIVIAL, mudança SIMPLES no servico)
+unset CLAUDE_CODE_REMOTE
+jq -nc '{session_id: "s1", hook_event_name: "UserPromptSubmit", prompt: "/wstack:conceder tarefa até TRIVIAL"}' |
+  CLAUDE_PROJECT_DIR=$P node "$plugin/hooks/concessao.mjs" > /dev/null
+git -C "$C" push -q origin HEAD:refs/heads/main 2> /dev/null # o risk.conf do servico já no remoto: o teto é o único pedido
+gitc "$C" checkout -q -b sc/tarefa; seq 1 80 > "$C/b.cs"; gitc "$C" add -A; gitc "$C" commit -qm grande
+[ "$(push "$C" 'git push -u origin sc/tarefa')" = ask ] || fail push-companheiro-concessao "$(push "$C" 'git push -u origin sc/tarefa')"
+grep -qF 'acima do teto TRIVIAL' <<< "$(jq -cn --arg c 'git push -u origin sc/tarefa' --arg d "$C" '{hook_event_name:"PreToolUse",tool_name:"Bash",session_id:"s1",cwd:$d,tool_input:{command:$c}}' | CLAUDE_PROJECT_DIR=$P bash "$plugin/hooks/push-guard.sh")" || fail push-companheiro-concessao-motivo "sem o teto no motivo"
+[ "$(CLAUDE_CODE_REMOTE=true push "$C" 'git push -u origin sc/tarefa')" = deny ] || fail push-companheiro-concessao-nuvem "$(cat "$work/pgerr")"
+grep -qF 'recusado: push para a main' "$work/pgerr" && fail push-companheiro-concessao-sufixo "$(cat "$work/pgerr")"
+jq -nc '{session_id: "s1", hook_event_name: "UserPromptSubmit", prompt: "/wstack:conceder revogar"}' |
+  CLAUDE_PROJECT_DIR=$P node "$plugin/hooks/concessao.mjs" > /dev/null
+[ "$(push "$C" 'git push -u origin sc/tarefa')" = ok ] || fail push-companheiro-sem-concessao "$(cat "$work/pgerr")"
+gitc "$C" checkout -q -; gitc "$C" branch -qD sc/tarefa
 # repositório fora da lista: estranho, pede aprovação
 sed -i '/^companion = /d' "$P/.claude/risk.conf"; gitc "$P" commit -qam sem
 [ "$(push "$C" 'git push -u origin sc/tarefa')" = ask ] || fail push-fora-da-lista "$(push "$C" 'git push -u origin sc/tarefa')"

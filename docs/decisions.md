@@ -1796,3 +1796,39 @@ controle pela ferramenta Skill, não esses caminhos). E o agente consegue forjar
 para as versões seguintes: a concessão só restringe o que um hook deixa passar, nunca libera. Forjá-la tira só a
 parada do `lead` no plano, que já é orientação; apagá-la para fugir do teto é o mesmo desvio que apagar qualquer
 marcador, e o teto no push precisa ser desenhado sabendo disso.
+
+## 2026-12-18: teto da concessão no push-guard
+
+**Decisão:** com concessão ativa, o `push-guard` mede o nível do que o push publica e, acima do teto, pede aprovação
+no terminal e recusa na nuvem (`concessao-teto.mjs`). A conferência corre depois de todas as checagens de antes, só no
+push que já sairia OK (forma exata e `--force-with-lease` declarado), então ela só acrescenta pedido.
+- **Duas fontes:** a concessão da sessão (`/wstack:conceder`) vale para todo push da sessão, também no repositório
+  companheiro; a da fila é a chave `concessao` do `.claude/fabrica.json`, `{"teto": "<nível>", "vence": "AAAA-MM-DD"}`,
+  e vale só para destino dentro do `branch_prefix` da fábrica. Com as duas, vale o menor teto: a da sessão é um arquivo
+  que o agente consegue gravar, e se ela substituísse a da fila, forjá-la afrouxaria a fila. O `vence` vale até o fim
+  do dia em UTC; data inexistente não vale.
+- **Fila lida do remoto:** o `fabrica.json` vem do commit que o remoto tem na branch padrão (`git ls-remote`), não da
+  árvore nem do `origin/<padrão>` local, que o agente muda. Ligar a concessão da fila passa pelo merge, como ligar o
+  `"merge": "auto"`. Sem o commit remoto (`ls-remote` falhou ou estourou o prazo, a branch padrão andou e o commit
+  novo não está aqui), quando a árvore ou o `origin/<padrão>` local declaram a chave `concessao`, não dá para saber e o
+  push para destino da fila pede. Sem esse indício local, segue como sem concessão.
+- **Medida:** o `classify-diff.sh <merge-base>` na raiz da pasta do push (a worktree, o companheiro), com o
+  `risk.conf` dela, sem `git replace` e com a base no commit remoto da branch padrão. A origem de cada refspec precisa
+  ser o HEAD da pasta, e a árvore precisa estar igual ao HEAD, sem mudança não commitada nem arquivo não rastreado: o
+  classificador compara a base com a árvore, e uma árvore que desfaz o commit mediria menos que o push publica. Sem
+  como medir (origem que não é o HEAD, árvore suja, sem o commit remoto, classificador falhando), pede.
+- **Card:** com `card <id>`, push de branch sem o id como trecho do nome também pede.
+- **Checkpoint `wip/` fica fora:** o push dele não vira PR por este caminho.
+
+**Por quê:** o teto é o que faz a concessão ser trava e não só instrução: dentro dela o `lead` não para no plano, e o
+que passa do combinado precisa voltar ao desenvolvedor antes de virar PR.
+
+**Alternativas descartadas:** conferir no commit (commit local é barato e não sai da máquina); ler o `fabrica.json` da
+árvore (o agente trocaria o teto da fila sem merge); recusar também no terminal (o pedido de permissão é a aprovação
+que a concessão não cobre).
+
+**Limites:** a concessão só restringe, e o agente consegue apagá-la por caminhos que as travas por texto não veem; sem
+ela, o push volta ao de antes. Push indireto (script, `bash -c`) não passa pelo `push-guard`. O checkpoint `wip/` sai
+sem teto, e nada confere o `--head` de um `gh pr create`: um PR aberto de `wip/` não passa pelo teto. Na fábrica automática
+com concessão da fila, item acima do teto para no push: tirar esses itens do lote é do texto do `lead` (próxima
+versão).

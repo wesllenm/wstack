@@ -24,20 +24,26 @@
 //                                      da branch (origin/<branch>, do último fetch) já está em origin/<branch padrão>
 //                                      em cada arquivo que ela mudou (vale para squash merge); senão, ASK
 // A branch padrão, main e master continuam recusadas nas duas formas.
+// Com concessão (concessao-teto.mjs), o push que sairia OK nessas formas passa ainda pelo teto dela: acima do teto, ASK
+// no terminal e DENY na nuvem. Sem concessão, nada muda.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { companions } from './companions.mjs';
+import { ceilingVerdict } from './concessao-teto.mjs';
 import { foreignRepo, git, left, projectRepo } from './git-repo.mjs';
 import { commitOf, defaultBranches, exactRefCommit, list, protectedChanged } from './protected-paths.mjs';
-import { confAbsent, confValues } from './risk-conf.mjs';
+import { confAbsent, confValues, projectDir } from './risk-conf.mjs';
 import { validValues } from './conf-exception.mjs';
 
 let d = '';
+// session_id do payload: a concessão da sessão (concessao-teto.mjs) é procurada por ele
+let SESSION = '';
 process.stdin.on('data', (c) => (d += c)).on('end', () => {
   let j;
   try { j = JSON.parse(d); } catch { out('ASK payload ilegível'); return; }
+  SESSION = String(j?.session_id ?? '');
   out(verdict(String(j?.tool_input?.command ?? ''), String(j?.cwd ?? process.cwd())));
 });
 function out(v) { process.stdout.write(v); }
@@ -118,7 +124,10 @@ function verdict(cmd, cwd) {
     if (again !== 'OK') return again;
     const dir = resolve(cwd, m[1] ?? '.'); // o git roda no cwd do payload: um -C relativo vale a partir dele
     const c = redirected(dir) || destination(dir);
-    return c ? `ASK a configuração do git desvia o push: ${c}` : published(dir, specs);
+    if (c) return `ASK a configuração do git desvia o push: ${c}`;
+    const pub = published(dir, specs);
+    // o teto da concessão só restringe: corre depois de tudo o que já pedia ou recusava
+    return pub === 'OK' ? ceilingVerdict(dir, specs, SESSION) : pub;
   }
   // fora do formato fechado: git ... push fora de aspas é sempre ASK (texto entre aspas é dado)
   const bare = cmd.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, ' ').replace(STASH_PUSH, '$1 ');
@@ -149,7 +158,10 @@ function optInVerdict(cmd, cwd) {
   const dir = resolve(cwd, (ml ?? md)[1] ?? '.');
   const c = redirected(dir) || destination(dir);
   if (c) return `ASK a configuração do git desvia o push: ${c}`;
-  if (ml) return published(dir, [branch]);
+  if (ml) {
+    const pub = published(dir, [branch]);
+    return pub === 'OK' ? ceilingVerdict(dir, [branch], SESSION) : pub;
+  }
   return mergedContent(dir, branch);
 }
 
@@ -194,8 +206,9 @@ function companionVerdict(cmd, cwd) {
   const sub = m[1] === undefined ? cmd : cmd.replace(/^([ ]*git) +-C +[^ ]+/, '$1');
   try {
     const v = execFileSync(process.execPath, [fileURLToPath(import.meta.url)], {
-      input: JSON.stringify({ tool_input: { command: sub }, cwd: comp.path }), encoding: 'utf8', timeout: 20000,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: comp.path, WSTACK_COMPANION: '1' }, stdio: ['pipe', 'pipe', 'ignore'],
+      input: JSON.stringify({ tool_input: { command: sub }, cwd: comp.path, session_id: SESSION }), encoding: 'utf8', timeout: 20000,
+      // a concessão da sessão fica no projeto, não no companheiro
+      env: { ...process.env, CLAUDE_PROJECT_DIR: comp.path, WSTACK_COMPANION: '1', WSTACK_CONCESSAO_PROJECT: process.env.WSTACK_CONCESSAO_PROJECT || process.env.CLAUDE_PROJECT_DIR || projectDir() || '' }, stdio: ['pipe', 'pipe', 'ignore'],
     });
     if (v === 'OK') return 'OK';
     const r = /^(ASK|DENY) ([^]*)$/.exec(v);
