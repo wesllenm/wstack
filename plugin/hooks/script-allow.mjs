@@ -32,6 +32,8 @@ const SCRIPTS = {
   'sessions.sh': ['bash', ''],
   'worktree-env.sh': ['bash', ''],
   'checkpoint.sh': ['bash'],
+  // só busca a ref wip/ e devolve o delta à árvore; recusa com a árvore suja ou o HEAD fora do commit-pai
+  'retomada.sh': ['bash'],
   'prune-merged.sh': ['bash'],
   'summarize-runs.mjs': ['node'],
   'review-dispatch.mjs': ['node'],
