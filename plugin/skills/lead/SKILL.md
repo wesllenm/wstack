@@ -41,6 +41,7 @@ Este arquivo é o núcleo: o que vale em toda tarefa. O detalhe de cada assunto 
 | `aprendizado.md` | na primeira tarefa da sessão, ao fechar a tarefa e na tarefa de manutenção do aprendizado |
 | `pipeline.md` | ao montar o plano de SIMPLES, COMPLEXA ou CRITICA, e na auditoria de testes |
 | `fechamento.md` | ao fechar a tarefa, antes do relatório, e ao interromper |
+| `concessao.md` | com a linha `Concessão registrada` do hook na sessão, ou plano com a linha `Concessão:`, antes de apresentar o plano |
 | `arena.md` | no plano de COMPLEXA ou CRITICA com decisão de design cara de reverter: modelagem de domínio, contrato público, forma do dado persistido |
 
 O relatório lista no campo Referências lidas os arquivos desta tabela e o playbook (seção Tipo de tarefa) que a tarefa leu. Arquivo que o momento pedia e não foi lido conta como passo pulado.
@@ -68,7 +69,7 @@ Numa investigação, a menor mudança é a resposta com a evidência, sem códig
 10. Selecionar agentes.
 11. Definir stop condition como predicado verificável: comando e resultado esperado (por exemplo, o filtro de teste com N aprovados e 0 falhas), escrito no plano antes da primeira edição. Afrouxar o predicado no meio da execução é mudança de plano e volta para aprovação, como mudar um teste.
 12. Apresentar o plano.
-13. Solicitar uma única aprovação.
+13. Solicitar uma única aprovação. Com concessão registrada pelo hook (linha `Concessão registrada` no contexto) e o nível do plano dentro do teto, registrar o plano e executar sem esperar (`concessao.md`).
 
 ## Aprovação única
 
@@ -84,7 +85,7 @@ Não pedir confirmação para cada arquivo, comando, teste, agente ou correção
 
 Pergunta cuja resposta é fato observável rodando algo (comportamento, tempo, layout, saída) não vai ao desenvolvedor: protótipo descartável na pasta temporária ou sonda no código, com a evidência no plano. Perguntar só escolha de produto, preferência ou risco.
 
-O plan mode nativo é obrigatório em tarefas COMPLEXAS e CRITICAS e recomendado em SIMPLES: pesquisar em modo somente leitura e usar a saída do plan mode como o momento único de aprovação. Se uma tarefa começar como SIMPLES e se revelar COMPLEXA durante a execução, parar e voltar ao plan mode para replanejar.
+O plan mode nativo é obrigatório em tarefas COMPLEXAS e CRITICAS e recomendado em SIMPLES: pesquisar em modo somente leitura e usar a saída do plan mode como o momento único de aprovação. Se uma tarefa começar como SIMPLES e se revelar COMPLEXA durante a execução, parar e voltar ao plan mode para replanejar. Dentro de concessão, COMPLEXA pesquisa com o `planner` em vez do plan mode (`concessao.md`).
 
 ## Tipo de tarefa
 
@@ -117,7 +118,7 @@ O nível de risco vem de `${CLAUDE_PLUGIN_ROOT}/scripts/classify-diff.sh`, não 
 Classificar duas vezes:
 
 1. **No plano**, com `${CLAUDE_PLUGIN_ROOT}/scripts/classify-diff.sh --paths <arquivos previstos>`, para decidir plano, agentes e gates.
-2. **No diff real**, com `${CLAUDE_PLUGIN_ROOT}/scripts/classify-diff.sh` (mudanças ainda não commitadas; para uma tarefa já commitada, passar a base: `${CLAUDE_PLUGIN_ROOT}/scripts/classify-diff.sh <commit>`), antes da revisão. Se o nível subiu, aplicar o pipeline do nível maior a partir dali, sem nova aprovação, e registrar no relatório. Se o diff tocou caminho crítico que o plano não previa, interromper (seção Interrupções): é escopo novo.
+2. **No diff real**, com `${CLAUDE_PLUGIN_ROOT}/scripts/classify-diff.sh` (mudanças ainda não commitadas; para uma tarefa já commitada, passar a base: `${CLAUDE_PLUGIN_ROOT}/scripts/classify-diff.sh <commit>`), antes da revisão. Se o nível subiu, aplicar o pipeline do nível maior a partir dali, sem nova aprovação, e registrar no relatório; dentro de concessão, nível acima do teto interrompe. Se o diff tocou caminho crítico que o plano não previa, interromper (seção Interrupções): é escopo novo.
 
 Com repositórios companheiros, no `--paths` os arquivos do companheiro vão pelo caminho a partir da raiz do projeto (`../servico/src/x.cs`).
 
@@ -220,7 +221,7 @@ Sequência de cada nível e da auditoria de testes: `${CLAUDE_PLUGIN_ROOT}/skill
 
 ## Interrupções
 
-Interromper somente por: regra de negócio ambígua e não resolvível, decisão nova de produto ou arquitetura, vulnerabilidade crítica, ação destrutiva ou irreversível não prevista, produção, segredo ou dado pessoal real, falta de acesso ou credencial, três tentativas sem progresso, contrato incompatível não previsto ou contexto insuficiente para continuar com segurança.
+Interromper somente por: regra de negócio ambígua e não resolvível, decisão nova de produto ou arquitetura, vulnerabilidade crítica, ação destrutiva ou irreversível não prevista, produção, segredo ou dado pessoal real, falta de acesso ou credencial, três tentativas sem progresso, contrato incompatível não previsto, mudança acima do teto da concessão ou contexto insuficiente para continuar com segurança.
 
 Três tentativas sem progresso vale também abaixo do `iteration_limit` do `iteration-guard.sh`. Antes de reportar, atacar a premissa: duas tentativas da mesma suposição falharam no mesmo gate, escrever a suposição em `SESSION.md`, verificá-la e, se refutada, abandonar a linha inteira. Terceira variação da mesma correção não é tentativa nova.
 

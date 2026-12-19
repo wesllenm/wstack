@@ -1774,7 +1774,7 @@ prompt que é exatamente esse comando e grava `.claude/.session/concessao-<sess�
 - **Só de sessão:** a concessão termina com a sessão e não passa a subagente nem a tarefa agendada. A da fila será a
   chave `concessao` do `.claude/fabrica.json`, caminho protegido, com `vence` obrigatório.
 - **Não afrouxa trava:** a concessão só tira a parada do `lead` no plano. A trava que ela acrescenta é o teto no push
-  (próxima versão: acima do teto, o `push-guard` pede aprovação no terminal e recusa na nuvem).
+  (0.0.76: acima do teto, o `push-guard` pede aprovação no terminal e recusa na nuvem).
 
 Ordem das versões: a 0.0.75 registra (este passo); a seguinte põe o teto no `push-guard`; a outra muda o texto do
 `lead` (plano como registro em `docs/planos/<id>.md` com a linha `Concessão:`). Até a última, nada muda no
@@ -1830,5 +1830,29 @@ que a concessão não cobre).
 **Limites:** a concessão só restringe, e o agente consegue apagá-la por caminhos que as travas por texto não veem; sem
 ela, o push volta ao de antes. Push indireto (script, `bash -c`) não passa pelo `push-guard`. O checkpoint `wip/` sai
 sem teto, e nada confere o `--head` de um `gh pr create`: um PR aberto de `wip/` não passa pelo teto. Na fábrica automática
-com concessão da fila, item acima do teto para no push: tirar esses itens do lote é do texto do `lead` (próxima
-versão).
+com concessão da fila, item acima do teto para no push; a 0.0.77 tira esses itens do lote (entrada seguinte).
+
+## 2026-12-19: plano como registro dentro da concessão
+
+**Decisão:** com a linha `Concessão registrada` do hook na sessão e o nível do plano (`classify-diff.sh --paths`)
+dentro do teto, o `lead` apresenta o plano, grava-o em `docs/planos/<atividade>.md` com a linha `Concessão:` no lugar
+de `Aprovado:` e executa sem esperar (`reference/concessao.md`). Plano acima do teto pede a aprovação única; diff real
+que passa do teto interrompe antes do push.
+- **COMPLEXA sem plan mode:** a saída do plan mode é um pedido de aprovação, então dentro da concessão a pesquisa
+  somente leitura vai para o `planner`. CRITICA nunca entra.
+- **Fila:** com a chave `concessao` válida no `.claude/fabrica.json`, o `backlog.mjs refill` deixa fora o item estimado
+  acima do teto ou sem nível estimado, e o plano do item iniciado traz a linha `Concessão:`. A sessão do item trata
+  diff acima do teto como bloqueio.
+- **O que não muda:** as interrupções, os limites da aprovação única (histórico publicado, teste enfraquecido, stop
+  condition afrouxada), revisão, gates e testes pelo nível.
+
+**Por quê:** com o teto conferido no push (0.0.76), parar no plano de cada tarefa pequena era o custo que sobrava da
+aprovação por tarefa. O plano continua escrito e commitado, então o desenvolvedor lê o que foi decidido depois.
+
+**Alternativas descartadas:** pular o plano dentro da concessão (some o registro do escopo e da stop condition);
+manter o plan mode em COMPLEXA (o pedido de aprovação dele anula a concessão); filtrar os itens acima do teto só no
+texto do `lead` (o `refill` já tem a estimativa e o corte fica determinístico).
+
+**Limites:** que o `lead` siga a concessão é orientação, nenhum hook confere a parada no plano. O que um hook confere
+é o teto no push. A estimativa de nível do item na fila é do `lead`: estimar baixo deixa o item entrar no lote, e
+quem para é o `push-guard`.

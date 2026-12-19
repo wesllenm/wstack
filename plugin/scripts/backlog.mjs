@@ -14,7 +14,8 @@
 //                                               paralelo até a meta (threshold); JSON com a mensagem de cada sessão a
 //                                               abrir. --subagentes: a sessão não tem como abrir outra sessão; a meta
 //                                               passa a ser o menor entre threshold e subagentes, e a mensagem é a do
-//                                               subagente
+//                                               subagente. Com a chave concessao no .claude/fabrica.json, item
+//                                               acima do teto ou sem nível estimado fica em fora
 //   node backlog.mjs review <pr> --confirmados <n> --risco <nível> [--critica]   registra no PR, preso ao commit da
 //                                               cabeça, o resultado da revisão independente
 //   node backlog.mjs merge <pr>                 só com merge auto: confere CI, revisão e base, faz o squash merge
@@ -56,6 +57,7 @@ import { readFileSync, writeFileSync, existsSync, mkdtempSync, mkdirSync, readdi
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
+import { queueConcession } from '../hooks/concessao-teto.mjs';
 
 const die = (msg, code = 2) => { console.error(`backlog: ${msg}`); process.exit(code); };
 class Fail extends Error { constructor(msg, code) { super(msg); this.code = code; } }
@@ -465,6 +467,7 @@ function startItem(c, est, id, slug, sub = false) {
   const branch = `${c.branch_prefix}${id}/${slug}`;
   if (activities(c).some((a) => a.kind === 'item' && a.id === id && a.status !== 'fechado')) throw new Fail(`item ${id} já tem atividade aberta`, 4);
   const auto = c.merge === 'auto';
+  const conc = queueConcession(c);
   // task de PBI: nasce da branch do PBI (criada na primeira task) e o PR vai para ela
   const pbi = item.pbi || e.pbi || '';
   const prBase = pbi ? ensurePbi(c, pbi, items.find((i) => i.id === pbi)?.title || est.find((x) => x.id === pbi)?.title) : c.base;
@@ -481,6 +484,7 @@ function startItem(c, est, id, slug, sub = false) {
       `# ${id}: ${item.title}`, '',
       auto ? `Aprovado: ${today} pela fábrica automática ("merge": "auto" no .claude/fabrica.json), item do backlog sem pedido no chat`
         : `Aprovado: ${today} por ${who}, no chat da sessão (item do backlog aprovado pelo desenvolvedor)`,
+      ...(conc ? [`Concessão: fila até ${conc.teto} (vence ${conc.vence}), chave concessao do .claude/fabrica.json`] : []),
       item.url ? `Origem: ${item.url}` : `Origem: ${c.source ? `fila ${c.source.type}` : 'levantamento de pendências'}`,
       ...(pbi ? [`PBI: ${pbi} (o PR desta task vai para ${prBase}, não para ${c.base})`] : []), '',
       '## Pedido', '', item.body.trim() || item.title, '',
@@ -532,7 +536,11 @@ function refill(c, file, sub = false) {
   const est = readEstimates(file);
   const p = plan(c, file);
   const items = sourceItems(c);
+  // concessão da fila: item acima do teto, ou sem nível estimado, não entra no lote (o push-guard o pararia no push)
+  const conc = queueConcession(c);
   for (const x of p.paralelo) {
+    if (conc && !LEVELS.includes(x.risk)) { out.fora.push({ id: x.id, motivo: `sem nível estimado, com a concessão da fila até ${conc.teto}` }); continue; }
+    if (conc && LEVELS.indexOf(x.risk) > LEVELS.indexOf(conc.teto)) { out.fora.push({ id: x.id, motivo: `${x.risk}, acima do teto ${conc.teto} da concessão da fila` }); continue; }
     if (out.iniciados.length >= vagas) { out.fora.push({ id: x.id, motivo: 'sem vaga agora' }); continue; }
     const title = items.find((i) => i.id === x.id)?.title || x.id;
     try { out.iniciados.push({ id: x.id, ...startItem(c, est, x.id, slugify(title), sub) }); } catch (e) {
