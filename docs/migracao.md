@@ -331,6 +331,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   desenvolvedor digita com `/wstack:conceder tarefa até <nível>`, `card <id> até <nível>` ou `revogar`, e a skill
   `conceder` só confirma. Nesta versão a concessão fica registrada, e nada muda no comportamento: o `push-guard` passa
   a conferir o teto e o `lead` passa a segui-la nas próximas versões. O projeto não precisa mudar nada.
+- 0.0.76: o `push-guard` confere o teto da concessão. Com concessão da sessão, ou com a chave `concessao` no
+  `.claude/fabrica.json` da branch padrão (`{"teto": "<nível>", "vence": "AAAA-MM-DD"}`, para as branches da fábrica),
+  o push acima do teto pede aprovação no terminal e é recusado na nuvem; com as duas, vale o menor teto. O push com a
+  árvore diferente do HEAD também pede. Sem concessão, nada muda. O plano ainda espera a aprovação única.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

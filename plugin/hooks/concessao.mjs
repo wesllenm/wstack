@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// UserPromptSubmit: registra a concessão que o desenvolvedor digita (/wstack:conceder <escopo> até <nível>). Nas próximas
-// versões, dentro dela o lead executa sem parar no plano e o push-guard confere o teto; nesta, ela só fica registrada.
+// UserPromptSubmit: registra a concessão que o desenvolvedor digita (/wstack:conceder <escopo> até <nível>). O push-guard
+// confere o teto dela (concessao-teto.mjs); o lead passar a executar sem parar no plano vem na próxima versão.
 // A concessão mora em .claude/.session/concessao-<sessão>.json. O write-guard e o path-guard recusam a escrita direta do
 // agente ali (ferramenta de escrita, comando que cita a pasta), mas são trava por texto: um patch aplicado, um script do
 // próprio agente ou um claude -p --resume chegam lá. Por isso a concessão só pode RESTRINGIR o que um hook deixa passar,
@@ -10,8 +10,8 @@
 //   /wstack:conceder tarefa até <TRIVIAL|SIMPLES|COMPLEXA>
 //   /wstack:conceder card <id> até <TRIVIAL|SIMPLES|COMPLEXA>
 //   /wstack:conceder revogar
-// CRITICA nunca entra em concessão. A concessão da fila não é de sessão e ainda não existe (virá no .claude/fabrica.json,
-// caminho protegido). Só em projeto com o wstack (risk-conf.mjs, confAbsent).
+// CRITICA nunca entra em concessão. A concessão da fila não é de sessão: é a chave "concessao" do .claude/fabrica.json
+// (concessao-teto.mjs). Só em projeto com o wstack (risk-conf.mjs, confAbsent).
 // Saída: o contexto que o Claude Code entrega ao modelo (o que foi registrado ou recusado). Código: sempre 0; falha ao
 // gravar não registra nada, e o contexto diz isso.
 import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -41,7 +41,7 @@ export function parse(args) {
   if (kind === 'tarefa' && scope.length === 1) return { escopo: 'tarefa', id: '', teto };
   if (kind === 'card' && scope.length === 2 && ID.test(scope[1])) return { escopo: 'card', id: scope[1], teto };
   if (kind === 'card') return { erro: 'card pede um id: letras, dígitos, ".", "_" ou "-", até 64' };
-  if (kind === 'fila') return { erro: 'a concessão da fila não é de sessão e ainda não existe nesta versão (virá no .claude/fabrica.json)' };
+  if (kind === 'fila') return { erro: 'a concessão da fila não é de sessão: é a chave "concessao" do .claude/fabrica.json, {"teto": "<nível>", "vence": "AAAA-MM-DD"}, que vale depois de chegar à branch padrão no remoto' };
   return { erro: `escopo desconhecido: ${scope.join(' ') || '(vazio)'} (use tarefa ou card <id>)` };
 }
 
@@ -92,7 +92,7 @@ export function handle(input, project) {
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, `${JSON.stringify(c)}\n`, { flag: 'wx' });
     renameSync(tmp, file);
-    return `Concessão registrada pelo hook para esta sessão: ${describe(c)}. Nesta versão a concessão só fica registrada: o plano ainda espera a aprovação única (o teto no push e o plano como registro vêm nas próximas versões).`;
+    return `Concessão registrada pelo hook para esta sessão: ${describe(c)}. Push acima de ${c.teto} pede aprovação (na nuvem, é recusado). O plano ainda espera a aprovação única: o plano como registro vem na próxima versão.`;
   } catch (e) {
     return `Concessão não registrada: falha ao gravar (${e.code ?? e.message}). Sem concessão, vale a aprovação única do plano.`;
   }

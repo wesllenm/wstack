@@ -40,6 +40,7 @@ out=$(prompt '/wstack:conceder tarefa até SIMPLES')
 jq -e '.escopo == "tarefa" and .id == "" and .teto == "SIMPLES" and (.data | length > 0)' "$marker" > /dev/null 2>&1 \
   || fail "tarefa até SIMPLES: marcador errado ($(cat "$marker" 2> /dev/null))"
 grep -q 'registrada.*tarefa até SIMPLES' <<< "$out" || fail "tarefa até SIMPLES: contexto sem o registro ($out)"
+grep -q 'Push acima de SIMPLES pede aprovação' <<< "$out" || fail "tarefa até SIMPLES: contexto sem o teto no push ($out)"
 # card com id, "ate" sem acento, nível em minúsculas, sem o prefixo do plugin
 out=$(prompt '/conceder card 42-busca ate complexa')
 jq -e '.escopo == "card" and .id == "42-busca" and .teto == "COMPLEXA"' "$marker" > /dev/null 2>&1 \
@@ -60,7 +61,7 @@ for p in '/wstack:conceder tarefa até CRITICA' '/wstack:conceder fila até SIMP
   jq -e '.id == "42-busca"' "$marker" > /dev/null 2>&1 || fail "'$p': mudou a concessão anterior"
 done
 grep -q 'CRITICA nunca' <<< "$(prompt '/wstack:conceder tarefa até CRITICA')" || fail "CRITICA: sem o motivo"
-grep -q 'ainda não existe' <<< "$(prompt '/wstack:conceder fila até SIMPLES')" || fail "fila: sem dizer que ainda não existe"
+grep -q 'fabrica.json' <<< "$(prompt '/wstack:conceder fila até SIMPLES')" || fail "fila: sem apontar o fabrica.json"
 
 # revogar apaga
 out=$(prompt '/wstack:conceder revogar')
