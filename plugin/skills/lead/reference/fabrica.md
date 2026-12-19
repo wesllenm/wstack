@@ -6,6 +6,8 @@ Com `.claude/fabrica.json` no projeto, cada sessão nova começa pelo estado das
 
 Fora do `backlog.mjs merge`, nada da fábrica mescla, aprova PR ou liga auto-merge.
 
+Concessão da fila: a chave `concessao` do `.claude/fabrica.json`, `{"teto": "<TRIVIAL|SIMPLES|COMPLEXA>", "vence": "AAAA-MM-DD"}`, decisão do desenvolvedor como o `"merge": "auto"`. Com ela, a reposição deixa fora o item estimado acima do teto ou sem nível estimado, o plano do item iniciado (pela reposição ou aprovado no modo manual) traz a linha `Concessão:`, e o `push-guard` pede aprovação (na nuvem, recusa) para o push de branch da fábrica acima do teto. Vale até o fim do dia `vence` em UTC, e só depois de chegar à branch padrão no remoto; vencida, não vale, e o lote volta ao de sempre. CRITICA nunca entra.
+
 A sessão que executa um item (mensagem "Execute o plano aprovado em docs/planos/<id>.md ...") não analisa o backlog: segue `nuvem.md`.
 
 ## Levantamento
@@ -46,7 +48,7 @@ Com `"merge": "auto"`, no lugar da Análise e sugestão, sem perguntar e sem esp
 2. Escolher o meio, sem perguntar: com ferramenta para abrir sessão nesta sessão (tarefa agendada que cria sessão nova, ou `claude --cloud` no terminal), sessão por item; sem ela (é o caso de uma sessão na nuvem sem a ferramenta), subagente por item.
 3. `node <plugin>/scripts/backlog.mjs refill <estimativas.json>`, com `--subagentes` no segundo caso: conta o que está em execução (PR pronto para merge ocupa vaga), inicia os primeiros itens do lote paralelo até a meta, com a branch e o plano de cada um, e devolve `iniciados` (com a `mensagem` de cada um) e `fora` (com o motivo). Com `--subagentes`, a meta é o menor entre `threshold` e `subagentes` do `.claude/fabrica.json` (padrão 2), e a mensagem é a do subagente. CRITICA entra no lote; o merge dela exige a revisão crítica. A branch é a trava: item que outra sessão iniciou ao mesmo tempo sai em `fora`.
 4. Sessão por item: abrir uma por item iniciado, como no passo 2 de Itens aprovados. Subagente por item: seguir Execução por subagente.
-5. Item em `fora` com motivo que só o desenvolvedor resolve (sem estimativa de caminhos, id fora do formato): uma linha por `PushNotification`, uma vez por item.
+5. Item em `fora` com motivo que só o desenvolvedor resolve (sem estimativa de caminhos, id fora do formato, acima do teto da concessão da fila): uma linha por `PushNotification`, uma vez por item.
 6. Na nuvem, garantir o pulso (abaixo).
 
 ## Execução por subagente
@@ -95,7 +97,7 @@ Para cada item aprovado:
 
 ## Sessão do item
 
-Executa como plano aprovado na nuvem (`nuvem.md`), dentro do escopo do plano: sair dele, ou uma pergunta que só o desenvolvedor responde, é bloqueio dito na primeira linha da resposta, e a sessão termina ali. Entrega por PR da própria branch para a base que a mensagem diz (a branch do PBI, em task de PBI), rotulado com o nível de risco, aberto em draft no primeiro push (`paralelo.md`, Entrega por PR). Antes de encerrar o turno, acompanhar o CI do PR até terminar e corrigir falha e achado confirmado; com merge manual, o turno só termina com o PR pronto (CI verde, sem achado que segura a entrega) ou com o bloqueio, porque é o fim do turno que dispara o push e o e-mail.
+Executa como plano aprovado na nuvem (`nuvem.md`), dentro do escopo do plano: sair dele, diff acima do teto da linha `Concessão:` do plano (`classify-diff.sh` contra a base), ou uma pergunta que só o desenvolvedor responde, é bloqueio dito na primeira linha da resposta, e a sessão termina ali. Entrega por PR da própria branch para a base que a mensagem diz (a branch do PBI, em task de PBI), rotulado com o nível de risco, aberto em draft no primeiro push (`paralelo.md`, Entrega por PR). Antes de encerrar o turno, acompanhar o CI do PR até terminar e corrigir falha e achado confirmado; com merge manual, o turno só termina com o PR pronto (CI verde, sem achado que segura a entrega) ou com o bloqueio, porque é o fim do turno que dispara o push e o e-mail.
 
 Com `"merge": "auto"`, depois do PR:
 1. Acompanhar o CI até verde, corrigindo a falha.

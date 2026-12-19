@@ -334,7 +334,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.76: o `push-guard` confere o teto da concessão. Com concessão da sessão, ou com a chave `concessao` no
   `.claude/fabrica.json` da branch padrão (`{"teto": "<nível>", "vence": "AAAA-MM-DD"}`, para as branches da fábrica),
   o push acima do teto pede aprovação no terminal e é recusado na nuvem; com as duas, vale o menor teto. O push com a
-  árvore diferente do HEAD também pede. Sem concessão, nada muda. O plano ainda espera a aprovação única.
+  árvore diferente do HEAD também pede. Sem concessão, nada muda. Nesta versão, o plano ainda espera a aprovação única.
+- 0.0.77: dentro da concessão o plano é registro. Com a concessão registrada e o plano dentro do teto, o `lead` grava o
+  plano em `docs/planos/<atividade>.md` com a linha `Concessão:` e executa sem esperar; acima do teto, para. Com a chave
+  `concessao` no `.claude/fabrica.json`, o `backlog.mjs refill` deixa fora do lote o item acima do teto ou sem nível
+  estimado. Sem concessão, nada muda.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

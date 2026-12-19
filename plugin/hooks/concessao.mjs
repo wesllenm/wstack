@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // UserPromptSubmit: registra a concessão que o desenvolvedor digita (/wstack:conceder <escopo> até <nível>). O push-guard
-// confere o teto dela (concessao-teto.mjs); o lead passar a executar sem parar no plano vem na próxima versão.
+// confere o teto dela (concessao-teto.mjs), e dentro dele o lead registra o plano e executa sem esperar a aprovação.
 // A concessão mora em .claude/.session/concessao-<sessão>.json. O write-guard e o path-guard recusam a escrita direta do
 // agente ali (ferramenta de escrita, comando que cita a pasta), mas são trava por texto: um patch aplicado, um script do
 // próprio agente ou um claude -p --resume chegam lá. Por isso a concessão só pode RESTRINGIR o que um hook deixa passar,
@@ -92,7 +92,7 @@ export function handle(input, project) {
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, `${JSON.stringify(c)}\n`, { flag: 'wx' });
     renameSync(tmp, file);
-    return `Concessão registrada pelo hook para esta sessão: ${describe(c)}. Push acima de ${c.teto} pede aprovação (na nuvem, é recusado). O plano ainda espera a aprovação única: o plano como registro vem na próxima versão.`;
+    return `Concessão registrada pelo hook para esta sessão: ${describe(c)}. Dentro do teto, o plano é registro: o lead o grava e executa sem esperar a aprovação única. Plano ou mudança acima de ${c.teto} param para o desenvolvedor, e o push acima dele pede aprovação (na nuvem, é recusado).`;
   } catch (e) {
     return `Concessão não registrada: falha ao gravar (${e.code ?? e.message}). Sem concessão, vale a aprovação única do plano.`;
   }
