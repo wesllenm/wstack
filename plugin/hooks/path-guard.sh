@@ -6,7 +6,7 @@
 set -uo pipefail
 
 input=$(cat)
-ask() { printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":%s}}\n' "$1"; exit 0; }
+. "$(dirname "$0")/ask.sh" || { echo "path-guard: ask.sh ausente; recusado até o arquivo voltar" >&2; exit 2; }
 command -v node > /dev/null || ask '"path-guard: node ausente; todo comando só com aprovação"'
 verdict=$(printf '%s' "$input" | node "$(dirname "$0")/path-guard.mjs") || ask '"path-guard: falhou ao ler o comando; comando só com aprovação"'
 case "$verdict" in

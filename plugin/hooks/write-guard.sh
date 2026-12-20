@@ -5,6 +5,7 @@
 set -uo pipefail
 
 input=$(cat)
+. "$(dirname "$0")/ask.sh" || { echo "write-guard: ask.sh ausente; recusado até o arquivo voltar" >&2; exit 2; }
 deny() { echo "write-guard: $1 (pastas git só pelo próprio git, nunca pela ferramenta de escrita)" >&2; exit 2; }
 if ! command -v node > /dev/null; then
   printf '%s' "$input" | grep -Eiq '"(file_path|notebook_path)" *: *"[^"]*(\.git([\\/". :]|$)|git~[0-9]|\.gitconfig|/etc/gitconfig)' && deny "caminho com .git ou config do git (node ausente)"
@@ -13,10 +14,7 @@ fi
 verdict=$(printf '%s' "$input" | node "$(dirname "$0")/write-guard.mjs")
 case "$verdict" in
   OK) exit 0 ;;
-  ASK*)
-    printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":%s}}\n' \
-      "$(printf '%s' "write-guard: ${verdict#ASK }" | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>process.stdout.write(JSON.stringify(s)))')"
-    exit 0 ;;
+  ASK*) ask "$(printf '%s' "write-guard: ${verdict#ASK }" | node -e 'let s="";process.stdin.on("data",c=>s+=c).on("end",()=>process.stdout.write(JSON.stringify(s)))')" ;;
   DENY*) deny "${verdict#DENY }" ;;
   *) deny "veredito ilegível" ;;
 esac

@@ -5,7 +5,7 @@
 set -uo pipefail
 
 input=$(cat)
-ask() { printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":%s}}\n' "$1"; exit 0; }
+. "$(dirname "$0")/ask.sh" || { echo "redirect-guard: ask.sh ausente; recusado até o arquivo voltar" >&2; exit 2; }
 if ! command -v node > /dev/null; then
   printf '%s' "$input" | grep -q '>' && ask '"redirect-guard: node ausente; comando com > só com aprovação"'
   exit 0

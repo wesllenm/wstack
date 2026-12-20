@@ -369,6 +369,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   nada). Com `externo`, um processo de fora abre as sessões dos itens: a `lead` só devolve as mensagens, a sessão do
   item termina numa linha `RESULTADO` sem repor a fila, e o `backlog.mjs pulso --check` (novo, sai 0 ou 9) diz quando
   há o que fazer. O projeto que não usa despacho externo não precisa mudar nada.
+- 0.0.85: variável de ambiente nova `WSTACK_SEM_HUMANO=1`, para execução sem ninguém para responder fora da nuvem: todo
+  pedido de aprovação dos hooks vira recusa com o motivo. O servidor que roda o Claude Code sozinho (um orquestrador da
+  fábrica com despacho externo, por exemplo) deve defini-la. Sem a variável, nada muda.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

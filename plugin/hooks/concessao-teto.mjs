@@ -1,5 +1,6 @@
 // Teto da concessão no push (push-guard.mjs). Com concessão ativa, o push que publica diff acima do teto não sai sem o
-// desenvolvedor: no terminal pede aprovação, e na nuvem (CLAUDE_CODE_REMOTE=true), onde ninguém responde, recusa.
+// desenvolvedor: no terminal pede aprovação, e na nuvem (CLAUDE_CODE_REMOTE=true) ou com WSTACK_SEM_HUMANO=1, onde
+// ninguém responde, recusa.
 // Duas fontes de concessão:
 //   - a da sessão (concessao.mjs, activeConcession), digitada pelo desenvolvedor, para todo push da sessão, inclusive
 //     no repositório companheiro (o push-guard passa o projeto em WSTACK_CONCESSAO_PROJECT);
@@ -93,8 +94,8 @@ export function ceilingVerdict(dir, specs, sid) {
   const remoteTip = () => (tip ??= remoteCommit(dir, def));
   let queue; // lida uma vez
   const queueOf = () => (queue === undefined ? (queue = readQueue(dir, top, remoteTip(), def)) : queue);
-  const stop = (why) => (process.env.CLAUDE_CODE_REMOTE === 'true'
-    ? `DENY concessão: ${why}. Na nuvem ninguém aprova o pedido: interromper e levar a decisão ao desenvolvedor`
+  const stop = (why) => (process.env.CLAUDE_CODE_REMOTE === 'true' || process.env.WSTACK_SEM_HUMANO === '1'
+    ? `DENY concessão: ${why}. ${process.env.CLAUDE_CODE_REMOTE === 'true' ? 'Na nuvem' : 'Com WSTACK_SEM_HUMANO=1'} ninguém aprova o pedido: interromper e levar a decisão ao desenvolvedor`
     : `ASK concessão: ${why}`);
 
   let level = null; // o nível do HEAD, medido uma vez; a origem é conferida em cada refspec
