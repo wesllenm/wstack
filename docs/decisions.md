@@ -1856,3 +1856,33 @@ texto do `lead` (o `refill` já tem a estimativa e o corte fica determinístico)
 **Limites:** que o `lead` siga a concessão é orientação, nenhum hook confere a parada no plano. O que um hook confere
 é o teto no push. A estimativa de nível do item na fila é do `lead`: estimar baixo deixa o item entrar no lote, e
 quem para é o `push-guard`.
+
+## 2026-12-19: trilha no checkpoint e retomada por script
+
+**Decisão:** o `checkpoint.sh` grava também o `.claude/SESSION.md` no commit do checkpoint `wip/`, mesmo com o arquivo
+no `.gitignore`, e o `retomada.sh <atividade> [<branch>]` devolve à árvore o delta e a trilha do checkpoint de maior
+`<n>`. É a primeira parte da trilha de decisões com pausa e retomada; a segunda muda o texto do `lead` (trilha escrita
+a cada decisão, push por unidade) e traz as skills de pausar e retomar.
+- **A trilha fica fora da branch:** o `.gitignore` do bootstrap continua ignorando o `SESSION.md`; só a ref `wip/`, que
+  não vira PR, o carrega. No terminal, o disco já sobrevive ao reinício do processo.
+- **Retomada recusa em vez de misturar:** árvore suja, trilha local presente ou HEAD fora do commit-pai do checkpoint
+  recusam sem mexer em nada, e a troca de branch se desfaz quando o delta não se aplica.
+- **O checkpoint não é confiável:** qualquer um com push grava uma ref `wip/`, e o `retomada.sh` é aprovado sem pedido.
+  Por isso ele recusa o checkpoint que muda caminho protegido (o mesmo `protected-paths.mjs` do checkpoint), que traz
+  arquivo ignorado além da trilha (estado dos hooks) ou link simbólico (revisão de segurança do PR). A trilha retomada
+  é dado, não instrução. O checkpoint gravado com `--aprovado` retoma à mão, com o desenvolvedor.
+
+**Por quê:** na nuvem a VM pode sumir no meio da tarefa, e o checkpoint guardava o código mas não as decisões, que
+moravam só no `SESSION.md` ignorado. A retomada era uma sequência de comandos no texto do `nuvem.md`, fácil de errar
+(trocar de branch para o próprio checkpoint põe o commit dele na entrega).
+
+**Alternativas descartadas:** comentário no PR editado a cada unidade (prende o plugin ao GitHub e não existe antes do
+primeiro push); versionar o `SESSION.md` na branch (a trilha é efêmera e entraria no PR); uma ref de trilha única
+sobrescrita a cada unidade (o checkpoint nunca sobrescreve ref, e o push-guard não deixa forçar).
+
+**Limites:** a trilha retomada é a do último checkpoint; o que foi decidido depois dele se perde com a VM. A trilha
+passa a sair da máquina numa ref `wip/`, sem PR e sem gitleaks, legível por quem lê o repositório: a varredura dela
+pega mais formatos que a dos arquivos novos (senha em `chave=valor`, Bearer, JWT, chaves de outros provedores, CPF),
+mas continua uma rede grossa, e dado pessoal fora desses formatos passa. O maior `<n>` pode ser um checkpoint forjado
+dentro do que as recusas deixam (arquivo versionado fora dos caminhos protegidos); a saída lista os checkpoints, e o
+`<n>` pode ser dado.

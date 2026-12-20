@@ -339,6 +339,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   plano em `docs/planos/<atividade>.md` com a linha `Concessão:` e executa sem esperar; acima do teto, para. Com a chave
   `concessao` no `.claude/fabrica.json`, o `backlog.mjs refill` deixa fora do lote o item acima do teto ou sem nível
   estimado. Sem concessão, nada muda.
+- 0.0.78: primeira parte da trilha durável. O `checkpoint.sh` da nuvem leva também o `.claude/SESSION.md`, e o
+  `retomada.sh <atividade> [<branch>]` devolve à árvore o delta e a trilha do checkpoint mais recente, no lugar da
+  sequência de comandos do `nuvem.md`. O projeto não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
