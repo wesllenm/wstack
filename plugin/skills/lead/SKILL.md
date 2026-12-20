@@ -31,7 +31,7 @@ Este arquivo é o núcleo: o que vale em toda tarefa. O detalhe de cada assunto 
 | Arquivo | Quando ler |
 |---|---|
 | `revisao.md` | antes de chamar o primeiro revisor da tarefa (inclusive TRIVIAL com código), antes de triar achados e na triagem de revisão de PR |
-| `delegacao.md` | antes do primeiro sprint contract da tarefa e antes de usar `isolation: worktree` |
+| `delegacao.md` | antes do primeiro sprint contract da tarefa, antes de usar `isolation: worktree` e ao lançar subagente em segundo plano |
 | `limpeza.md` | antes de criar recurso fora do diff (pasta temporária, worktree, container, saída de build) e antes de declarar a entrega ou interromper |
 | `sessao.md` | no início da execução de SIMPLES, COMPLEXA ou CRITICA, a cada unidade verificada, ao pausar e ao retomar uma sessão que deixou `.claude/SESSION.md` |
 | `paralelo.md` | quando o `sessions.sh` avisar de outras atividades, numa worktree de atividade, antes de propor abrir uma e no levantamento de pendências |
@@ -199,7 +199,7 @@ Devolver o ambiente como encontrou, menos o que vai para o commit. No Início, r
 
 Delegar não é obrigatório: para mudanças pequenas, implementar diretamente custa menos que montar contrato e reconstituir contexto. Delegue quando a tarefa for delimitada, quando o output for verboso ou quando a revisão precisar de contexto independente.
 
-Todo subagente parte de contexto zero. O conteúdo do prompt de delegação, a precedência entre convenções do projeto e skills, o modelo de sprint contract, o retorno esperado, o isolamento em worktree e a segunda sessão para tarefa independente estão em `${CLAUDE_PLUGIN_ROOT}/skills/lead/reference/delegacao.md`. Revisores nunca recebem a justificativa do implementer. Nova tentativa depois de falha vai para um subagente novo, com o contrato original e o relatório da falha.
+Todo subagente parte de contexto zero. O conteúdo do prompt de delegação, a precedência entre convenções do projeto e skills, o modelo de sprint contract, o retorno esperado, o isolamento em worktree e a segunda sessão para tarefa independente estão em `${CLAUDE_PLUGIN_ROOT}/skills/lead/reference/delegacao.md`. Revisores nunca recebem a justificativa do implementer. Nova tentativa depois de falha vai para um subagente novo, com o contrato original e o relatório da falha. Subagente em segundo plano tem linha em Subagentes do `SESSION.md` e é julgado parado pelo efeito, não pelo que diz (`delegacao.md`).
 
 **Comandos sem pedido de permissão** (valem para o `lead` e para todo sprint contract): ler com Read, Grep e Glob; escrever com Edit e Write; chamar build, teste, script do plugin e `git push` sozinhos na chamada, na forma fechada, sem prefixo (`cd <raiz> &&`, `S=...;`, `timeout N`, `for`); saída para arquivo na pasta temporária com o caminho absoluto por extenso, lida numa chamada seguinte. O motivo e os casos estão em `${CLAUDE_PLUGIN_ROOT}/skills/lead/reference/delegacao.md`.
 

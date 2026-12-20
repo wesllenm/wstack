@@ -352,6 +352,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   de `parado_horas` (chave nova do `.claude/fabrica.json`, padrão 2) sem efeito; o SessionStart e o `status` mostram.
   O `efeito.sh <pasta> [<prazo>]` mede o mesmo num worktree local. Nada muda no comportamento: o pulso e o `lead`
   passam a usar isso na próxima versão.
+- 0.0.81: segunda parte da detecção de agente parado. No modo automático, o pulso substitui uma vez a sessão do item
+  parado, com a mensagem do `backlog.mjs substituto <id>` (o plano do start, com a retomada do checkpoint); uma
+  segunda parada vai para o desenvolvedor. O `lead` registra cada subagente em segundo plano na seção Subagentes do
+  `SESSION.md` e o troca quando o `efeito.sh` ou o prazo dizem que parou. O projeto não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

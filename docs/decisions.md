@@ -1941,4 +1941,29 @@ efeito para todo subagente (o que escreve no disco tem sinal melhor que o relóg
 
 **Limites:** a data do committer é a que o agente gravou: commit feito há horas e enviado agora parece velho, e data
 no futuro esconde a parada. Id com caractere fora de `[a-z0-9-]` não casa com nenhum checkpoint. Subagente só de
-leitura não deixa efeito no disco. Check do CI preso na fila conta como rodando e esconde a parada. O `parado` é um sinal, não um diagnóstico: a sessão pode estar numa espera longa.
+leitura não deixa efeito no disco. Check do CI preso na fila conta como rodando e esconde a parada.
+
+## 2026-12-20: substituir a sessão e o subagente parados
+
+**Decisão:** no modo automático, o pulso substitui uma vez a sessão do item `parado`: abre uma tarefa agendada de nome
+`fábrica <owner>/<repo>: substituto <id>` com a mensagem do `backlog.mjs substituto <id>`, que é a do start (hash do
+plano tirado do commit `docs(plano): <id> aprovado para a fábrica`, mesma entrega) mais a retomada pelo
+`/wstack:retomar`. Já existindo a tarefa com esse nome, ou com o plano mudado desde o start, o pulso só avisa. O
+`lead` grava cada subagente em segundo plano na seção Subagentes do `SESSION.md` (id, contrato, pasta, início, prazo,
+efeito esperado) e, sem efeito no prazo (`efeito.sh` no worktree próprio, ou só o prazo para quem lê ou divide a
+pasta), para o subagente e abre um novo com o contrato; a segunda parada vai para o desenvolvedor. Fecha a proposta 5.
+- **Uma substituição:** a segunda parada do mesmo item diz que o problema não é a sessão; outra sessão repetiria.
+- **O hash vem do commit do start:** a sessão parada pode ter mexido no plano, e a substituta não pode aprovar o plano
+  mudado por ela. Reescrever esse commit (amend, rebase) pede force push, que o GitHub registra por branch: com algum
+  na branch, ou sem como conferir, o `substituto` recusa (revisão do PR).
+- **Duas sessões vivas não se atropelam:** a mais lenta perde o push (não é fast-forward) e não pode forçar.
+
+**Por quê:** proposta 5 da lista inspirada no autopilot do pstack: o coordenador julga o agente pelo efeito e troca o
+parado. A primeira parte (0.0.80) mediu o efeito; esta age sobre ele.
+
+**Alternativas descartadas:** substituir também no modo manual (lá o merge é do desenvolvedor, e ele decide); um
+marcador no remoto para contar as substituições (precisaria de escrita do pulso fora da branch; o nome da tarefa
+agendada já é único por item); retomar o mesmo subagente por `SendMessage` (o contexto dele é o que travou).
+
+**Limites:** a conferência pelo nome da tarefa agendada e a do prazo do subagente são regra de texto. A substituta
+não sabe por que a anterior parou; parte do checkpoint e da branch. Subagente só de leitura é julgado só pelo prazo. O `parado` é um sinal, não um diagnóstico: a sessão pode estar numa espera longa.
