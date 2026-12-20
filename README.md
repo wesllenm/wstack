@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.83.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.84.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -55,6 +55,10 @@ Com `"merge": "auto"`, a fábrica é contínua e você não precisa aprovar nada
 - **pulso:** uma tarefa de hora em hora repõe o que uma sessão caída deixou para trás.
 
 Com `"merge": "manual"` (o padrão), você escolhe os itens do lote sugerido e faz o merge.
+
+Com `"despacho": "externo"`, quem abre as sessões dos itens é outro processo (um orquestrador seu): a `lead` só
+devolve a mensagem de cada item, a sessão do item termina numa linha `RESULTADO` em vez de repor a fila, e o
+`backlog.mjs pulso --check` diz ao orquestrador quando há o que fazer (sai 0) ou não (sai 9).
 
 ```mermaid
 flowchart TB
