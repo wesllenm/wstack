@@ -174,7 +174,7 @@ unsub; o=$(bl pulso --check); rc=$?
 # despacho externo: a mensagem da substituta é a do start com o RESULTADO no fim
 echo '{"threshold": 9, "merge": "auto", "despacho": "externo"}' > "$p/.claude/fabrica.json"
 unsub; m=$(bl substituto 1 | jq -r .mensagem)
-grep -qF 'RESULTADO item=1 ' <<< "$m" && grep -qF '/wstack:retomar 1 fabrica/1/a' <<< "$m" && ! grep -qF '(backlog.mjs refill)' <<< "$m" && ok substituto-despacho-externo || fail substituto-despacho-externo "$m"
+grep -qF 'RESULTADO item=1 ' <<< "$m" && grep -qF '/wstack:retomar 1 fabrica/1/a' <<< "$m" && grep -qF 'motivo=falta de informação: <pergunta com as opções>' <<< "$m" && grep -qF 'Chame o desenvolvedor só por falta de informação' <<< "$m" && ! grep -qF '(backlog.mjs refill)' <<< "$m" && ok substituto-despacho-externo || fail substituto-despacho-externo "$m"
 echo '{"threshold": 9, "merge": "auto", "concessao": {"teto": "COMPLEXA", "vence": "2999-12-31"}}' > "$p/.claude/fabrica.json"
 e=$(bl substituto 3 2>&1); [ $? = 5 ] && grep -q 'não está parado' <<< "$e" && ok substituto-ativo-recusa || fail substituto-ativo-recusa "$e"
 e=$(bl substituto 6 2>&1); [ $? = 5 ] && grep -q 'sem atividade em andamento' <<< "$e" && ok substituto-pronto-recusa || fail substituto-pronto-recusa "$e"

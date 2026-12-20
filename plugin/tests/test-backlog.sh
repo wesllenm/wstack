@@ -126,6 +126,8 @@ grep -q '^Aprovado: [0-9-]* por Tester, no chat da sessão' <<< "$plano" && grep
 h=$(git --git-dir="$remote" show fabrica/5/cadastro-clientes:docs/planos/5.md | git hash-object --stdin)
 grep -q "hash do plano $h" <<< "$msg" && grep -q 'Nunca faça merge' <<< "$msg" && ok inicio-mensagem || fail inicio-mensagem "$msg"
 grep -qF 'Todo push vai numa chamada só para ele' <<< "$msg" && ok inicio-mensagem-push || fail inicio-mensagem-push "$msg"
+# regra única de acionamento: o desenvolvedor só é chamado por falta de informação que só uma pessoa tem
+grep -qF 'Chame o desenvolvedor só por falta de informação que só uma pessoa tem' <<< "$msg" && grep -qF 'acompanhamento na ## Escopo do PR' <<< "$msg" && grep -qF 'passar do teto' <<< "$msg" && grep -qF 'sair do escopo do plano' <<< "$msg" && ok inicio-mensagem-acionamento || fail inicio-mensagem-acionamento "$msg"
 [ -z "$(git -C "$p" worktree list | sed 1d)" ] && ! git -C "$p" rev-parse -q --verify fabrica/5/cadastro-clientes > /dev/null && ok inicio-limpo || fail inicio-limpo 'worktree ou branch local ficou'
 bl start "$work/est.json" 5 outro > /dev/null 2>&1; [ $? = 4 ] && ok inicio-repetido || fail inicio-repetido 'aceitou item já iniciado'
 bl start "$work/est.json" 8 x > /dev/null 2>&1; [ $? = 2 ] && ok inicio-sem-estimativa || fail inicio-sem-estimativa 'aceitou sem caminhos'
@@ -281,6 +283,7 @@ m=$(jq -r '.iniciados[0].mensagem' <<< "$r")
 h=$(git --git-dir="$remote" show fabrica/33/exportar-csv:docs/planos/33.md | git hash-object --stdin)
 grep -q "no worktree em que você está" <<< "$m" && grep -q "hash do plano $h" <<< "$m" && grep -q 'Não abra PR, não faça merge' <<< "$m" && ok sub-mensagem || fail sub-mensagem "$m"
 grep -qF 'git -C <pasta do worktree> push -u origin' <<< "$m" && grep -qF 'sem cd, &&' <<< "$m" && ok sub-mensagem-push || fail sub-mensagem-push "$m"
+grep -qF 'a falta de informação que só uma pessoa tem, com a pergunta e as opções (a única razão para perguntar' <<< "$m" && grep -qF 'sair do escopo do plano' <<< "$m" && ok sub-mensagem-acionamento || fail sub-mensagem-acionamento "$m"
 [ "$(bl refill "$work/est3.json" | jq -r .modo)" = sessao ] && ok sub-modo-sessao || fail sub-modo-sessao 'refill sem a opção não é por sessão'
 printf '{"merge": "auto", "subagentes": 0, "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
 bl state > /dev/null 2>&1; [ $? = 2 ] && ok sub-config-invalida || fail sub-config-invalida 'aceitou subagentes 0'
@@ -324,7 +327,7 @@ done
 echo '[{"id":"47","paths":["src/w3/**"]}]' > "$work/est7.json"
 r=$(bl refill "$work/est7.json") || fail despacho-refill "saiu $?"
 m=$(jq -r '.iniciados[] | select(.id == "47") | .mensagem' <<< "$r")
-grep -qF 'RESULTADO item=47 estado=<mesclado|pronto|bloqueado> pr=<URL do PR, ou -> motivo=<uma frase, ou ->.' <<< "$m" && grep -q 'não reponha a fila' <<< "$m" && grep -q 'Nunca faça merge: a fila não tem concessão' <<< "$m" \
+grep -qF 'RESULTADO item=47 estado=<mesclado|pronto|bloqueado> pr=<URL do PR, ou -> motivo=<uma frase, ou ->. Bloqueio por falta de informação: motivo=falta de informação: <pergunta com as opções>.' <<< "$m" && grep -q 'não reponha a fila' <<< "$m" && grep -q 'Nunca faça merge: a fila não tem concessão' <<< "$m" \
   && ! grep -qE '\(backlog.mjs refill\)|PushNotification' <<< "$m" && ok despacho-mensagem || fail despacho-mensagem "$m"
 echo '[{"id":"45","paths":["src/w1/**"],"risk":"SIMPLES"},{"id":"46","paths":["src/w2/**"]}]' > "$work/est6.json"
 printf '{"merge": "auto", "despacho": "externo", "source": %s, "concessao": %s}\n' "$FILE_SRC" "$CONC" > "$p/.claude/fabrica.json"

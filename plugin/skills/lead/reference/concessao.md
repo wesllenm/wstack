@@ -25,7 +25,15 @@ Cada tarefa nova da sessão tem plano novo, registrado da mesma forma, enquanto 
 
 - Plano acima do teto: apresentar e pedir a aprovação única, como sem concessão.
 - Classificação do diff real (seção Classificação) acima do teto: interromper (seção Interrupções), com o checkpoint na nuvem. O push acima do teto pede aprovação no terminal e é recusado na nuvem; o `lead` para antes do push, não por causa dele.
-- As interrupções de sempre continuam: regra ambígua, decisão nova de produto ou arquitetura, ação destrutiva ou irreversível não prevista, segredo ou dado pessoal, três tentativas sem progresso.
+- As outras interrupções seguem a regra única de acionamento, abaixo.
+
+## Quando chamar o desenvolvedor
+
+Dentro da concessão, a da sessão ou a da fila da fábrica, só uma razão chama o desenvolvedor: falta de informação que só uma pessoa tem, como regra de negócio, prioridade, dado externo ou credencial. A pergunta sai com as opções e a recomendação, e só o que depende da resposta fica parado até ela: o resto da tarefa segue. Na sessão de item da fábrica, o item inteiro para, porque a sessão termina no bloqueio (`fabrica.md`, Sessão do item). No despacho externo da fábrica, isso é a linha `RESULTADO ... estado=bloqueado ... motivo=falta de informação: <pergunta com as opções>`.
+
+Todo o resto o `lead` resolve, ou transforma em acompanhamento: uma linha em Follow-ups do relatório e na `## Escopo` do PR (`revisao.md`). Fato observável vira experimento (seção Aprovação única); decisão de arquitetura passa pela validação do plano e vai para Decisões; ação destrutiva ou irreversível não prevista não é feita, e o caminho reversível segue; três tentativas sem progresso abandonam a linha e entregam o que está verificado, com o resto em acompanhamento. Dúvida sobre o próprio trabalho não é falta de informação.
+
+Parar não é perguntar. Diff acima do teto, saída do escopo do plano, vulnerabilidade crítica, produção, segredo ou dado pessoal real, contrato incompatível não previsto, achado que segura a entrega depois da segunda rodada de correção (`revisao.md`) ou nada verificado para entregar encerram a tarefa (seção Quando para), com o fato medido no motivo e sem pergunta: o desenvolvedor decide pelo relatório. CRITICA continua fora da concessão e vai para o desenvolvedor, como antes.
 
 A concessão não cobre o que a aprovação única também não cobre (seção Aprovação única): histórico publicado, remover ou enfraquecer teste, afrouxar a stop condition. Revisão, gates, testes e stop condition seguem o nível, como sem concessão.
 

@@ -2151,3 +2151,31 @@ ela seguiu. Os sinais do wstack vêm das regras padrão das skills; a lista não
 sozinha, e a regra de projeto que deve virar sinal precisa entrar no `docs/sinais-de-alerta.md`. No item da
 fábrica, a justificativa fica num arquivo à parte (`docs/planos/<id>-validacao.md`), porque o plano do item tem o hash
 conferido.
+
+## 2026-12-20: regra única de acionamento dentro da concessão
+
+**Decisão:** dentro da concessão, a da sessão ou a da fila da fábrica, o `lead` só chama o desenvolvedor por falta de
+informação que só uma pessoa tem: regra de negócio, prioridade, dado externo ou credencial. A pergunta sai com as
+opções e a recomendação, e só o que depende dela fica parado. No despacho externo, o bloqueio volta como
+`RESULTADO ... estado=bloqueado ... motivo=falta de informação: <pergunta>`. O resto o `lead` resolve ou registra como
+acompanhamento (Follow-ups do relatório e `## Escopo` do PR). A regra fica em `concessao.md` (Quando chamar o
+desenvolvedor), o `fabrica.md` e a seção Interrupções do `SKILL.md` apontam para ela, e a mensagem do item que o
+`backlog.mjs` monta a repete, porque a sessão do item lê a mensagem antes da skill.
+
+**Por quê:** sem a regra escrita, o modelo pergunta por insegurança, e na fábrica a pergunta trava o item até alguém
+abrir a sessão. Separar perguntar de parar deixa os limites de segurança (teto, segredo, nada verificado para entregar)
+como estão, mas sem pergunta: o fato medido vai no motivo e o desenvolvedor decide pelo relatório. Os casos
+que encerram assim são os de antes, menos os que viraram pergunta ou acompanhamento: teto, escopo do plano,
+vulnerabilidade crítica, produção, segredo, contrato incompatível, achado que sobra da segunda rodada e nada verificado.
+
+**Alternativas descartadas:**
+- manter a lista de interrupções de sempre dentro da concessão (é ela que gera as perguntas por insegurança);
+- um código de estado novo no `RESULTADO`, como `estado=pergunta` (o orquestrador já trata `bloqueado`, e o prefixo
+  do motivo basta para separar);
+- conferir no `backlog.mjs` que o motivo tem o prefixo (a linha é texto da sessão, e quem a lê é o orquestrador).
+
+**Limites:** é instrução de texto: nada impede a sessão de perguntar outra coisa, e o relatório é o que mostra.
+Os testes conferem a frase da regra no começo da mensagem, que todos os modos repetem, e o prefixo do motivo só na
+cauda do despacho externo, o único que tem `RESULTADO`. Fora
+da concessão, a lista de interrupções do `SKILL.md` vale como antes. CRITICA continua fora da concessão e vai para o
+desenvolvedor.

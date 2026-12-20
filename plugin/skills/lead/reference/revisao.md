@@ -61,7 +61,7 @@ As provas do verificador rodam com as travas de Bash de sempre: não abrir exce�
 - `plausível` bloqueante ou importante: provar com um teste que falha (gate de autoria da `test-audit`), escrito pelo `implementer` a partir do `como provar` (com `falta prova`, o verificador já diz qual teste); rodado o teste, o candidato volta ao verificador com a prova. Se falhar, corrigir; se não falhar, descartar; se não der para provar, acionar o `review-critical`;
 - `plausível` nit e `refutado`: descartar;
 - `preexistente`: nunca corrigir na tarefa; follow-up no relatório;
-- achado que exige decisão nova de produto, arquitetura ou escopo: interromper.
+- achado que exige decisão nova de produto, arquitetura ou escopo: interromper (dentro da concessão, pela regra única de `concessao.md`, Quando chamar o desenvolvedor).
 
 **O que segura a entrega.** Só o que dá para mostrar segura o commit e o PR e abre rodada de correção:
 - bloqueante confirmado;
@@ -78,7 +78,7 @@ Em CRITICA, executar a prova do fato de segurança devolvida pelo `review-critic
 - Correções de simplicidade confirmadas: aplicar direto ou delegar ao `simplify` quando forem três ou mais.
 - Rodada de correção só por achado que segura a entrega (etapa 3); acompanhamento não conta para abrir rodada nem para o limite de duas.
 - Depois das correções, rodar de novo só as lentes que tiveram achado confirmado, sobre o delta, e o verificador sobre os novos candidatos.
-- Máximo de duas rodadas de correção; se restar achado que segura a entrega depois da segunda, interromper com o estado e os achados.
+- Máximo de duas rodadas de correção; se restar achado que segura a entrega depois da segunda, interromper com o estado e os achados (dentro da concessão, sem pergunta: `concessao.md`, Parar não é perguntar).
 - Rodada de correção delegada vai para um subagente novo, com o contrato original, o relatório da rodada anterior e os achados confirmados; retomar o mesmo `implementer` só quando o estado dele (worktree com mudança não commitada) for caro de mover. Quem escreveu tende a defender o próprio código.
 - Cada achado termina com um destino: `corrigido`, `acompanhamento`, `recusado` (com motivo) ou `não aplicável`; esse registro vai para o relatório.
 

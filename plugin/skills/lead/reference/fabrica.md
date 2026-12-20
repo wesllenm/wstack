@@ -77,7 +77,7 @@ Diagnosticar antes de chamar alguém, lendo o log do job (`gh api repos/<owner>/
 
 ### Relatório
 
-O desenvolvedor só é chamado para o que exige uma pessoa: apagar a branch remota quando o `merge` diz que não conseguiu (o proxy da nuvem recusa `DELETE` de ref), registrar runner ou criar segredo, merge de PR que não é da fábrica e decisão de produto. Sem pergunta no meio do ciclo.
+O desenvolvedor só é chamado para o que exige uma pessoa: apagar a branch remota quando o `merge` diz que não conseguiu (o proxy da nuvem recusa `DELETE` de ref), registrar runner ou criar segredo, merge de PR que não é da fábrica e a falta de informação que só uma pessoa tem, como decisão de produto (`concessao.md`, Quando chamar o desenvolvedor). Sem outra pergunta no meio do ciclo.
 
 Aviso por `PushNotification`, uma linha, quando um PR da fábrica fica pronto para o merge de uma pessoa (modo manual, ou saída 8 do `merge` no automático), quando um item é mesclado e quando algo da lista acima precisa dele. Fora disso, não interromper. Pedido de andamento ("como está?") responde com `backlog.mjs status`: uma tabela por PR com cada check, o que falta e o que é do desenvolvedor (normalmente nada).
 
@@ -102,7 +102,7 @@ Para cada item aprovado:
 
 ## Sessão do item
 
-Executa como plano aprovado na nuvem (`nuvem.md`), dentro do escopo do plano: sair dele, diff acima do teto da linha `Concessão:` do plano (`classify-diff.sh` contra a base), ou uma pergunta que só o desenvolvedor responde, é bloqueio dito na primeira linha da resposta, e a sessão termina ali. Entrega por PR da própria branch para a base que a mensagem diz (a branch do PBI, em task de PBI), rotulado com o nível de risco, aberto em draft no primeiro push (`paralelo.md`, Entrega por PR). Antes de encerrar o turno, acompanhar o CI do PR até terminar e corrigir falha e achado confirmado; com merge manual, o turno só termina com o PR pronto (CI verde, sem achado que segura a entrega) ou com o bloqueio, porque é o fim do turno que dispara o push e o e-mail.
+Executa como plano aprovado na nuvem (`nuvem.md`), dentro do escopo do plano: sair dele, diff acima do teto da linha `Concessão:` do plano (`classify-diff.sh` contra a base), ou falta de informação que só uma pessoa tem (regra de negócio, prioridade, dado externo, credencial), é bloqueio dito na primeira linha da resposta, e a sessão termina ali. A falta de informação é a única razão para chamar o desenvolvedor (`concessao.md`, Quando chamar o desenvolvedor): a pergunta sai com as opções, e no despacho externo o `RESULTADO` traz `estado=bloqueado motivo=falta de informação: <pergunta>`. O resto a sessão resolve ou registra como acompanhamento na `## Escopo` do PR. Entrega por PR da própria branch para a base que a mensagem diz (a branch do PBI, em task de PBI), rotulado com o nível de risco, aberto em draft no primeiro push (`paralelo.md`, Entrega por PR). Antes de encerrar o turno, acompanhar o CI do PR até terminar e corrigir falha e achado confirmado; com merge manual, o turno só termina com o PR pronto (CI verde, sem achado que segura a entrega) ou com o bloqueio, porque é o fim do turno que dispara o push e o e-mail.
 
 Item com nível COMPLEXA (o `classify-diff.sh --paths` com o escopo do plano): antes da primeira edição, a validação de plano (`plano-complexa.md`), com a justificativa em `docs/planos/<id>-validacao.md` no primeiro commit da sessão. Validação que termina em bloqueio é bloqueio do item.
 
