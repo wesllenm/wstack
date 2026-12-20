@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.81.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.82.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -439,6 +439,7 @@ veredito), escolhidas depois da classificação de risco: o risco decide os gate
 | `PreToolUse` Edit/Write | `write-guard` | a ferramenta de escrita não grava em `.git`, na config do git nem na pasta do plugin, e pede a sua aprovação para gravar a exceção do `Stop` (`.claude/verify-blocked.md`); em `.claude/.session/` e no `.claude/.verify-ok`, estado dos hooks, não grava |
 | `PreToolUse` Bash | `push-guard` | push só na forma exata, para branch de atividade, nunca na padrão; pede aprovação se publica caminho protegido; com concessão (a da sessão, ou a da fila no `.claude/fabrica.json` para branch da fábrica), pede aprovação, e na nuvem recusa, o push que publica mudança acima do teto (com as duas, o menor; com a árvore diferente do HEAD, pede) ou, com `card <id>`, o de branch sem o id; recusa o push enquanto um turno encerrado pela exceção de verificação não for seguido, na mesma sessão, de um encerramento em que o build e os testes rodaram e passaram sobre a árvore limpa (marcador preso, de sessão encerrada ou de commit reescrito, só você apaga, e a recusa mostra o comando); por projeto, `push_force_with_lease` e `push_delete` no `risk.conf` liberam o push com lease e apagar a branch de atividade já incorporada |
 | | `path-guard` | pede aprovação para comando que cita trava (`settings.json`, `risk.conf`, `.git`, workflows, a pasta do plugin) ou segredo; recusa, também na nuvem, comando que mexe no estado dos hooks (`.claude/.session/`, com o marcador de verificação pendente e o `checkpoint-ok`, e o carimbo `.claude/.verify-ok`) e, na nuvem, comando que cita a exceção `.claude/verify-blocked.md` |
+| | `pr-guard` | recusa PR com head numa ref de checkpoint `wip/` (`gh pr create`, `gh api .../pulls`, `createPullRequest` do graphql e, num matcher próprio, a ferramenta MCP `create_pull_request`), porque o checkpoint fica fora do teto da concessão por não virar PR; pede aprovação quando não lê o head (`$`, crase, `--input`) |
 | | `redirect-guard` | pede aprovação para `>` fora das formas fechadas |
 | | `verifier-guard` | nos comandos do `review-verifier`, que roda a prova escrita por uma lente: nega rede, pipe para interpretador, `eval` e `base64 -d`, deixa passar só executor de teste, script do repositório, `git log`/`show`/`blame` com flags listadas, leitura da pasta temporária (`cat`, `head -n`, `tail -n`, `wc -l`, `ls`) e `psql -X -h localhost` com o SQL conferido, com saída para a pasta temporária, e pede aprovação para o resto (o verifier lê código com Read, Grep e Glob); na nuvem, recusa com o motivo em vez de pedir |
 | | `git-read-allow` | aprova `git log/diff/show` na forma fechada |

@@ -356,6 +356,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   parado, com a mensagem do `backlog.mjs substituto <id>` (o plano do start, com a retomada do checkpoint); uma
   segunda parada vai para o desenvolvedor. O `lead` registra cada subagente em segundo plano na seção Subagentes do
   `SESSION.md` e o troca quando o `efeito.sh` ou o prazo dizem que parou. O projeto não precisa mudar nada.
+- 0.0.82: o hook novo `pr-guard` recusa abrir PR com head numa ref de checkpoint `wip/`, pelo `gh` e pela ferramenta
+  MCP de PR, e o `push-guard` passa a julgar o push da linha seguinte a um comentário (antes, o push para a main
+  depois de um `#` pedia aprovação em vez de ser recusado). O projeto não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

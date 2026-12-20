@@ -1966,4 +1966,25 @@ marcador no remoto para contar as substituições (precisaria de escrita do puls
 agendada já é único por item); retomar o mesmo subagente por `SendMessage` (o contexto dele é o que travou).
 
 **Limites:** a conferência pelo nome da tarefa agendada e a do prazo do subagente são regra de texto. A substituta
-não sabe por que a anterior parou; parte do checkpoint e da branch. Subagente só de leitura é julgado só pelo prazo. O `parado` é um sinal, não um diagnóstico: a sessão pode estar numa espera longa.
+não sabe por que a anterior parou; parte do checkpoint e da branch. Subagente só de leitura é julgado só pelo prazo.
+
+## 2026-12-20: PR a partir de wip/ recusado e comentário no push-guard
+
+**Decisão:** um hook novo, `pr-guard`, recusa PR com head numa ref de checkpoint `wip/`, pelo `gh` (`pr create`,
+`api .../pulls`, `createPullRequest` do graphql) e pela ferramenta MCP `create_pull_request`; o head que ele não lê
+pede aprovação. No `push-guard`, o `#` no começo de palavra deixa de encerrar a leitura do comando: pula até o fim da
+linha, e o que vem na linha seguinte é julgado.
+- **Barrar o PR, não o push:** o teto da concessão deixa a ref `wip/` de fora porque ela não vira PR, e o checkpoint
+  precisa gravar acima do teto, numa espera, para a VM não levar o trabalho. Quem transformaria o checkpoint em entrega
+  é o PR, então é ele que se recusa.
+- **Comentário:** com a leitura parando no `#`, `echo x # nota` seguido de `git push origin main` na linha de baixo
+  caía no pedido genérico do `push-guard.sh` (ASK) em vez de ser recusado.
+
+**Por quê:** os dois pontos ficaram de acompanhamento na revisão do teto da concessão (2026-12-18).
+
+**Alternativas descartadas:** aplicar o teto ao push `wip/` (o checkpoint acima do teto seria recusado na nuvem, e a
+VM pode cair antes da volta do desenvolvedor); conferir na Action `merge-por-risco` que o head não é `wip/` (é a
+fronteira certa, mas a Action ainda não é distribuída; fica para quando for).
+
+**Limites:** trava por texto. PR aberto por `bash -c`, script, `curl` na API, outra ferramenta ou pela interface do
+GitHub passa por fora. O `parado` é um sinal, não um diagnóstico: a sessão pode estar numa espera longa.
