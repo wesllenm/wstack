@@ -13,11 +13,13 @@
 //                                               da sessão que vai executá-lo
 //   node backlog.mjs start <estimativas.json> <id> <slug> --subagente   idem, com a mensagem para um subagente que
 //                                               implementa no worktree da branch (a lead conduz revisão, PR e merge)
-//   node backlog.mjs refill <estimativas.json> [--subagentes]   só com merge auto: inicia os primeiros itens do lote
+//   node backlog.mjs refill <estimativas.json> [--subagentes] [--max <n>]   só com merge auto: inicia os primeiros itens do lote
 //                                               paralelo até a meta (threshold); JSON com a mensagem de cada sessão a
 //                                               abrir. --subagentes: a sessão não tem como abrir outra sessão; a meta
 //                                               passa a ser o menor entre threshold e subagentes, e a mensagem é a do
-//                                               subagente. Com a chave concessao no .claude/fabrica.json, item
+//                                               subagente. --max <n>: no máximo n itens nesta chamada, mesmo abaixo
+//                                               da meta (no despacho externo, as instâncias livres de quem despacha;
+//                                               0 não inicia nada). Com a chave concessao no .claude/fabrica.json, item
 //                                               acima do teto ou sem nível estimado fica em fora. O item de fora por
 //                                               motivo que não passa sozinho vai para fabrica-fora.json na pasta do git
 //   node backlog.mjs review <pr> --confirmados <n> --risco <nível> [--critica]   registra no PR, preso ao commit da
@@ -302,7 +304,7 @@ function stateSession() {
   }
   const here = `node ${dirname(new URL(import.meta.url).pathname)}/backlog.mjs`;
   if (c.merge === 'auto' && c.despacho === 'externo') {
-    console.log(`Fábrica: abaixo da meta (${s.active} de ${s.threshold}), despacho externo. No Início, salvo quando esta sessão executa um item da fábrica, repor sem perguntar: ${here} list, estimar os caminhos de cada item e ${here} refill, sem --subagentes; devolver na resposta a mensagem de cada item iniciado, sem abrir sessão, tarefa agendada nem subagente: quem despacha abre as sessões.`);
+    console.log(`Fábrica: abaixo da meta (${s.active} de ${s.threshold}), despacho externo. No Início, salvo quando esta sessão executa um item da fábrica, repor sem perguntar: ${here} list, estimar os caminhos de cada item e ${here} refill sem --subagentes, com --max <n> quando quem despacha disser que tem n instâncias livres; devolver na resposta a mensagem de cada item iniciado, sem abrir sessão, tarefa agendada nem subagente: quem despacha abre as sessões.`);
     return;
   }
   if (c.merge === 'auto') {
@@ -686,7 +688,7 @@ const openIds = (acts) => acts.filter((a) => !['mesclado', 'fechado'].includes(a
 function readFora() { try { const r = JSON.parse(readFileSync(foraFile(), 'utf8')); return r && typeof r === 'object' ? r : {}; } catch { return {}; } }
 
 // Reposição: com merge auto, inicia os primeiros itens do lote paralelo até a meta de atividades em execução.
-function refill(c, file, sub = false) {
+function refill(c, file, sub = false, max = Infinity) {
   if (c.merge !== 'auto') throw new Fail('refill só com "merge": "auto" no .claude/fabrica.json; no modo manual o desenvolvedor aprova o lote', 2);
   if (sub && c.despacho === 'externo') throw new Fail('refill --subagentes com despacho externo: quem despacha abre as sessões; use refill sem --subagentes', 2);
   if (!c.enabled) throw new Fail('fábrica desligada ("enabled": false)', 2);
@@ -694,8 +696,9 @@ function refill(c, file, sub = false) {
   const s = state(c);
   // por subagente, a sessão executa os itens ela mesma: a meta é o menor entre threshold e subagentes
   const meta = sub ? Math.min(c.threshold, c.subagentes) : c.threshold;
-  const out = { modo: sub ? 'subagente' : 'sessao', ativos: s.active, meta, iniciados: [], fora: [] };
-  const vagas = Math.max(0, meta - s.active);
+  const out = { modo: sub ? 'subagente' : 'sessao', ativos: s.active, meta, ...(max !== Infinity ? { max } : {}), iniciados: [], fora: [] };
+  // --max limita pelo que quem despacha tem livre: item iniciado sem instância para ele viraria parado à toa
+  const vagas = Math.min(max, Math.max(0, meta - s.active));
   if (!vagas) return out;
   const est = readEstimates(file);
   const p = plan(c, file);
@@ -1098,9 +1101,15 @@ switch (cmd) {
     break;
   }
   case 'refill': {
-    const sub = args[1] === '--subagentes';
-    if (args.length !== 1 && !(args.length === 2 && sub)) die('uso: backlog.mjs refill <estimativas.json> [--subagentes]');
-    json(guard(() => refill(c, args[0], sub)));
+    const uso = 'uso: backlog.mjs refill <estimativas.json> [--subagentes] [--max <n>] (o arquivo primeiro)';
+    let sub = false, max = Infinity;
+    for (let i = 1; i < args.length; i++) {
+      if (args[i] === '--subagentes' && !sub) sub = true;
+      else if (args[i] === '--max' && max === Infinity && /^\d{1,6}$/.test(args[i + 1] || '')) max = Number(args[++i]);
+      else die(`argumento inválido: ${args[i]}; ${uso}`);
+    }
+    if (!args[0] || args[0].startsWith('--')) die(uso);
+    json(guard(() => refill(c, args[0], sub, max)));
     break;
   }
   case 'review': {
@@ -1140,5 +1149,5 @@ switch (cmd) {
     if (args.length !== 1) die('uso: backlog.mjs merge <pr>');
     json(guard(() => merge(c, args[0])));
     break;
-  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> [--subagente] | refill <estimativas.json> [--subagentes] | review <pr> --confirmados <n> --risco <nível> [--critica] | merge <pr> | ci <pr> [--esperar <s>] [--intervalo <s>] | status | pulso --check | substituto <id> | pbi <n>');
+  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> [--subagente] | refill <estimativas.json> [--subagentes] [--max <n>] | review <pr> --confirmados <n> --risco <nível> [--critica] | merge <pr> | ci <pr> [--esperar <s>] [--intervalo <s>] | status | pulso --check | substituto <id> | pbi <n>');
 }
