@@ -249,7 +249,10 @@ pubc "$CONC"
 # remoto fora: falha (3), não o 8, para a próxima tentativa ainda mesclar
 mv "$remote" "$remote.fora"; rm -f "$calls"; e=$(bl merge 12 2>&1); rc=$?; mv "$remote.fora" "$remote"
 [ "$rc" = 3 ] && grep -q 'não deu para ler a concessão da fila em main no remoto' <<< "$e" && ! grep -q '/merge' "$calls" 2> /dev/null && ok merge-concessao-remoto-fora || fail merge-concessao-remoto-fora "rc=$rc $e"
+git --git-dir="$remote" update-ref refs/fabrica/substituido/2 main
 rm -f "$calls"; o=$(bl merge 12) || fail merge "saiu $?"
+# a marca de substituição do item mesclado sai no merge
+! git --git-dir="$remote" rev-parse -q --verify refs/fabrica/substituido/2 > /dev/null && [ "$(jq -r .marca <<< "$o")" = 'refs/fabrica/substituido/2 apagada' ] && ok merge-apaga-marca || fail merge-apaga-marca "$o"
 grep -q "^PUT repos/acme/app/pulls/12/merge -f sha=$H -f merge_method=squash" "$calls" && grep -q '^DELETE repos/acme/app/git/refs/heads/fabrica/2/b' "$calls" && [ "$(jq -r .fonte <<< "$o")" = 'item 2: o PR marca [x] em docs/backlog.md' ] && ok merge || fail merge "$o / $(cat "$calls" 2>&1)"
 cfg 3 '{"type": "github", "label": "agente"}' "$CONC"
 rm -f "$calls"; bl merge 12 > /dev/null || fail merge-github "saiu $?"

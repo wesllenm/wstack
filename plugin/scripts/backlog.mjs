@@ -258,7 +258,7 @@ function effect(c, slug, sha, wip, runs) {
   return { efeito: { quando: ultimo.quando, fonte: ultimo.fonte, horas: Math.round(horas * 10) / 10 }, parado: horas > c.parado_horas };
 }
 
-const paradoTxt = (a) => (a.parado ? `, parado há ${a.efeito.horas}h (último efeito: ${a.efeito.fonte} em ${a.efeito.quando})` : '');
+const paradoTxt = (a) => (a.parado ? `, parado há ${a.efeito.horas}h (último efeito: ${a.efeito.fonte} em ${a.efeito.quando})${a.substituido ? ', já substituído uma vez: a próxima substituição é do desenvolvedor' : a.substituido === null ? ', sem saber se já foi substituído (marcas ilegíveis no remoto)' : ''}` : '');
 
 // Sessões locais ativas de outras worktrees (registro do sessions.sh), com os caminhos declarados.
 function localSessions() {
@@ -279,6 +279,12 @@ function state(c) {
   const sessions = localSessions().filter((s) => !acts.some((a) => a.branch === s.branch));
   // com merge auto, o PR pronto ainda ocupa a vaga: a sessão dele (ou o pulso) faz o merge
   const active = acts.filter((a) => a.status.startsWith('andamento') || a.status === 'pronto para merge').length + sessions.length;
+  // parado já substituído (marca no remoto, ou id que não forma a ref da marca): a próxima substituição é do
+  // desenvolvedor; sem leitura das marcas, substituido null (o pulso --check sai 3 com ele)
+  const parados = acts.filter((a) => a.parado);
+  let subst = null;
+  if (parados.length) try { subst = substituted(); } catch { /* substituido fica null */ }
+  for (const a of parados) a.substituido = subst ? subst.has(a.id) || !markable(a.id) : null;
   return { activities: acts, sessions, active, threshold: c.threshold, suggest: active < c.threshold };
 }
 
@@ -295,7 +301,8 @@ function stateSession() {
   else console.log(`Fábrica: ${s.active} atividade(s) em andamento, ${open.filter((a) => a.status === 'aguardando seu merge').length} aguardando o merge do desenvolvedor.`);
   for (const a of open) console.log(`- ${a.id}: ${a.status}${a.pr ? ` (PR ${a.pr.url})` : ` (branch ${a.branch}, sem PR)`}${paradoTxt(a)}`);
   const parados = open.filter((a) => a.parado).length;
-  if (parados) console.log(`Fábrica: ${parados} atividade(s) sem efeito há mais de ${c.parado_horas}h (commit, checkpoint wip/ ou CI): a sessão dela pode ter caído; conferir a branch e o PR antes de contar com ela.`);
+  const subs = open.filter((a) => a.parado && a.substituido).length;
+  if (parados) console.log(`Fábrica: ${parados} atividade(s) sem efeito há mais de ${c.parado_horas}h (commit, checkpoint wip/ ou CI): a sessão dela pode ter caído; conferir a branch e o PR antes de contar com ela.${subs ? ` Já substituída(s) uma vez: ${subs}; essas vão para o desenvolvedor, sem outra substituição.` : ''}${open.some((a) => a.parado && a.substituido === null) ? ' Marcas de substituição ilegíveis no remoto: o substituto pode recusar o item.' : ''}`);
   for (const x of s.sessions) console.log(`- sessão local na branch ${x.branch} (${x.worktree})`);
   if (!s.suggest) return;
   if (!c.source) {
@@ -887,6 +894,10 @@ function merge(c, n) {
   if (kind === 'pbi' && c.source?.type === 'file') fonte = `PBI ${id}: marque [x] em ${c.source.path}`;
   else try { fonte = closeItem(c, id, pr.html_url); } catch (e) { fonte = `item ${id} não foi fechado na fonte (${e.message}); feche à mão`; }
   const out = { mesclado: Number(n), sha, [kind === 'pbi' ? 'pbi' : 'item']: id, revisao, branch, fonte };
+  // a marca de substituição do item mesclado sai junto; se ficar, o start de uma atividade nova do id a apaga
+  if (kind === 'item' && markable(id)) {
+    try { if (substituted().has(id)) { git('push', '-q', 'origin', `:${SUBST}${id}`); out.marca = `${SUBST}${id} apagada`; } } catch (e) { out.marca = `não deu para conferir ou apagar ${SUBST}${id} (${e.message}); se ela existir, o próximo start do item a apaga`; }
+  }
   if (pbiDaTask) {
     try {
       const faltam = pbiTasks(c, pbiDaTask, activities(c), c.source ? sourceItems(c) : []).faltam.filter((x) => x !== id);
@@ -985,7 +996,7 @@ function ci(c, n, { esperar = 0, intervalo = 60 } = {}) {
 // Tabela por PR aberto da fábrica: cada check, o que falta e o que é do desenvolvedor.
 function status(c) {
   const slug = repoSlug();
-  const acts = activities(c);
+  const acts = state(c).activities;
   const open = acts.filter((a) => !['mesclado', 'fechado'].includes(a.status));
   let items = null;
   const sinal = (e) => (e === 'rodando' ? '…' : OK.includes(e) ? '✓' : '✗');
@@ -1046,11 +1057,10 @@ function pulseCheck(c) {
     const m = pessoa(a);
     if (m) para_pessoa.push({ pr: a.pr.number, item: a.id, motivo: m }); else prontos.push(a.pr.number);
   }
-  const paradosAll = open.filter((a) => a.parado).map((a) => a.id);
-  const subst = paradosAll.length ? substituted() : new Set();
-  const feito = (id) => subst.has(id) || !markable(id);
-  const parados = paradosAll.filter((id) => !feito(id));
-  const parados_substituidos = paradosAll.filter(feito);
+  const paradosAll = open.filter((a) => a.parado);
+  if (paradosAll.some((a) => a.substituido === null)) throw new Fail(`não deu para ler as substituições no remoto (${SUBST}*)`, 3);
+  const parados = paradosAll.filter((a) => !a.substituido).map((a) => a.id);
+  const parados_substituidos = paradosAll.filter((a) => a.substituido).map((a) => a.id);
   const vagas = Math.max(0, s.threshold - s.active);
   let fila = 0;
   const fila_fora = [];
