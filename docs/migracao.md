@@ -365,6 +365,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   `"merge": "auto"` e sem a chave `concessao` deixa de mesclar sozinho: para manter o merge automático até COMPLEXA,
   acrescente `"concessao": {"teto": "COMPLEXA", "vence": "AAAA-MM-DD"}` e faça o merge dessa mudança na branch padrão.
   O PR pronto que espera o seu merge continua ocupando vaga da meta: sem o merge, a fábrica para de repor.
+- 0.0.84: chave nova `"despacho": "interno" | "externo"` no `.claude/fabrica.json` (padrão `interno`, que não muda
+  nada). Com `externo`, um processo de fora abre as sessões dos itens: a `lead` só devolve as mensagens, a sessão do
+  item termina numa linha `RESULTADO` sem repor a fila, e o `backlog.mjs pulso --check` (novo, sai 0 ou 9) diz quando
+  há o que fazer. O projeto que não usa despacho externo não precisa mudar nada.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

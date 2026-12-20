@@ -2009,3 +2009,29 @@ CRITICA sem uma pessoa.
 a fábrica para de repor. O rótulo e o risco da revisão vêm do próprio agente. O `push-guard` já mede o diff real no push das
 branches da fábrica, mas a branch do PBI (`pbi/`) fica fora do `branch_prefix`: o nível do PR do PBI é o rótulo que o
 `backlog.mjs pbi` põe, o maior risco registrado nas tasks.
+
+## 2026-12-20: despacho externo da fábrica
+
+**Decisão:** a chave `"despacho": "externo"` no `.claude/fabrica.json` diz ao `backlog.mjs` que quem abre as sessões
+dos itens é outro processo. A mensagem do item (start e substituto) deixa de mandar repor a fila e avisar, e passa a
+pedir uma linha `RESULTADO item=<id> estado=<mesclado|pronto|bloqueado> pr=<URL ou -> motivo=<frase ou ->` no fim; o
+`refill --subagentes` recusa; o texto do SessionStart manda devolver as mensagens em vez de abrir sessão, tarefa
+agendada ou subagente, e a skill não cria a tarefa do pulso. O `backlog.mjs pulso --check` diz se há o que o pulso
+faça (PR pronto dentro da concessão, item parado, vaga com item na fila), com saída 0 ou 9.
+
+**Por quê:** a mensagem do `refill` manda a sessão do item repor a fila no fim. Com várias sessões abertas por um
+orquestrador, cada uma iniciaria itens que ninguém entrega. Sem a chave, isso dependeria de uma regra de texto do
+projeto contradizendo a mensagem do wstack. O `--check` dentro do `backlog.mjs` deixa a regra de quando acordar a
+fábrica no repositório, com teste, e não num script do orquestrador.
+
+**Alternativas descartadas:** deduzir o despacho externo pelo ambiente (variável ou ausência da ferramenta de
+sessão), porque a sessão sem a ferramenta já tem outro caminho, o subagente; deixar o orquestrador ler o `state`
+inteiro e decidir sozinho, porque a regra de PR pronto fora da concessão (que não acorda ninguém) ficaria duplicada.
+
+**Limites:** a linha `RESULTADO` é pedida no texto da mensagem: o formato depende de a sessão seguir a instrução. O
+`pulso --check` conta na `fila` itens que a estimativa de caminhos ainda pode deixar fora do lote, e o PR pronto
+dentro da concessão é julgado pelo rótulo e pela última revisão registrada, não pela revisão do commit da cabeça
+como o `merge`. O item parado continua contando depois de substituído: substituir uma vez só, e não chamar o pulso de
+novo por ele, fica com quem despacha. O `--check` sai 3 quando o GitHub, o git ou a fonte não respondem: isso é não deu
+para decidir, nunca nada a fazer.
+

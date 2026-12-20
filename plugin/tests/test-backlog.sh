@@ -282,6 +282,32 @@ grep -qF 'git -C <pasta do worktree> push -u origin' <<< "$m" && grep -qF 'sem c
 printf '{"merge": "auto", "subagentes": 0, "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
 bl state > /dev/null 2>&1; [ $? = 2 ] && ok sub-config-invalida || fail sub-config-invalida 'aceitou subagentes 0'
 
+# despacho externo: quem abre as sessões é outro; a mensagem do item termina no RESULTADO, sem repor a fila nem avisar
+printf '{"merge": "auto", "despacho": "fila", "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+bl state > /dev/null 2>&1; [ $? = 2 ] && ok despacho-invalido || fail despacho-invalido 'aceitou despacho fora de interno e externo'
+printf '{"merge": "auto", "threshold": 50, "despacho": "externo", "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+bl refill "$work/est3.json" --subagentes > /dev/null 2>&1; [ $? = 2 ] && ok despacho-sem-subagentes || fail despacho-sem-subagentes 'refill --subagentes aceito com despacho externo'
+out=$(bl state --session)
+grep -q 'despacho externo.*refill, sem --subagentes; devolver na resposta a mensagem de cada item iniciado, sem abrir sessão, tarefa agendada nem subagente' <<< "$out" && ! grep -q 'refill --subagentes e um subagente' <<< "$out" && ok despacho-texto-sessao || fail despacho-texto-sessao "$out"
+cat >> "$p/docs/backlog.md" << 'EOF'
+- [ ] 45: Paginação
+- [ ] 46: Ícone novo
+- [ ] 47: Busca rápida
+EOF
+echo '[{"id":"47","paths":["src/w3/**"]}]' > "$work/est7.json"
+r=$(bl refill "$work/est7.json") || fail despacho-refill "saiu $?"
+m=$(jq -r '.iniciados[] | select(.id == "47") | .mensagem' <<< "$r")
+grep -qF 'RESULTADO item=47 estado=<mesclado|pronto|bloqueado> pr=<URL do PR, ou -> motivo=<uma frase, ou ->.' <<< "$m" && grep -q 'não reponha a fila' <<< "$m" && grep -q 'Nunca faça merge: a fila não tem concessão' <<< "$m" \
+  && ! grep -qE '\(backlog.mjs refill\)|PushNotification' <<< "$m" && ok despacho-mensagem || fail despacho-mensagem "$m"
+echo '[{"id":"45","paths":["src/w1/**"],"risk":"SIMPLES"},{"id":"46","paths":["src/w2/**"]}]' > "$work/est6.json"
+printf '{"merge": "auto", "despacho": "externo", "source": %s, "concessao": %s}\n' "$FILE_SRC" "$CONC" > "$p/.claude/fabrica.json"
+m=$(bl start "$work/est6.json" 45 paginacao)
+grep -q 'faça o merge (backlog.mjs merge)' <<< "$m" && grep -q 'RESULTADO item=45 ' <<< "$m" && ! grep -q '(backlog.mjs refill)' <<< "$m" && ok despacho-mensagem-merge || fail despacho-mensagem-merge "$m"
+printf '{"despacho": "externo", "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+m=$(bl start "$work/est6.json" 46 icone)
+grep -q 'Nunca faça merge.' <<< "$m" && grep -q 'RESULTADO item=46 ' <<< "$m" && ok despacho-mensagem-manual || fail despacho-mensagem-manual "$m"
+bl start "$work/est6.json" 46 icone-sub --subagente > /dev/null 2>&1; [ $? = 2 ] && ok despacho-start-subagente || fail despacho-start-subagente 'start --subagente aceito com despacho externo'
+
 # concessão da fila: item acima do teto ou sem nível estimado fica fora do lote, antes de contar as vagas; o item no
 # teto entra; o plano do iniciado traz a linha, também no modo manual
 cat >> "$p/docs/backlog.md" << 'EOF'
@@ -374,6 +400,25 @@ seu12() { grep -qE '^\| 2 \| #12 \| .*✓ \| revisão registrada da fábrica \| 
 pubc null; seu12 status-sem-concessao; pubc "$CONC"
 rot12 risco:CRITICA; seu12 status-acima-do-teto
 rot12 ''; seu12 status-sem-nivel
+# pulso --check: PR pronto dentro da concessão, item parado ou vaga com fila; sem nada, sai 9
+pul() { o=$(bl pulso --check); rc=$?; [ "$rc" = "$2" ] && [ "$(jq -c "$3" <<< "$o")" = "$4" ] && ok "$1" || fail "$1" "rc=$rc $o"; } # pul <caso> <código> <filtro jq> <esperado>
+cfg 1 "$FILE_SRC" "$CONC"
+comments
+pul pulso-nada 9 '[.acao, .prontos, .parados, .vagas]' '[false,[],[],0]'
+rot12 risco:SIMPLES; pul pulso-pronto 0 '[.acao, .prontos]' '[true,[12]]'
+rot12 risco:CRITICA; pul pulso-pronto-fora 9 '[.acao, .prontos]' '[false,[]]'
+# o nível é também o da revisão registrada, como no merge; sem concessão ou com ela vencida, o pronto espera uma pessoa
+rot12 risco:SIMPLES; comments "$(mark fabrica-bot $H 0 CRITICA ' critica=ok')"; pul pulso-revisao-acima 9 '[.acao, .prontos]' '[false,[]]'
+comments "$(mark fabrica-bot $H 0 SIMPLES)"
+pubc null; pul pulso-sem-concessao 9 '[.acao, .prontos]' '[false,[]]'
+pubc '{"teto": "COMPLEXA", "vence": "2000-01-01"}'; pul pulso-concessao-vencida 9 '[.acao, .prontos]' '[false,[]]'
+pubc "$CONC"
+mv "$remote" "$remote.fora"; bl pulso --check > /dev/null 2>&1; rc=$?; mv "$remote.fora" "$remote"
+[ "$rc" = 3 ] && ok pulso-remoto-fora || fail pulso-remoto-fora "rc=$rc"
+rot12 ''; cfg 50 "$FILE_SRC" "$CONC"; pul pulso-vaga 0 '[.acao, .vagas > 0, .fila > 0]' '[true,true,true]'
+echo "{\"source\": $FILE_SRC}" > "$p/.claude/fabrica.json"
+bl pulso --check > /dev/null 2>&1; [ $? = 2 ] && ok pulso-manual || fail pulso-manual 'pulso aceito no modo manual'
+cfg 3 "$FILE_SRC" "$CONC"
 mv "$work/pulls.bak" "${g}_pulls.json"
 
 # --- PBI com tasks: branch do PBI, CI rápido por task, completo na task CRITICA e no PBI, fechamento ---
@@ -389,6 +434,10 @@ cat >> "$p/docs/backlog.md" << 'EOF'
 EOF
 l=$(bl list)
 [ "$(jq -c '[.[] | select(.pbi) | [.id, [.tarefas[] | [.id, .estado]]]]' <<< "$l")" = '[["70",[["71","na fila"],["72","na fila"],["73","na fila"]]]]' ] && jq -e '[.[].id] | index("71") == null and index("7") != null' <<< "$l" > /dev/null && ok pbi-list || fail pbi-list "$l"
+# o pulso conta as tasks do PBI na fila, não o PBI
+cfg 50 "$FILE_SRC" "$CONC"
+[ "$(bl pulso --check | jq .fila)" = "$(( $(jq '[.[] | select(.pbi | not)] | length' <<< "$l") + 3 ))" ] && ok pulso-fila-pbi || fail pulso-fila-pbi "$(bl pulso --check)"
+cfg 20 "$FILE_SRC" "$CONC"
 echo '[{"id":"70","paths":["src/co/**"]},{"id":"71","paths":["src/co/end/**"]},{"id":"72","paths":["src/co/end/x.js"]},{"id":"73","paths":["src/co/rev/**"]}]' > "$work/est4.json"
 pj=$(bl plan "$work/est4.json" --json)
 [ "$(jq -c '[.paralelo[] | [.id, .pbi]]' <<< "$pj")" = '[["71","70"],["73","70"]]' ] && [ "$(mot 72)" = 'src/co/end/x.js sobrepõe src/co/end/** do item 71, que entra antes' ] && [ "$(mot 70)" = 'PBI: entra pelas tasks dele' ] && ok pbi-plan || fail pbi-plan "$pj"
