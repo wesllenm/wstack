@@ -288,12 +288,36 @@ bl state > /dev/null 2>&1; [ $? = 2 ] && ok despacho-invalido || fail despacho-i
 printf '{"merge": "auto", "threshold": 50, "despacho": "externo", "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
 bl refill "$work/est3.json" --subagentes > /dev/null 2>&1; [ $? = 2 ] && ok despacho-sem-subagentes || fail despacho-sem-subagentes 'refill --subagentes aceito com despacho externo'
 out=$(bl state --session)
-grep -q 'despacho externo.*refill, sem --subagentes; devolver na resposta a mensagem de cada item iniciado, sem abrir sessão, tarefa agendada nem subagente' <<< "$out" && ! grep -q 'refill --subagentes e um subagente' <<< "$out" && ok despacho-texto-sessao || fail despacho-texto-sessao "$out"
+grep -q 'despacho externo.*refill sem --subagentes, com --max <n> quando quem despacha disser que tem n instâncias livres; devolver na resposta a mensagem de cada item iniciado, sem abrir sessão, tarefa agendada nem subagente' <<< "$out" && ! grep -q 'refill --subagentes e um subagente' <<< "$out" && ok despacho-texto-sessao || fail despacho-texto-sessao "$out"
 cat >> "$p/docs/backlog.md" << 'EOF'
 - [ ] 45: Paginação
 - [ ] 46: Ícone novo
 - [ ] 47: Busca rápida
 EOF
+# --max: no máximo n itens nesta chamada, mesmo abaixo da meta; 0 não inicia nada e sai 0
+printf -- '- [ ] 56: Filtro por data\n- [ ] 57: Exportar PDF\n' >> "$p/docs/backlog.md"
+echo '[{"id":"56","paths":["src/m5/**"]},{"id":"57","paths":["src/m6/**"]}]' > "$work/estmax.json"
+r=$(bl refill "$work/estmax.json" --max 0); rc=$?
+[ "$rc" = 0 ] && [ "$(jq -c '[.max, .iniciados]' <<< "$r")" = '[0,[]]' ] && [ -z "$(git --git-dir="$remote" for-each-ref 'refs/heads/fabrica/56/*' 'refs/heads/fabrica/57/*')" ] && ok refill-max-zero || fail refill-max-zero "rc=$rc $r"
+# as duas opções em qualquer ordem; com --subagentes, o --max só reduz a meta dele
+printf '{"merge": "auto", "threshold": 50, "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+for a in '--subagentes --max 0' '--max 0 --subagentes'; do
+  r=$(bl refill "$work/estmax.json" $a); rc=$?
+  [ "$rc" = 0 ] && [ "$(jq -c '[.modo, .max, .iniciados]' <<< "$r")" = '["subagente",0,[]]' ] && ok "refill-max-ordem-$a" || fail "refill-max-ordem-$a" "rc=$rc $r"
+done
+printf '{"merge": "auto", "threshold": 50, "despacho": "externo", "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+r=$(bl refill "$work/estmax.json" --max 1)
+[ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["56"]' ] && [ "$(jq -r '.fora[] | select(.id == "57") | .motivo' <<< "$r")" = 'sem vaga agora' ] && ok refill-max || fail refill-max "$r"
+# --max acima das vagas não passa da meta
+printf -- '- [ ] 58: Atalhos de teclado\n- [ ] 59: Tema escuro\n' >> "$p/docs/backlog.md"
+echo '[{"id":"58","paths":["src/m7/**"]},{"id":"59","paths":["src/m8/**"]}]' > "$work/estmax2.json"
+printf '{"merge": "auto", "threshold": %s, "despacho": "externo", "source": %s}\n' "$(( $(bl state | jq .active) + 1 ))" "$FILE_SRC" > "$p/.claude/fabrica.json"
+r=$(bl refill "$work/estmax2.json" --max 5)
+[ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["58"]' ] && ok refill-max-acima-da-meta || fail refill-max-acima-da-meta "$r"
+printf '{"merge": "auto", "threshold": 50, "despacho": "externo", "source": %s}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+for a in '--max -1' '--max x' '--max' '--max 1 --max 2' '--max 1234567'; do
+  bl refill "$work/estmax.json" $a > /dev/null 2>&1; [ $? = 2 ] && ok "refill-max-invalido-$a" || fail "refill-max-invalido-$a" 'aceitou'
+done
 echo '[{"id":"47","paths":["src/w3/**"]}]' > "$work/est7.json"
 r=$(bl refill "$work/est7.json") || fail despacho-refill "saiu $?"
 m=$(jq -r '.iniciados[] | select(.id == "47") | .mensagem' <<< "$r")

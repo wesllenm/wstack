@@ -2080,3 +2080,19 @@ desenvolvedor. O registro do `fila_fora` é do checkout onde o `refill` roda: ou
 O item de fora só é estimado de novo quando o pulso acorda por outro motivo: uma estimativa que hoje daria outro
 resultado, sem mudança na fonte nem no contexto, espera até lá.
 Avisar uma vez por PR ou por item, pelos campos informativos, é de quem despacha.
+
+## 2026-12-20: refill limitado às instâncias livres
+
+**Decisão:** `backlog.mjs refill --max <n>` inicia no máximo n itens na chamada, mesmo abaixo da meta (`threshold`);
+`--max 0` não inicia nada e sai 0. No despacho externo, a `lead` passa o número de instâncias livres que quem despacha
+informou.
+
+**Por quê:** com um pool de instâncias dividido entre vários repositórios, o limite real é o número de instâncias
+livres, não a meta de cada repositório. Sem o limite, o `refill` de um repositório inicia itens que nenhuma instância
+pega, e cada um vira parado depois de `parado_horas`, com substituto à toa.
+
+**Alternativas descartadas:** baixar o `threshold` de cada repositório (fixo, enquanto as instâncias livres mudam a
+cada pulso); deixar quem despacha descartar as mensagens excedentes (a branch e o plano do item já estariam criados).
+
+**Limites:** o número vem de quem despacha, pela mensagem da sessão que repõe: a `lead` não confere quantas
+instâncias estão livres de verdade.

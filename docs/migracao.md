@@ -377,6 +377,9 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   sem mudança desde então. O `substituto` marca a substituição no remoto (`refs/fabrica/substituido/<id>`) e recusa a
   segunda. Quem despacha e lia `parados` para decidir substituir passa a avisar pelo `parados_substituidos`; o resto
   não precisa mudar.
+- 0.0.87: opção nova `backlog.mjs refill --max <n>`, que inicia no máximo n itens nesta chamada. Sem ela, nada muda.
+  No despacho externo com um pool de instâncias dividido entre repositórios, quem despacha passa o número de
+  instâncias livres na mensagem da sessão que repõe.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
