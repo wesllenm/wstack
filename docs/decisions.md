@@ -2053,3 +2053,30 @@ três hooks do teto e dos caminhos (qualquer pedido sem resposta tem o mesmo pro
 **Limites:** depende de quem roda o Claude Code definir a variável. Os pedidos de permissão do próprio Claude Code, fora
 dos hooks, seguem a configuração de permissões dele.
 
+
+## 2026-12-20: o que o pulso avisa e o que deixa de acordá-lo no despacho externo
+
+**Decisão:** o `backlog.mjs pulso --check` devolve três campos que não contam como ação: `para_pessoa`, o PR pronto
+fora da concessão da fila, com o motivo; `parados_substituidos`, o item parado que já teve a substituta; e
+`fila_fora`, o item que o `refill` deixou de fora por motivo que não passa sozinho. O `substituto` marca a
+substituição numa ref do remoto, `refs/fabrica/substituido/<id>`, e recusa (5) a segunda. O `refill` grava o item de
+fora em `fabrica-fora.json` na pasta do git, com o motivo, a versão do item na fonte (a data de atualização, ou um
+hash do título e do corpo na fonte sem data) e o contexto (teto da concessão e atividades abertas); o `pulso --check`
+não o conta na `fila` enquanto a versão e o contexto forem os mesmos.
+
+**Por quê:** no despacho externo, ninguém avisava do PR acima do teto quando a sessão do item caía antes do
+`RESULTADO`: ela devolve `estado=pronto` sem avisar, e o pulso não avisa na saída 8. O item parado já substituído e a
+fila só com itens que o `refill` não inicia deixavam o `acao` verdadeiro de hora em hora, sem nada a fazer, e o
+`--check` existe para poupar essas chamadas ao modelo. A regra de substituir uma vez ficava com quem despacha; com a
+marca no remoto, ela fica no wstack e sobrevive a um reinício do despachante.
+
+**Alternativas descartadas:** guardar a substituição só na memória de quem despacha (perde-se no reinício); gravar
+o registro do `fila_fora` no remoto (é estado de quem repõe, e sem ele o `--check` volta ao comportamento anterior,
+que é seguro); invalidar o registro só pela versão do item (a dependência e a sobreposição se resolvem quando outra
+atividade abre ou fecha, sem o item mudar, e o teto da concessão pode subir).
+
+**Limites:** a marca de substituição vem antes da sessão substituta: se abrir a sessão falhar, o item fica com o
+desenvolvedor. O registro do `fila_fora` é do checkout onde o `refill` roda: outro checkout conta o item de novo.
+O item de fora só é estimado de novo quando o pulso acorda por outro motivo: uma estimativa que hoje daria outro
+resultado, sem mudança na fonte nem no contexto, espera até lá.
+Avisar uma vez por PR ou por item, pelos campos informativos, é de quem despacha.

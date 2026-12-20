@@ -91,13 +91,14 @@ s4=$(mk quatro); git -C "$p" push -q origin "HEAD:refs/heads/fabrica/4/d" 2> /de
 s5=$(mk cinco); git -C "$p" push -q origin "HEAD:refs/heads/fabrica/5/e" 2> /dev/null
 s6=$(mk seis); git -C "$p" push -q origin "HEAD:refs/heads/fabrica/6/f" 2> /dev/null
 plano 7 'docs(plano): 7 aprovado para a fábrica' > /dev/null; s7=$(plano 7 'muda o plano' 'Escopo: tudo'); git -C "$p" push -q origin "HEAD:refs/heads/fabrica/7/g" 2> /dev/null
+sx=$(mk xponto); git -C "$p" push -q origin "HEAD:refs/heads/fabrica/x./s" 2> /dev/null
 s8=$(plano 8 'plano sem o assunto do start'); git -C "$p" push -q origin "HEAD:refs/heads/fabrica/8/h" 2> /dev/null
 git -C "$p" checkout -q -b pbi-task main && plano 9 'docs(plano): 9 aprovado para a fábrica' 'PBI: 70 (o PR desta task vai para pbi/70/x, não para main)' > /dev/null && s9=$(mk nove) && git -C "$p" push -q origin "HEAD:refs/heads/fabrica/9/i" 2> /dev/null
 cd_at() { printf '{"commit":{"committer":{"date":"%s"}}}\n' "$(iso "$2")" > "${g}_commits_$1.json"; }
 # 1: sem PR, commit há 3h -> parado; 2: draft, commit há 3h mas CI terminou há 10 min -> ativo
 # 3: sem PR, commit há 5h, checkpoint wip/3-2 há 20 min (o wip/3-1, mais velho, e o wip/33-9, de outra atividade, não valem)
 # 4: aberto com CI rodando, commit há 6h -> ativo; 5: sem nenhum sinal legível -> não parado; 6: aguardando merge, fora
-cd_at "$s1" '-3 hours'; cd_at "$s2" '-3 hours'; cd_at "$s3" '-5 hours'; cd_at "$w3" '-6 hours'; cd_at "$w3b" '-20 minutes'
+cd_at "$sx" '-3 hours'; cd_at "$s1" '-3 hours'; cd_at "$s2" '-3 hours'; cd_at "$s3" '-5 hours'; cd_at "$w3" '-6 hours'; cd_at "$w3b" '-20 minutes'
 cd_at "$w33" '-1 minute'; cd_at "$s4" '-6 hours'; cd_at "$s6" '-9 hours'; cd_at "$s7" '-4 hours'; cd_at "$s8" '-4 hours'; cd_at "$s9" '-4 hours'
 cat > "${g}_pulls.json" << EOF
 [{"number":22,"state":"open","draft":true,"merged_at":null,"html_url":"u22","title":"t2","head":{"ref":"fabrica/2/b","sha":"$s2"}},
@@ -123,7 +124,7 @@ q() { jq -r --arg id "$1" ".activities[] | select(.id == \$id) | $2" <<< "$st"; 
 out=$(bl state --session)
 grep -q '^- 1: andamento (branch fabrica/1/a, sem PR), parado há 3h (último efeito: commit em ' <<< "$out" && ok sessao-linha-parado || fail sessao-linha-parado "$out"
 grep -q '^- 3: andamento (branch fabrica/3/c, sem PR)$' <<< "$out" && ok sessao-linha-ativo || fail sessao-linha-ativo "$out"
-grep -q '^Fábrica: 4 atividade(s) sem efeito há mais de 2h' <<< "$out" && ok sessao-resumo || fail sessao-resumo "$out"
+grep -q '^Fábrica: 5 atividade(s) sem efeito há mais de 2h' <<< "$out" && ok sessao-resumo || fail sessao-resumo "$out"
 out=$(bl status)
 grep -q '^| 1 | sem PR (fabrica/1/a) | — | implementação, parado há 3h' <<< "$out" && ok status-parado || fail status-parado "$out"
 
@@ -144,16 +145,27 @@ m=$(jq -r .mensagem <<< "$out" 2> /dev/null)
 [ $rc = 0 ] && grep -qF "Execute o plano aprovado em docs/planos/1.md (branch fabrica/1/a, commit $c1, hash do plano $h1)" <<< "$m" \
   && grep -qF '/wstack:retomar 1 fabrica/1/a' <<< "$m" && grep -qF 'parou sem efeito há 3h (último: commit)' <<< "$m" \
   && grep -qF 'Nunca faça merge: a fila não tem concessão' <<< "$m" && ok substituto-mensagem || fail substituto-mensagem "rc=$rc $out"
+# substituir é uma vez só: a marca no remoto aponta para a cabeça da branch e a segunda chamada recusa
+r=$(git --git-dir="$remote" rev-parse -q --verify refs/fabrica/substituido/1); [ -n "$r" ] && [ "$r" = "$(git --git-dir="$remote" rev-parse fabrica/1/a)" ] && ok substituto-marca || fail substituto-marca "$(git --git-dir="$remote" for-each-ref refs/fabrica)"
+e=$(bl substituto 1 2>&1); [ $? = 5 ] && grep -q 'já foi substituído uma vez' <<< "$e" && ok substituto-uma-vez || fail substituto-uma-vez "$e"
+# o parado já substituído não acorda o pulso; os outros parados, sim
+o=$(bl pulso --check); rc=$?
+jq -e '(.parados_substituidos | index("1") != null) and (.parados | index("1") == null)' <<< "$o" > /dev/null && ok pulso-substituido || fail pulso-substituido "rc=$rc $o"
+# o id que não forma a ref da marca não tem substituta: vai para o desenvolvedor e não acorda o pulso
+jq -e '.parados_substituidos | index("x.") != null' <<< "$o" > /dev/null && ok pulso-id-sem-ref || fail pulso-id-sem-ref "$o"
+e=$(bl substituto x. 2>&1); [ $? = 5 ] && grep -q 'não forma a ref' <<< "$e" && ok substituto-id-sem-ref || fail substituto-id-sem-ref "$e"
+# os casos seguintes partem do item 1 sem marca
+unsub() { git --git-dir="$remote" update-ref -d refs/fabrica/substituido/1; }
 # com a concessão da fila, a substituta faz o merge, como a sessão do start
 echo '{"threshold": 9, "merge": "auto", "concessao": {"teto": "COMPLEXA", "vence": "2999-12-31"}}' > "$p/.claude/fabrica.json"
-m=$(bl substituto 1 | jq -r .mensagem)
+unsub; m=$(bl substituto 1 | jq -r .mensagem)
 grep -qF 'faça o merge (backlog.mjs merge)' <<< "$m" && grep -qF 'Saída 8 do merge' <<< "$m" && ok substituto-mensagem-merge || fail substituto-mensagem-merge "$m"
 # o pulso acorda pelo item parado
-o=$(bl pulso --check); rc=$?
+unsub; o=$(bl pulso --check); rc=$?
 [ "$rc" = 0 ] && jq -e '.acao and (.parados | index("1") != null)' <<< "$o" > /dev/null && ok pulso-parado || fail pulso-parado "rc=$rc $o"
 # despacho externo: a mensagem da substituta é a do start com o RESULTADO no fim
 echo '{"threshold": 9, "merge": "auto", "despacho": "externo"}' > "$p/.claude/fabrica.json"
-m=$(bl substituto 1 | jq -r .mensagem)
+unsub; m=$(bl substituto 1 | jq -r .mensagem)
 grep -qF 'RESULTADO item=1 ' <<< "$m" && grep -qF '/wstack:retomar 1 fabrica/1/a' <<< "$m" && ! grep -qF '(backlog.mjs refill)' <<< "$m" && ok substituto-despacho-externo || fail substituto-despacho-externo "$m"
 echo '{"threshold": 9, "merge": "auto", "concessao": {"teto": "COMPLEXA", "vence": "2999-12-31"}}' > "$p/.claude/fabrica.json"
 e=$(bl substituto 3 2>&1); [ $? = 5 ] && grep -q 'não está parado' <<< "$e" && ok substituto-ativo-recusa || fail substituto-ativo-recusa "$e"
@@ -162,6 +174,7 @@ e=$(bl substituto 7 2>&1); [ $? = 5 ] && grep -q 'mudou desde o commit do plano'
 e=$(bl substituto 8 2>&1); [ $? = 5 ] && grep -q 'sem o commit do plano' <<< "$e" && ok substituto-sem-start || fail substituto-sem-start "$e"
 out=$(bl substituto 9); m=$(jq -r .mensagem <<< "$out" 2> /dev/null)
 grep -qF 'O PR vai para pbi/70/x (base do PBI 70), não para main.' <<< "$m" && [ "$(jq -r .base <<< "$out")" = pbi/70/x ] && ok substituto-task-de-pbi || fail substituto-task-de-pbi "$out"
+unsub
 echo '[{"activity_type":"force_push","ref":"refs/heads/fabrica/1/a"}]' > "${g}_activity.json"
 e=$(bl substituto 1 2>&1); [ $? = 5 ] && grep -q 'teve force push' <<< "$e" && ok substituto-force-push || fail substituto-force-push "$e"
 echo 'não é json' > "${g}_activity.json"
