@@ -35,12 +35,24 @@ Nunca enviar a justificativa do implementer, só código, contrato e evidências
 
 Disparar no mesmo turno, cada lente com o mesmo pacote. Com `mode: grouped`, a lente vai **uma vez por grupo**, em paralelo, com `files`, `other_changed` como contexto e o `path_rules` de cada arquivo; os candidatos se juntam antes da Verificação. Especialistas recebem o diff inteiro da sua área, sem grupo:
 
-- `review-agent`: sempre (caminho rápido);
-- `review-simplicity`: sempre em nível não TRIVIAL (caminho pesado);
+- `review-agent`: sempre (caminho rápido), salvo a lente única dentro da concessão quando a tabela escolhe outra lente (abaixo);
+- `review-simplicity`: sempre em nível não TRIVIAL (caminho pesado), salvo a lente única dentro da concessão (abaixo);
 - `review-failures`: quando o diff adiciona ou altera `catch`, retry, fallback, timeout, tratamento de resultado de integração, consumo de mensagem ou log de erro;
 - `review-domain`: quando o diff adiciona ou altera entidade, value object, agregado, enum de estado, regra de negócio ou tipo público;
 - `security-agent`, `database-reviewer`, `e2e-critical-review` e `performance-agent` conforme o Roteamento (`database-reviewer` no rápido quando a `query-plan` sinalizar **bloqueia**);
 - **interrogatório por outro fornecedor**, em COMPLEXA e CRITICA, no caminho pesado (na CRITICA, na sessão), com `interrogate_cmd` no `risk.conf`: gravar o pacote (diff que o despacho manda a revisor, contrato e foco, sem justificativa do implementer) na pasta temporária e rodar `node <plugin>/scripts/interrogate.mjs <pacote> <saída>`; os candidatos entram na Verificação. Código 10: registrar `interrogate: não configurado`. Código 3: usar o que veio e registrar o modelo que falhou. Código 4: o interrogatório não aconteceu. Em CRITICA, é pendência que bloqueia o commit: repetir uma vez, e se falhar de novo, interromper (seção Interrupções do núcleo) com o motivo, para o desenvolvedor decidir se segue sem ele. Em COMPLEXA, segue, com `interrogate: falhou` e o motivo no relatório e a pendência em `.claude/SESSION.md`. Código 2 é erro de uso (pacote ou pasta de saída): corrigir e rodar de novo. O pacote sai da máquina para o fornecedor: nunca incluir arquivo que o despacho excluiu.
+
+**Lente única dentro da concessão.** Em TRIVIAL e SIMPLES dentro da concessão, a da sessão ou a da fila da fábrica, com o nível medido no diff real (`classify-diff.sh`), a revisão LLM é uma lente só, escolhida pela área do diff, mais o `review-verifier`. Vale a primeira linha da tabela em que o diff se encaixa:
+
+| Área do diff | Lente |
+|---|---|
+| superfície de segurança (Roteamento do núcleo: entrada externa, prompt injection, ferramenta de agente, webhook, token de provedor) | `security-agent` |
+| teste existente alterado (asserção, `skip`, snapshot ou dado esperado) | `review-agent` |
+| `catch`, retry, fallback, timeout, resultado de integração, consumo de mensagem ou log de erro | `review-failures` |
+| entidade, value object, agregado, enum de estado, regra de negócio ou tipo público | `review-domain` |
+| todo o resto, inclusive só testes | `review-agent` |
+
+Saem a `review-simplicity`, as outras lentes condicionais, o `e2e-critical-review` e o `performance-agent` que não tenha medição apontando. Com outra lente na linha escolhida, o `review-agent` não roda: o que só ele confere (critério de aceitação contra teste, chamadores e chamados, mutante sobrevivente no diff, o gate de autoria da `test-audit`) fica sem lente LLM, e por isso teste existente alterado escolhe ele. Os critérios do Roteamento para o `review-critical` (bloqueante confirmado ou plausível, lote de `test-audit` que remove teste de contrato, segurança ou arquitetura, incerteza do `implementer`) continuam valendo. Continua tudo o que é determinístico: os hooks, o `diff-smells.mjs`, o TDD, a prova no artefato real, a `query-plan` com o `database-reviewer` no **bloqueia**, as camadas determinísticas da skill `performance` (`bench-compare.sh`, `quality-signals.sh`, `PerfSnapshot`) e o CI. Lacuna da lente única não é revisão: chamar a mesma lente de novo uma vez e, se falhar de novo, rodar o `review-agent` (ou, se a lente única já era ele, seguir a regra de lacuna do nível, abaixo). Diff que subiu para COMPLEXA no diff real segue o pipeline completo. Fora da concessão, nada disso muda.
 
 **Prazo e escopo.** Cada lente tem 10 minutos; `review-critical` e `security-agent` em CRITICA, 15. Antes do prazo, nada de segunda chamada; depois, lacuna (`estourou o prazo de N min`), e a resposta tardia ainda entra na Verificação. Em diff pequeno (TRIVIAL, SIMPLES ou até ~200 linhas), o pedido ao `review-critical` e ao `security-agent` limita o escopo aos arquivos do diff e vizinhos diretos, com teto de ferramentas (por exemplo, 30 chamadas).
 

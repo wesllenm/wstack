@@ -391,6 +391,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   do PR. A mensagem do item diz isso, e no despacho externo o bloqueio desse tipo volta como
   `estado=bloqueado motivo=falta de informação: <pergunta>`. O orquestrador que lê o `RESULTADO` pode separar esse
   bloqueio dos outros pelo começo do motivo.
+- 0.0.91: dentro da concessão, TRIVIAL e SIMPLES registram um plano de poucas linhas e a revisão LLM é uma lente só,
+  pela área do diff (`security-agent`, `review-failures`, `review-domain` ou `review-agent`), mais o `review-verifier`.
+  Saem a `review-simplicity` e as outras lentes do caminho pesado; as camadas determinísticas continuam. Fora da
+  concessão e em COMPLEXA e CRITICA, nada muda.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

@@ -55,9 +55,9 @@ Camada determinística: build com analisadores, formato, arquitetura — resulta
 Classificação: nível (TRIVIAL | SIMPLES | COMPLEXA | CRITICA) — motivos do classificador — subiu durante a execução: não | de X para Y
 Validação: não aplicável (fora de COMPLEXA dentro da concessão) | <candidatos>, sinais <presentes/justificados>, plan-verifier <rodadas e achados>, desvios <n> — caminho da justificativa (`plano-complexa.md`)
 Revisões:
-- caminho rápido: review-agent → review-verifier — resultado
+- caminho rápido: review-agent → review-verifier — resultado (dentro da concessão, em TRIVIAL ou SIMPLES: a lente única → review-verifier)
 - caminho pesado: na sessão | segundo plano (concluído | pendente em SESSION.md: `revisão pesada pendente`) | adiado por SKIP_HEAVY_REVIEW
-- lentes: review-simplicity (obrigatória); review-failures, review-domain — executada ou não aplicável — motivo
+- lentes: review-simplicity (obrigatória); review-failures, review-domain — executada ou não aplicável — motivo | lente única (concessão, TRIVIAL ou SIMPLES): <lente> — linha da tabela da área
 - review-verifier (Opus) — candidatos: N — a confirmar sem prova: N — confirmados: N — plausíveis: N — refutados: N (por execução: N)
 - lacunas: nenhuma | lente — motivo — repetida: sim — destino (CRITICA: commit esperou o desenvolvedor | pendente em SESSION.md)
 - review-critical (Opus) — executado ou não — motivo

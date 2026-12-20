@@ -2179,3 +2179,32 @@ Os testes conferem a frase da regra no começo da mensagem, que todos os modos r
 cauda do despacho externo, o único que tem `RESULTADO`. Fora
 da concessão, a lista de interrupções do `SKILL.md` vale como antes. CRITICA continua fora da concessão e vai para o
 desenvolvedor.
+
+## 2026-12-20: cerimônia proporcional ao risco dentro da concessão
+
+**Decisão:** dentro da concessão, a da sessão ou a da fila da fábrica, TRIVIAL e SIMPLES registram um plano de poucas
+linhas (Objetivo, Menor mudança, arquivos, checagem de passa/falha e a linha `Concessão:`). A revisão LLM é uma lente
+só, escolhida pela área do diff na tabela de `revisao.md`, mais o `review-verifier`. A tabela vale pela primeira
+linha em que o diff se encaixa: segurança vai para o `security-agent`, tratamento de erro para o `review-failures`,
+teste existente alterado e o resto para o `review-agent`, tratamento de erro para o `review-failures` e domínio para o
+`review-domain`. Saem a `review-simplicity`, as outras lentes
+condicionais e os especialistas sem gatilho determinístico. Os hooks, o `diff-smells.mjs`, o TDD, a prova no artefato
+real, a `query-plan`, as camadas determinísticas da skill `performance` e o CI continuam. COMPLEXA segue o processo
+completo, com a validação de plano, e CRITICA continua fora da concessão.
+
+**Por quê:** o custo de cada PR em tempo e tokens multiplica pelo volume da fábrica. As garantias determinísticas não
+dependem da quantidade de lentes, e em TRIVIAL e SIMPLES as lentes extras raramente acham algo demonstrável. Uma lente
+escolhida pela área cobre o risco mais provável daquele diff, e o `review-verifier` continua vendo todo candidato.
+
+**Alternativas descartadas:**
+- só o `review-agent` em todo diff pequeno (deixaria sem lente o erro de segurança ou de tratamento de falha, o mais
+  caro desses diffs);
+- valer também fora da concessão (lá o desenvolvedor aprova o plano e escolheu o processo completo);
+- o `backlog.mjs review` conferir a lente rodada (o registro é a contagem de confirmados; quem escolhe a lente é a
+  sessão).
+
+**Limites:** é instrução de texto: a escolha da linha é da sessão, e o relatório diz qual lente rodou e por quê. O
+teste confere a tabela: agentes que existem, a ordem e a última linha pegando o resto. Com outra lente na linha
+escolhida, o que só o `review-agent` confere (critério contra teste, chamadores, mutante sobrevivente, autoria de
+teste) fica sem lente LLM; por isso teste existente alterado escolhe o `review-agent`. A lente que falha duas vezes dá
+lugar ao `review-agent`.
