@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.90.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.91.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -194,6 +194,10 @@ build, formato e testes verdes antes de a sessão encerrar.
 O **caminho rápido** é a camada determinística (build, formato, testes, garantidos pelo hook `Stop`) mais o
 `review-agent` e o `review-verifier`. O **caminho pesado** soma benchmark nas áreas quentes, sinais de qualidade,
 `review-simplicity`, as lentes condicionais e os especialistas. Sem `risk.conf`, o classificador devolve CRITICA.
+
+Dentro da concessão, TRIVIAL e SIMPLES têm plano de poucas linhas e uma lente só, escolhida pela área do diff
+(segurança, erros, domínio ou corretude), mais o `review-verifier`. Os hooks, o TDD, a prova no artefato real, as
+camadas determinísticas de performance e o CI não mudam; COMPLEXA segue o processo completo, com a validação de plano.
 
 ## Começar um projeto na nuvem
 

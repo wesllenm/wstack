@@ -126,11 +126,11 @@ Com repositórios companheiros, no `--paths` os arquivos do companheiro vão pel
 
 ### TRIVIAL
 
-Executar diretamente, sem plano formal, sprint contract extenso ou subagentes de revisão pesada; o hook `Stop` garante build, formato e testes rápidos (só dispensa o build quando a mudança fica nos arquivos de aprendizado: calibração, gotchas, decisões, rubrica, `docs/patterns.md`, `SESSION.md`). Para alteração de código, executar somente `review-agent` e `review-verifier` (caminho rápido); para alteração exclusivamente documental sem impacto operacional, dispensar revisão LLM e manter as verificações determinísticas pertinentes. Não executar benchmark, perfil, suíte instrumentada, `quality-signals.sh`, `review-simplicity`, lentes condicionais nem revisão pesada. Se qualquer sinal elevar o risco, aplicar imediatamente o nível superior; economia de custo nunca autoriza ignorar falha determinística.
+Executar diretamente, sem plano formal, sprint contract extenso ou subagentes de revisão pesada; o hook `Stop` garante build, formato e testes rápidos (só dispensa o build quando a mudança fica nos arquivos de aprendizado: calibração, gotchas, decisões, rubrica, `docs/patterns.md`, `SESSION.md`). Para alteração de código, executar somente `review-agent` e `review-verifier` (caminho rápido), ou, dentro da concessão, a lente da área do diff no lugar do `review-agent`; para alteração exclusivamente documental sem impacto operacional, dispensar revisão LLM e manter as verificações determinísticas pertinentes. Não executar benchmark, perfil, suíte instrumentada, `quality-signals.sh`, `review-simplicity`, lentes condicionais nem revisão pesada. Se qualquer sinal elevar o risco, aplicar imediatamente o nível superior; economia de custo nunca autoriza ignorar falha determinística. A tabela da lente única está em `revisao.md` (Lente única dentro da concessão).
 
 ### SIMPLES
 
-Plano curto, uma aprovação e execução. Caminho rápido na sessão; caminho pesado em segundo plano.
+Plano curto, uma aprovação e execução. Caminho rápido na sessão; caminho pesado em segundo plano. Dentro da concessão, plano de poucas linhas no registro e uma lente só, pela área do diff, mais o `review-verifier`, sem caminho pesado de lentes (`concessao.md`, `revisao.md`).
 
 ### COMPLEXA
 
@@ -147,7 +147,7 @@ Os agentes e as skills desta skill são do plugin wstack: na ferramenta Agent, `
 - `planner` para contexto amplo;
 - `explore` para exploração e localização de código;
 - `implementer` para implementação delimitada por sprint contract;
-- lentes de revisão, em paralelo, conforme a seção Revisão: `review-agent` (corretude, em toda alteração de código), `review-simplicity` (simplicidade e reuso, sempre em nível não TRIVIAL), `review-failures` e `review-domain` (condicionais);
+- lentes de revisão, em paralelo, conforme a seção Revisão: `review-agent` (corretude, em toda alteração de código, salvo a lente única dentro da concessão), `review-simplicity` (simplicidade e reuso, sempre em nível não TRIVIAL), `review-failures` e `review-domain` (condicionais);
 - `review-verifier` para confirmar ou refutar todos os candidatos de revisão antes de qualquer correção;
 - `review-critical` somente quando QUALQUER critério for verdadeiro (esta é a única lista de critérios; outros arquivos referenciam esta):
   - nível CRITICA pelo classificador: caminho crítico de `risk.conf` tocado (autenticação, autorização, controle de acesso, criptografia, segredos, tokens, dados pessoais, orçamento e corte de custo de tokens por demanda, migrations, contratos públicos, JSON Schema de artefato) ou teste removido. Se o projeto tiver um desses fora dos globs, corrigir o `risk.conf`, não a classificação;

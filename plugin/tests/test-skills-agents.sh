@@ -181,6 +181,27 @@ for (const dir of ['hooks', 'scripts']) {
   }
 }
 
+// Lente única dentro da concessão (revisao.md da lead): cada linha da tabela escolhe um agente que existe, e a última
+// pega todo o resto com o review-agent, para todo diff ter lente. A ordem é a do texto: a primeira linha que cabe vence,
+// e trocar a ordem muda a lente de um diff.
+{
+  const rev = fs.readFileSync(path.join(plugin, 'skills', 'lead', 'reference', 'revisao.md'), 'utf8');
+  const sec = rev.split('**Lente única dentro da concessão.**')[1];
+  const rows = sec ? sec.split('\n\n').find((b) => b.startsWith('| Área do diff')) : undefined;
+  const lines = rows ? rows.split('\n').slice(2) : [];
+  if (!lines.length) fail('revisao.md: sem a tabela da lente única dentro da concessão');
+  for (const l of lines) {
+    const m = l.match(/\| `([a-z-]+)` \|$/);
+    if (!m) fail(`revisao.md: linha da lente única sem um agente só na segunda coluna: ${l}`);
+    else if (!fs.existsSync(path.join(plugin, 'agents', `${m[1]}.md`))) fail(`revisao.md: lente única com agente que não existe: ${m[1]}`);
+  }
+  const order = lines.map((l) => (l.match(/\| `([a-z-]+)` \|$/) || [])[1]).join(',');
+  const want = 'security-agent,review-agent,review-failures,review-domain,review-agent';
+  if (order !== want) fail(`revisao.md: lentes da lente única fora da ordem (${order}; esperado ${want})`);
+  const last = lines[lines.length - 1] || '';
+  if (!/^\| todo o resto\b/.test(last) || !last.endsWith('| `review-agent` |')) fail(`revisao.md: a última linha da lente única tem de ser "todo o resto" com o review-agent: ${last}`);
+}
+
 if (fails === 0) { console.log(`test-skills-agents: todos os casos passaram (${files.length} arquivos)`); process.exit(0); }
 console.log(`test-skills-agents: ${fails} falha(s)`);
 process.exit(1);
