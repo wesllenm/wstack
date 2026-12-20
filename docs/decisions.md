@@ -1886,3 +1886,33 @@ pega mais formatos que a dos arquivos novos (senha em `chave=valor`, Bearer, JWT
 mas continua uma rede grossa, e dado pessoal fora desses formatos passa. O maior `<n>` pode ser um checkpoint forjado
 dentro do que as recusas deixam (arquivo versionado fora dos caminhos protegidos); a saída lista os checkpoints, e o
 `<n>` pode ser dado.
+
+## 2026-12-19: trilha contínua, push por unidade, pausar e retomar
+
+**Decisão:** em SIMPLES, COMPLEXA e CRITICA, a trilha `.claude/SESSION.md` nasce no início da execução, e cada escolha
+que muda o plano vira uma linha em Decisões na hora. Cada unidade verificada segue commit, trilha, push (com entrega
+por PR, no terminal local e na nuvem) e, na nuvem, checkpoint `wip/` (`sessao.md`, Unidade verificada). As skills
+`pausar` e `retomar` dão nome à Pausa e ao Ao retomar de `sessao.md`, e o `session-start.sh` avisa quando a trilha
+existe, sem copiar o conteúdo.
+- **A trilha nasce cedo:** antes, só COMPLEXA, CRITICA e execução longa escreviam Decisões, e a trilha só era
+  completada na pausa. A sessão pode cair antes da pausa, e a decisão reconstruída depois perde o porquê.
+- **Push por unidade também no terminal:** a branch publicada é o estado que sobrevive à máquina e a outra sessão; o
+  disco local guarda a trilha, o remoto guarda o código.
+- **Checkpoint por unidade na nuvem:** com a árvore limpa depois do push, o checkpoint guarda só a trilha sobre o HEAD
+  publicado; sem ele, a VM perdida leva as decisões desde a última espera.
+- **As skills não repetem o procedimento:** apontam para `sessao.md`, onde ele mora, e o modelo pode chamá-las (a
+  retomada depois de compactar é dele).
+
+**Por quê:** proposta 4 da lista de melhorias inspirada no autopilot do pstack (trilha de decisões, pausa e retomada).
+A primeira parte (0.0.78) levou a trilha para o checkpoint e trouxe o `retomada.sh`; esta muda quando a trilha é
+escrita e quando o estado sai da máquina.
+
+**Alternativas descartadas:** trilha também em TRIVIAL (o custo passa do valor numa mudança de poucos minutos);
+push por unidade só na nuvem (no terminal a sessão também cai, e o PR em draft já abre no primeiro push); hook que
+cobra a trilha no `Stop` (a trilha é texto livre, e o hook só conferiria a existência do arquivo, que não diz se as
+decisões estão nela).
+
+**Limites:** escrever a decisão na hora é regra de texto, sem hook que confira. A linha do SessionStart aparece
+também depois de compactar o contexto da mesma sessão, quando reler a trilha é o certo. Cada unidade na nuvem deixa
+uma ref `wip/` para o desenvolvedor apagar depois do merge. O registro do subagente (id, estado, prazo) fica para a
+proposta 5.
