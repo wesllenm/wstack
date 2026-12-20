@@ -326,20 +326,61 @@ r=$(bl refill "$work/est4.json") || fail conc-refill "saiu $?"
 [ "$(jq -r '.fora[] | select(.id == "36") | .motivo' <<< "$r")" = 'COMPLEXA, acima do teto SIMPLES da concessão da fila' ] && ok conc-refill-acima || fail conc-refill-acima "$r"
 [ "$(jq -r '.fora[] | select(.id == "38") | .motivo' <<< "$r")" = 'sem vaga agora' ] && ok conc-refill-vaga || fail conc-refill-vaga "$r"
 [ "$(jq -r '.fora[] | select(.id == "37") | .motivo' <<< "$r")" = 'sem nível estimado, com a concessão da fila até SIMPLES' ] && ok conc-refill-sem-nivel || fail conc-refill-sem-nivel "$r"
+# o item que o refill deixou de fora por motivo que não passa sozinho não acorda o pulso até mudar na fonte ou no
+# contexto (teto da concessão, atividades abertas); "sem vaga agora" continua contando
+conc auto 50 2999-12-31
+fora() { bl pulso --check | jq -c '[.fila_fora[].id] | sort'; }
+[ "$(fora)" = '["36","37"]' ] && ok pulso-fila-fora || fail pulso-fila-fora "$(bl pulso --check)"
+f1=$(bl pulso --check | jq .fila); mv "$p/.git/fabrica-fora.json" "$work/fora.bak"
+f0=$(bl pulso --check | jq .fila); mv "$work/fora.bak" "$p/.git/fabrica-fora.json"
+[ "$f0" = "$((f1 + 2))" ] && ok pulso-fila-fora-conta || fail pulso-fila-fora-conta "com o registro $f1, sem $f0"
+cp "$p/docs/backlog.md" "$work/backlog.bak"; sed -i 's/^- \[ \] 36: Novo fluxo de pagamento$/- [ ] 36: Novo fluxo de pagamento por Pix/' "$p/docs/backlog.md"
+[ "$(fora)" = '["37"]' ] && ok pulso-fila-fora-item-mudou || fail pulso-fila-fora-item-mudou "$(bl pulso --check)"
+cp "$work/backlog.bak" "$p/docs/backlog.md"
+printf '{"merge": "auto", "threshold": 50, "source": %s, "concessao": {"teto": "COMPLEXA", "vence": "2999-12-31"}}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+[ "$(fora)" = '[]' ] && ok pulso-fila-fora-teto-mudou || fail pulso-fila-fora-teto-mudou "$(bl pulso --check)"
+conc auto 50 2999-12-31
+git --git-dir="$remote" update-ref refs/heads/fabrica/99/outra main
+[ "$(fora)" = '[]' ] && ok pulso-fila-fora-atividade-mudou || fail pulso-fila-fora-atividade-mudou "$(bl pulso --check)"
+git --git-dir="$remote" update-ref -d refs/heads/fabrica/99/outra
+# a task de PBI iniciada na mesma reposição cria a branch do PBI, que também entra no contexto do registro
+cp "$p/docs/backlog.md" "$work/backlog.bak"
+printf -- '- [ ] 80: Relatórios\n- [ ] 81: Relatório mensal\n  pbi: 80\n- [ ] 82: Relatório fiscal\n' >> "$p/docs/backlog.md"
+echo '[{"id":"81","paths":["src/w/**"],"risk":"TRIVIAL"},{"id":"82","paths":["src/x2/**"],"risk":"COMPLEXA"}]' > "$work/est8.json"
+r=$(bl refill "$work/est8.json")
+[ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["81"]' ] && [ "$(fora)" = '["82"]' ] && ok pulso-fila-fora-pbi || fail pulso-fila-fora-pbi "$r / $(bl pulso --check)"
+cp "$work/backlog.bak" "$p/docs/backlog.md"
+for ref in $(git --git-dir="$remote" for-each-ref --format='%(refname)' refs/heads/pbi/80 refs/heads/fabrica/81); do git --git-dir="$remote" update-ref -d "$ref"; done
+# fonte com data de atualização: a data muda, o item volta a contar, mesmo com título e corpo iguais
+cmdsrc() { printf '[{"id":"90","title":"Exportar","body":"csv","atualizado":"%s"}]\n' "$1" > "$work/cmd.json"; }
+cmdsrc 2026-01-01
+printf '{"merge": "auto", "threshold": 50, "source": {"type": "command", "run": "cat %s"}, "concessao": {"teto": "SIMPLES", "vence": "2999-12-31"}}\n' "$work/cmd.json" > "$p/.claude/fabrica.json"
+echo '[{"id":"90","paths":["src/y9/**"],"risk":"COMPLEXA"}]' > "$work/est9.json"
+bl refill "$work/est9.json" > /dev/null
+[ "$(fora)" = '["90"]' ] && { cmdsrc 2026-02-01; [ "$(fora)" = '[]' ]; } && ok pulso-fila-fora-atualizado || fail pulso-fila-fora-atualizado "$(bl pulso --check)"
+conc auto 50 2999-12-31
 plano=$(git --git-dir="$remote" show fabrica/35/ajuste-de-texto:docs/planos/35.md 2> /dev/null)
 grep -q '^Concessão: fila até SIMPLES (vence 2999-12-31)' <<< "$plano" && ok conc-plano || fail conc-plano "$plano"
 # com a concessão, a própria sessão faz o merge; a saída 8 (acima do teto) vai para o desenvolvedor
 grep -q 'a própria sessão faz o merge pelo backlog.mjs merge e repõe a fila; acima do teto da concessão, o PR fica pronto para o desenvolvedor' <<< "$plano" && ok conc-plano-merge || fail conc-plano-merge "$plano"
 m=$(jq -r '.iniciados[0].mensagem' <<< "$r")
 grep -q 'faça o merge (backlog.mjs merge)' <<< "$m" && grep -q 'Saída 8 do merge.*PushNotification.*não procure outro caminho de merge' <<< "$m" && ! grep -q 'Nunca faça merge' <<< "$m" && ok conc-mensagem-merge || fail conc-mensagem-merge "$m"
-# no teto: entra
+# no teto: entra; o start apaga a marca de substituição que sobrou de uma atividade anterior do mesmo id
 conc auto 50 2999-12-31
+git --git-dir="$remote" update-ref refs/fabrica/substituido/38 main
 r=$(bl refill "$work/est4.json")
 [ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["38","39"]' ] && ok conc-no-teto || fail conc-no-teto "$r"
+git --git-dir="$remote" rev-parse -q --verify refs/fabrica/substituido/38 > /dev/null && fail start-apaga-marca 'marca antiga ficou' || ok start-apaga-marca
 # modo manual: o item aprovado pelo desenvolvedor também traz a linha no plano
 printf -- '- [ ] 49: Rodapé\n' >> "$p/docs/backlog.md"
 echo '[{"id":"49","paths":["src/v/**"],"risk":"TRIVIAL"}]' > "$work/est5.json"
 conc manual 50 2999-12-31
+# a marca antiga que o remoto não deixa apagar para o start antes da branch (3), sem nada criado
+git --git-dir="$remote" update-ref refs/fabrica/substituido/49 main
+printf '#!/usr/bin/env bash\nwhile read -r _ new ref; do case "$ref" in refs/fabrica/*) exit 1;; esac; done\n' > "$remote/hooks/pre-receive"; chmod +x "$remote/hooks/pre-receive"
+bl start "$work/est5.json" 49 rodape > /dev/null 2>&1; rc=$?
+[ "$rc" = 3 ] && [ -z "$(git --git-dir="$remote" for-each-ref 'refs/heads/fabrica/49/*')" ] && ok start-marca-falha || fail start-marca-falha "rc=$rc"
+rm -f "$remote/hooks/pre-receive"
 bl start "$work/est5.json" 49 rodape > /dev/null || fail conc-manual "saiu $?"
 grep -q '^Concessão: fila até SIMPLES' <<< "$(git --git-dir="$remote" show fabrica/49/rodape:docs/planos/49.md 2> /dev/null)" && ok conc-manual || fail conc-manual 'plano sem a linha Concessão no modo manual'
 # vencida: não vale, o lote volta ao de sempre
@@ -405,12 +446,12 @@ pul() { o=$(bl pulso --check); rc=$?; [ "$rc" = "$2" ] && [ "$(jq -c "$3" <<< "$
 cfg 1 "$FILE_SRC" "$CONC"
 comments
 pul pulso-nada 9 '[.acao, .prontos, .parados, .vagas]' '[false,[],[],0]'
-rot12 risco:SIMPLES; pul pulso-pronto 0 '[.acao, .prontos]' '[true,[12]]'
-rot12 risco:CRITICA; pul pulso-pronto-fora 9 '[.acao, .prontos]' '[false,[]]'
+rot12 risco:SIMPLES; pul pulso-pronto 0 '[.acao, .prontos, .para_pessoa]' '[true,[12],[]]'
+rot12 risco:CRITICA; pul pulso-pronto-fora 9 '[.acao, .prontos, .para_pessoa]' '[false,[],[{"pr":12,"item":"2","motivo":"CRITICA acima do teto COMPLEXA da concessão da fila"}]]'
 # o nível é também o da revisão registrada, como no merge; sem concessão ou com ela vencida, o pronto espera uma pessoa
 rot12 risco:SIMPLES; comments "$(mark fabrica-bot $H 0 CRITICA ' critica=ok')"; pul pulso-revisao-acima 9 '[.acao, .prontos]' '[false,[]]'
 comments "$(mark fabrica-bot $H 0 SIMPLES)"
-pubc null; pul pulso-sem-concessao 9 '[.acao, .prontos]' '[false,[]]'
+pubc null; pul pulso-sem-concessao 9 '[.acao, .prontos, [.para_pessoa[].pr]]' '[false,[],[12]]'
 pubc '{"teto": "COMPLEXA", "vence": "2000-01-01"}'; pul pulso-concessao-vencida 9 '[.acao, .prontos]' '[false,[]]'
 pubc "$CONC"
 mv "$remote" "$remote.fora"; bl pulso --check > /dev/null 2>&1; rc=$?; mv "$remote.fora" "$remote"

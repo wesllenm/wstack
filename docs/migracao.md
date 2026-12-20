@@ -372,6 +372,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.85: variável de ambiente nova `WSTACK_SEM_HUMANO=1`, para execução sem ninguém para responder fora da nuvem: todo
   pedido de aprovação dos hooks vira recusa com o motivo. O servidor que roda o Claude Code sozinho (um orquestrador da
   fábrica com despacho externo, por exemplo) deve defini-la. Sem a variável, nada muda.
+- 0.0.86: o `backlog.mjs pulso --check` ganha três campos informativos (`para_pessoa`, `parados_substituidos`,
+  `fila_fora`) e deixa de acordar o pulso pelo item parado já substituído e pelo item que o `refill` deixou de fora
+  sem mudança desde então. O `substituto` marca a substituição no remoto (`refs/fabrica/substituido/<id>`) e recusa a
+  segunda. Quem despacha e lia `parados` para decidir substituir passa a avisar pelo `parados_substituidos`; o resto
+  não precisa mudar.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
