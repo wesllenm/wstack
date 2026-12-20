@@ -3,7 +3,10 @@
 // sobreposição, o início de um item (branch com o plano, para uma sessão na nuvem executar e abrir o PR) e, com
 // "merge": "auto", a reposição até a meta de atividades em execução, a revisão registrada e o merge conferido.
 //   node backlog.mjs state [--session]          atividades da fábrica (branches <prefixo><id>/<slug> e os PRs delas)
-//                                               e sessões locais; --session: texto curto para o SessionStart
+//                                               e sessões locais; --session: texto curto para o SessionStart. Item em
+//                                               andamento traz efeito (o último commit da branch, checkpoint
+//                                               wip/<id>-<n> ou CI no head, o mais recente) e parado, sem efeito
+//                                               há mais de parado_horas
 //   node backlog.mjs list                       itens da fila sem atividade aberta (JSON)
 //   node backlog.mjs plan <estimativas.json>    paralelo agora, depois e precisa do desenvolvedor [--json]
 //   node backlog.mjs start <estimativas.json> <id> <slug>   branch do item com o plano aprovado; imprime a mensagem
@@ -38,7 +41,7 @@
 // Configuração: .claude/fabrica.json do projeto (pasta atual, ou CLAUDE_PROJECT_DIR); sem ele, os padrões abaixo e
 // nenhuma fila (o SessionStart só fala com o arquivo; o levantamento de pendências usa state, plan e start sem ele):
 //   { "enabled": true, "threshold": 3, "subagentes": 2, "branch_prefix": "fabrica/", "base": "main",
-//     "merge": "manual" | "auto", "pbi_prefix": "pbi/", "ci_completo": "ci-completo",
+//     "merge": "manual" | "auto", "pbi_prefix": "pbi/", "ci_completo": "ci-completo", "parado_horas": 2,
 //     "source": { "type": "github", "label": "agente" } | { "type": "file", "path": "docs/backlog.md" }
 //             | { "type": "gitlab", "project": "grupo/projeto", "label": "agente", "api"?: "https://gitlab.com/api/v4" }
 //             | { "type": "azure", "organization": "org", "project": "proj", "tag": "agente", "done_state"?: "Done",
@@ -97,13 +100,14 @@ function config({ required = true } = {}) {
   if (!existsSync(p) && required) return null;
   let c = {};
   if (existsSync(p)) try { c = JSON.parse(readFileSync(p, 'utf8')); } catch (e) { die(`.claude/fabrica.json inválido: ${e.message}`); }
-  c = { enabled: true, threshold: 3, subagentes: 2, branch_prefix: 'fabrica/', pbi_prefix: 'pbi/', base: 'main', merge: 'manual', ci_completo: 'ci-completo', ...c };
+  c = { enabled: true, threshold: 3, subagentes: 2, branch_prefix: 'fabrica/', pbi_prefix: 'pbi/', base: 'main', merge: 'manual', ci_completo: 'ci-completo', parado_horas: 2, ...c };
   for (const k of ['branch_prefix', 'pbi_prefix']) if (!/^[A-Za-z0-9._/-]+\/$/.test(c[k])) die(`${k} precisa terminar em / e só ter [A-Za-z0-9._/-]`);
   if (c.branch_prefix.startsWith(c.pbi_prefix) || c.pbi_prefix.startsWith(c.branch_prefix)) die('branch_prefix e pbi_prefix precisam ser diferentes, sem um começar pelo outro');
   if (typeof c.ci_completo !== 'string' || !c.ci_completo) die('ci_completo precisa ser o nome do check do CI completo');
   if (!Number.isInteger(c.threshold) || c.threshold < 1) die('threshold precisa ser inteiro maior que 0');
   if (!Number.isInteger(c.subagentes) || c.subagentes < 1) die('subagentes precisa ser inteiro maior que 0');
   if (!['manual', 'auto'].includes(c.merge)) die('merge precisa ser "manual" ou "auto"');
+  if (!Number.isInteger(c.parado_horas) || c.parado_horas < 1 || c.parado_horas > 168) die('parado_horas precisa ser inteiro de 1 a 168');
   const s = c.source;
   if (s) {
     const need = { github: ['label'], file: ['path'], command: ['run'], gitlab: ['project', 'label'], azure: ['organization', 'project', 'tag'], bitbucket: ['workspace', 'repo'] }[s.type];
@@ -149,8 +153,10 @@ function overlap(a, b) {
 // A branch <pbi_prefix><n>/<slug> é a atividade do PBI (kind pbi); sem PR, ela não ocupa vaga: as tasks ocupam.
 function activities(c) {
   const slug = repoSlug();
+  const shaOf = {};
   const heads = run('git', ['ls-remote', '--heads', 'origin', `${c.branch_prefix}*`, `${c.pbi_prefix}*`]).split('\n').filter(Boolean)
-    .map((l) => l.split('\t')[1].replace('refs/heads/', ''));
+    .map((l) => { const [sha, ref] = l.split('\t'); const b = ref.replace('refs/heads/', ''); shaOf[b] = sha; return b; });
+  let wips = null;
   const prs = gh(`repos/${slug}/pulls`, 'state=all', 'per_page=100', 'sort=updated', 'direction=desc') || [];
   const kindOf = (b) => (b.startsWith(c.pbi_prefix) ? 'pbi' : b.startsWith(c.branch_prefix) ? 'item' : null);
   const prefixOf = (b) => (kindOf(b) === 'pbi' ? c.pbi_prefix : c.branch_prefix);
@@ -163,18 +169,23 @@ function activities(c) {
     const id = rest.split('/')[0];
     if (!ID.test(id) || !rest.includes('/')) continue;
     const pr = prs.find((p) => p.head?.ref === branch);
-    let status;
+    let status, runs = null;
     if (!pr) status = kind === 'pbi' ? 'pbi (tasks)' : 'andamento';
     else if (pr.merged_at) status = 'mesclado';
     else if (pr.state === 'closed') status = 'fechado';
     else if (pr.draft) status = 'andamento';
     else {
-      const runs = gh(`repos/${slug}/commits/${pr.head.sha}/check-runs`, 'per_page=100')?.check_runs || [];
+      runs = gh(`repos/${slug}/commits/${pr.head.sha}/check-runs`, 'per_page=100')?.check_runs || [];
       const bad = runs.some((r) => r.status === 'completed' && !['success', 'neutral', 'skipped'].includes(r.conclusion));
       const pending = runs.some((r) => r.status !== 'completed');
       status = bad ? 'andamento (CI vermelho)' : pending ? 'andamento (CI rodando)' : c.merge === 'auto' ? 'pronto para merge' : 'aguardando seu merge';
     }
-    out.push({ id, kind, branch, base: pr?.base?.ref || null, status, pr: prOf(pr) });
+    const a = { id, kind, branch, base: pr?.base?.ref || null, status, pr: prOf(pr) };
+    if (kind === 'item' && status.startsWith('andamento')) {
+      wips ??= wipRefs();
+      Object.assign(a, effect(c, slug, pr?.head?.sha || shaOf[branch], wips[id.toLowerCase()], runs));
+    }
+    out.push(a);
   }
   // PR da fábrica encerrado cuja branch já foi apagada (o merge apaga): continua contando como atividade do item,
   // para o item mesclado não voltar à fila quando a fonte não o fecha
@@ -187,6 +198,44 @@ function activities(c) {
   }
   return out;
 }
+
+// Checkpoints wip/<atividade>-<n> no remoto, o de maior n por atividade (a atividade de um item da fábrica é o id em
+// minúsculas, fabrica.md); sem leitura do remoto, nenhum: o efeito sai dos outros sinais.
+function wipRefs() {
+  const out = {};
+  let lines = [];
+  try { lines = run('git', ['ls-remote', '--heads', 'origin', 'wip/*']).split('\n').filter(Boolean); } catch { return out; }
+  for (const l of lines) {
+    const [sha, ref] = l.split('\t');
+    const m = /^refs\/heads\/wip\/([a-z0-9][a-z0-9-]{0,48})-([0-9]{1,4})$/.exec(ref || '');
+    if (m && (!out[m[1]] || Number(m[2]) > out[m[1]].n)) out[m[1]] = { n: Number(m[2]), sha, ref: ref.replace('refs/heads/', '') };
+  }
+  return out;
+}
+
+// Último efeito de um item em andamento: o que a sessão dele deixa no remoto (commit na branch, checkpoint wip/, CI no
+// head), nunca o texto de status. O mais recente vale. Sem nenhum sinal legível, efeito null e parado false: não saber
+// não é estar parado.
+function effect(c, slug, sha, wip, runs) {
+  const sinais = [];
+  const commitAt = (s) => { try { return gh(`repos/${slug}/commits/${s}`)?.commit?.committer?.date || null; } catch { return null; } };
+  if (sha) { const d = commitAt(sha); if (d) sinais.push({ quando: d, fonte: 'commit' }); }
+  if (wip) { const d = commitAt(wip.sha); if (d) sinais.push({ quando: d, fonte: `checkpoint ${wip.ref}` }); }
+  if (sha) {
+    try { runs ??= gh(`repos/${slug}/commits/${sha}/check-runs`, 'per_page=100')?.check_runs || []; } catch { runs = []; }
+    for (const r of runs) {
+      const d = r.status !== 'completed' ? new Date().toISOString() : r.completed_at;
+      if (d) sinais.push({ quando: d, fonte: r.status !== 'completed' ? 'CI rodando' : 'CI' });
+    }
+  }
+  const validos = sinais.filter((x) => !Number.isNaN(Date.parse(x.quando)));
+  if (!validos.length) return { efeito: null, parado: false };
+  const ultimo = validos.reduce((m, x) => (Date.parse(x.quando) > Date.parse(m.quando) ? x : m));
+  const horas = Math.max(0, (Date.now() - Date.parse(ultimo.quando)) / 3600e3);
+  return { efeito: { quando: ultimo.quando, fonte: ultimo.fonte, horas: Math.round(horas * 10) / 10 }, parado: horas > c.parado_horas };
+}
+
+const paradoTxt = (a) => (a.parado ? `, parado há ${a.efeito.horas}h (último efeito: ${a.efeito.fonte} em ${a.efeito.quando})` : '');
 
 // Sessões locais ativas de outras worktrees (registro do sessions.sh), com os caminhos declarados.
 function localSessions() {
@@ -221,7 +270,9 @@ function stateSession() {
   const open = s.activities.filter((a) => !['mesclado', 'fechado'].includes(a.status));
   if (c.merge === 'auto') console.log(`Fábrica (merge automático): ${s.active} de ${s.threshold} atividade(s) em execução, ${open.filter((a) => a.status === 'pronto para merge').length} pronta(s) para merge.`);
   else console.log(`Fábrica: ${s.active} atividade(s) em andamento, ${open.filter((a) => a.status === 'aguardando seu merge').length} aguardando o merge do desenvolvedor.`);
-  for (const a of open) console.log(`- ${a.id}: ${a.status}${a.pr ? ` (PR ${a.pr.url})` : ` (branch ${a.branch}, sem PR)`}`);
+  for (const a of open) console.log(`- ${a.id}: ${a.status}${a.pr ? ` (PR ${a.pr.url})` : ` (branch ${a.branch}, sem PR)`}${paradoTxt(a)}`);
+  const parados = open.filter((a) => a.parado).length;
+  if (parados) console.log(`Fábrica: ${parados} atividade(s) sem efeito há mais de ${c.parado_horas}h (commit, checkpoint wip/ ou CI): a sessão dela pode ter caído; conferir a branch e o PR antes de contar com ela.`);
   for (const x of s.sessions) console.log(`- sessão local na branch ${x.branch} (${x.worktree})`);
   if (!s.suggest) return;
   if (!c.source) {
@@ -807,13 +858,13 @@ function status(c) {
       linhas.push(`| ${a.id} (PBI) | sem PR (${a.branch}) | — | ${falta} | nada |`);
       continue;
     }
-    if (!a.pr) { linhas.push(`| ${a.id} | sem PR (${a.branch}) | — | implementação | nada |`); continue; }
+    if (!a.pr) { linhas.push(`| ${a.id} | sem PR (${a.branch}) | — | implementação${paradoTxt(a)} | nada |`); continue; }
     let r;
     try { r = ci(c, String(a.pr.number)); } catch (e) { linhas.push(`| ${a.id} | #${a.pr.number} | CI ilegível (${e.message}) | conferir | nada |`); continue; }
     const checks = r.checks.map((x) => `${x.nome} ${sinal(x.estado)}`).join(', ') || 'nenhum ainda';
     const falta = r.estado === 'vermelho' ? `corrigir: ${r.falhas.join(', ')}` : r.estado === 'rodando' ? 'CI rodando' : c.merge === 'auto' ? 'revisão registrada e merge da fábrica' : 'nada da fábrica';
     const seu = r.estado === 'verde' && c.merge !== 'auto' ? 'merge' : 'nada';
-    linhas.push(`| ${a.id}${a.kind === 'pbi' ? ' (PBI)' : ''} | #${a.pr.number} | ${checks} | ${falta} | ${seu} |`);
+    linhas.push(`| ${a.id}${a.kind === 'pbi' ? ' (PBI)' : ''} | #${a.pr.number} | ${checks} | ${falta}${paradoTxt(a)} | ${seu} |`);
   }
   return open.length ? linhas.join('\n') : 'Fábrica: nenhuma atividade aberta.';
 }

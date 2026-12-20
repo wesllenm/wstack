@@ -34,6 +34,8 @@ const SCRIPTS = {
   'checkpoint.sh': ['bash'],
   // só busca a ref wip/ e devolve o delta à árvore; recusa com a árvore suja ou o HEAD fora do commit-pai
   'retomada.sh': ['bash'],
+  // efeito.sh só lê: o último commit e o mtime dos arquivos de trabalho de um worktree
+  'efeito.sh': ['bash'],
   'prune-merged.sh': ['bash'],
   'summarize-runs.mjs': ['node'],
   'review-dispatch.mjs': ['node'],

@@ -1916,3 +1916,29 @@ decisões estão nela).
 também depois de compactar o contexto da mesma sessão, quando reler a trilha é o certo. Cada unidade na nuvem deixa
 uma ref `wip/` para o desenvolvedor apagar depois do merge. O registro do subagente (id, estado, prazo) fica para a
 proposta 5.
+
+## 2026-12-20: agente parado medido pelo efeito
+
+**Decisão:** o `backlog.mjs` mede o último efeito de cada item da fábrica em andamento no remoto: o mais recente entre a
+data do committer do head da branch, a do checkpoint `wip/<id>-<n>` de maior `<n>` (a atividade do checkpoint de um
+item é o id em minúsculas) e o CI no head (terminado vale a hora de fim; rodando vale agora). Sem efeito há mais de
+`parado_horas` (`.claude/fabrica.json`, padrão 2, de 1 a 168), o item sai `parado`. O `efeito.sh <pasta> [<prazo>]`
+mede o mesmo num worktree local: último commit ou arquivo alterado ou novo, sem o ignorado. É a primeira parte da
+proposta 5; a segunda muda o pulso e o `lead` para agir sobre isso.
+- **Efeito, não texto:** um agente que diz que está trabalhando pode estar parado; commit, checkpoint e CI são o que
+  ele deixa quando trabalha. Com a trilha saindo da VM a cada unidade (0.0.79), o checkpoint faz o papel de "linha
+  nova na trilha".
+- **Não saber não é estar parado:** sem nenhum sinal legível (API fora, commit sem data), o item fica sem efeito e
+  sem `parado`, para uma falha de leitura não disparar substituição.
+- **CI rodando conta:** a sessão do item espera o CI; enquanto ele roda, a espera é trabalho.
+
+**Por quê:** o pulso só via o item com CI vermelho e sem commit há duas horas. A sessão que caiu com o CI verde, ou
+antes do primeiro push, não aparecia.
+
+**Alternativas descartadas:** `updated_at` do PR (comentário de bot e rótulo mudam o PR sem a sessão fazer nada); a
+transcrição do subagente no disco do Claude Code (detalhe do harness, e o `path-guard` barra a pasta); prazo sem
+efeito para todo subagente (o que escreve no disco tem sinal melhor que o relógio).
+
+**Limites:** a data do committer é a que o agente gravou: commit feito há horas e enviado agora parece velho, e data
+no futuro esconde a parada. Id com caractere fora de `[a-z0-9-]` não casa com nenhum checkpoint. Subagente só de
+leitura não deixa efeito no disco. Check do CI preso na fila conta como rodando e esconde a parada. O `parado` é um sinal, não um diagnóstico: a sessão pode estar numa espera longa.

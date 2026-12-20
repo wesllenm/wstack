@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.79.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.80.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -469,8 +469,9 @@ ambiente: na nuvem, o contêiner descartável e a lista de domínios liberados; 
 Os principais: `classify-diff.sh` (nível de risco), `review-dispatch.mjs`, `diff-smells.mjs` e `check-findings.mjs`
 (revisão), `quality-signals.sh` e `bench-compare.sh` (sinais de qualidade e benchmark), `sessions.sh`,
 `nova-atividade.sh` e `worktree-env.sh` (sessões em paralelo, cada uma numa worktree), `checkpoint.sh` e `retomada.sh` (checkpoint
-da sessão na nuvem, com a trilha, e a retomada dele), `prune-merged.sh` (limpa branches de PR mesclado), `backlog.mjs` (fábrica de PRs: estado, fila, lote paralelo, início
-de item e, no automático, reposição, revisão registrada e merge conferido), `bootstrap.sh` (modelos do projeto),
+da sessão na nuvem, com a trilha, e a retomada dele), `prune-merged.sh` (limpa branches de PR mesclado), `backlog.mjs` (fábrica de PRs: estado, com o último efeito de cada item e o parado, fila, lote paralelo, início
+de item e, no automático, reposição, revisão registrada e merge conferido), `efeito.sh` (último commit ou arquivo
+alterado de um worktree, o sinal de vida de um subagente), `bootstrap.sh` (modelos do projeto),
 `interrogate.mjs` (revisão por outro fornecedor), `principles.mjs` (princípios citados contra os lidos) e
 `slop-check.mjs` (texto de commit e PR). Os que vieram do harness de origem estão no inventário de `docs/migracao.md`,
 com quem chama cada um; os criados depois, em `docs/decisions.md`.

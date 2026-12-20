@@ -347,6 +347,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   também no terminal local, e na nuvem ganha um checkpoint `wip/`. As skills `pausar` e `retomar` fazem a pausa
   e a retomada, e o SessionStart avisa da trilha deixada no meio. O projeto não precisa mudar nada; na nuvem, a
   sessão passa a deixar uma ref `wip/` por unidade para apagar depois do merge.
+- 0.0.80: primeira parte da detecção de agente parado pelo efeito. O `backlog.mjs state` traz, para cada item da
+  fábrica em andamento, o último efeito (commit da branch, checkpoint `wip/<id>-<n>` ou CI no head) e `parado` depois
+  de `parado_horas` (chave nova do `.claude/fabrica.json`, padrão 2) sem efeito; o SessionStart e o `status` mostram.
+  O `efeito.sh <pasta> [<prazo>]` mede o mesmo num worktree local. Nada muda no comportamento: o pulso e o `lead`
+  passam a usar isso na próxima versão.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

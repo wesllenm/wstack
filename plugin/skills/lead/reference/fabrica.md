@@ -8,6 +8,8 @@ Fora do `backlog.mjs merge`, nada da fábrica mescla, aprova PR ou liga auto-mer
 
 Concessão da fila: a chave `concessao` do `.claude/fabrica.json`, `{"teto": "<TRIVIAL|SIMPLES|COMPLEXA>", "vence": "AAAA-MM-DD"}`, decisão do desenvolvedor como o `"merge": "auto"`. Com ela, a reposição deixa fora o item estimado acima do teto ou sem nível estimado, o plano do item iniciado (pela reposição ou aprovado no modo manual) traz a linha `Concessão:`, e o `push-guard` pede aprovação (na nuvem, recusa) para o push de branch da fábrica acima do teto. Vale até o fim do dia `vence` em UTC, e só depois de chegar à branch padrão no remoto; vencida, não vale, e o lote volta ao de sempre. CRITICA nunca entra.
 
+Agente parado: o `backlog.mjs state` traz, para cada item em andamento, o último efeito no remoto (commit da branch, checkpoint `wip/<id>-<n>` ou CI no head, o mais recente) e `parado` depois de `parado_horas` sem efeito (chave do `.claude/fabrica.json`, padrão 2). Por isso, na sessão do item, a atividade do `checkpoint.sh` é o id do item em minúsculas. Sem sinal legível, o item não sai parado.
+
 A sessão que executa um item (mensagem "Execute o plano aprovado em docs/planos/<id>.md ...") não analisa o backlog: segue `nuvem.md`.
 
 ## Levantamento
