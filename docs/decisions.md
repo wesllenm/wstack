@@ -2035,3 +2035,21 @@ como o `merge`. O item parado continua contando depois de substituído: substitu
 novo por ele, fica com quem despacha. O `--check` sai 3 quando o GitHub, o git ou a fonte não respondem: isso é não deu
 para decidir, nunca nada a fazer.
 
+## 2026-12-20: sem ninguém para responder fora da nuvem
+
+**Decisão:** com `WSTACK_SEM_HUMANO=1` no ambiente, todo pedido de aprovação dos hooks de `PreToolUse` (`path-guard`,
+`pr-guard`, `push-guard`, `redirect-guard`, `verifier-guard`, `write-guard`, pelo `ask.sh` comum) e o do teto da
+concessão viram recusa com o motivo. Só o pedido muda.
+
+**Por quê:** num servidor que roda o Claude Code sozinho não existe `CLAUDE_CODE_REMOTE`, então um push acima do teto
+ou um caminho protegido cai num pedido que ninguém vê: a sessão trava até virar parada, ou, com as permissões
+liberadas, o pedido passa sem o desenvolvedor. A concessão só restringe se o pedido virar recusa quando não há quem
+responda.
+
+**Alternativas descartadas:** usar o próprio `CLAUDE_CODE_REMOTE=true` (ele liga outros comportamentos da nuvem, como
+o checkpoint `wip/`, os serviços do ambiente e as travas por texto afrouxadas, que lá podem não fazer sentido); só os
+três hooks do teto e dos caminhos (qualquer pedido sem resposta tem o mesmo problema).
+
+**Limites:** depende de quem roda o Claude Code definir a variável. Os pedidos de permissão do próprio Claude Code, fora
+dos hooks, seguem a configuração de permissões dele.
+

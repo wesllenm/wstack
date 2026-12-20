@@ -10,7 +10,7 @@
 set -uo pipefail
 
 input=$(cat)
-ask() { printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":%s}}\n' "$1"; exit 0; }
+. "$(dirname "$0")/ask.sh" || { echo "push-guard: ask.sh ausente; recusado até o arquivo voltar" >&2; exit 2; }
 if ! command -v node > /dev/null; then
   # sem node não dá para ler o comando: todo push pede permissão
   printf '%s' "$input" | grep -q 'push' && ask '"push-guard: node ausente; push só com aprovação do desenvolvedor"'

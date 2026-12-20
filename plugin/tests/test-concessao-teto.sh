@@ -68,6 +68,8 @@ printf '# x\n' > "$repo/CLAUDE.md" && commit critica
 expect ask 'git push -u origin feat/busca' 'acima do teto TRIVIAL'
 CLAUDE_CODE_REMOTE=true expect deny 'git push -u origin feat/busca' 'concessão:'
 grep -qF 'recusado: push para a main' "$work/err" && fail "a recusa do teto traz o sufixo genérico: $(cat "$work/err")"
+# sem ninguém para responder fora da nuvem (WSTACK_SEM_HUMANO=1): recusa como na nuvem
+WSTACK_SEM_HUMANO=1 expect deny 'git push -u origin feat/busca' 'Com WSTACK_SEM_HUMANO=1 ninguém aprova o pedido'
 # destino com refs/heads/ e push com lease (declarado no risk.conf) também passam pelo teto
 expect ask 'git push origin HEAD:refs/heads/feat/busca' 'acima do teto TRIVIAL'
 expect ask 'git push --force-with-lease origin feat/busca' 'acima do teto TRIVIAL'

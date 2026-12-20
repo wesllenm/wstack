@@ -5,7 +5,7 @@
 set -uo pipefail
 
 input=$(cat)
-ask() { printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":%s}}\n' "$1"; exit 0; }
+. "$(dirname "$0")/ask.sh" || { echo "pr-guard: ask.sh ausente; recusado até o arquivo voltar" >&2; exit 2; }
 if ! command -v node > /dev/null; then
   printf '%s' "$input" | grep -qE 'create_pull_request|pr create|pulls|createPullRequest' && ask '"pr-guard: node ausente; abrir PR só com aprovação"'
   exit 0

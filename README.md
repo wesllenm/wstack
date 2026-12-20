@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.84.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.85.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -462,6 +462,11 @@ veredito), escolhidas depois da classificação de risco: o risco decide os gate
 | `UserPromptSubmit` | `concessao` | registra a concessão que você digita (`/wstack:conceder tarefa até SIMPLES`, `card <id> até <nível>`, `revogar`) em `.claude/.session/`, onde a escrita direta do agente é recusada, e a apaga no fim da sessão; CRITICA nunca entra |
 | `SessionEnd` | `sessions.sh`, `concessao` | tira a sessão do registro e apaga a concessão dela |
 | `Notification` | `notify` | aviso do sistema operacional quando a sessão espera você |
+
+Execução sem ninguém para responder fora da nuvem (um servidor que roda o Claude Code sozinho): defina
+`WSTACK_SEM_HUMANO=1` no ambiente. Todo pedido de aprovação dos hooks acima, inclusive o do teto da concessão, vira
+recusa com o motivo, como na nuvem; sem a variável, o pedido fica esperando alguém, e com as permissões liberadas
+passaria sem você. Ela não liga o resto do que a nuvem muda (checkpoint, serviços, travas por texto afrouxadas).
 
 Os hooks são cinto de segurança, não fronteira: leem o texto do comando, e um caminho montado para esconder não
 aparece. A fronteira é o PR, o isolamento e o `deny` do `settings.json`. O que cada mecanismo garante, o que não
