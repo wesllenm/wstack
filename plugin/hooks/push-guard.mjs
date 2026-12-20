@@ -345,7 +345,8 @@ function scan(cmd, cwd) {
       if (cmd[i + 1] === '\n') { end(); i++; continue; } // continuação de linha: é espaço
       mark(); cur = (cur ?? '') + (cmd[i + 1] ?? ''); i++; continue;
     }
-    if (ch === '#' && cur === null) { all = true; break; } // comentário: o bash ignora o resto da linha
+    // comentário: o bash ignora só o resto da linha; a linha seguinte é outro comando, julgado como os demais
+    if (ch === '#' && cur === null) { all = true; const nl = cmd.indexOf('\n', i); if (nl < 0) break; i = nl - 1; continue; }
     if (ch === ' ' || ch === '\t') { end(); continue; }
     if (ch === '$') mark();
     if ('`{}'.includes(ch)) all = true;

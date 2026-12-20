@@ -30,6 +30,7 @@
         "matcher": "Bash",
         "hooks": [
           { "type": "command", "command": "if [ -f \"${CLAUDE_PLUGIN_ROOT}\"/hooks/push-guard.sh ]; then bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/push-guard.sh; else printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"push-guard.sh ausente: todo comando Bash pede aprovação até o arquivo voltar\"}}'; fi", "timeout": 10 },
+          { "type": "command", "command": "if [ -f \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pr-guard.sh ]; then bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pr-guard.sh; else printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"pr-guard.sh ausente: todo comando Bash pede aprovação até o arquivo voltar\"}}'; fi", "timeout": 10 },
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/git-read-allow.sh", "timeout": 10 },
           { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/script-allow.sh", "timeout": 10 },
           { "type": "command", "command": "if [ -f \"${CLAUDE_PLUGIN_ROOT}\"/hooks/dotnet-allow.sh ]; then bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/dotnet-allow.sh; fi", "timeout": 10 },
@@ -37,6 +38,12 @@
           { "type": "command", "command": "if [ -f \"${CLAUDE_PLUGIN_ROOT}\"/hooks/verifier-guard.sh ]; then bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/verifier-guard.sh; else printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"verifier-guard.sh ausente: todo comando Bash pede aprovação até o arquivo voltar\"}}'; fi", "timeout": 10 },
           { "type": "command", "command": "if [ -f \"${CLAUDE_PLUGIN_ROOT}\"/hooks/path-guard.sh ]; then bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/path-guard.sh; else printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"path-guard.sh ausente: todo comando Bash pede aprovação até o arquivo voltar\"}}'; fi", "timeout": 10 },
           { "type": "command", "command": "if [ -f \"${CLAUDE_PLUGIN_ROOT}\"/hooks/checkpoint-tests.sh ]; then bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/checkpoint-tests.sh; else printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"checkpoint-tests.sh ausente: todo comando Bash pede aprovação até o arquivo voltar\"}}'; fi", "timeout": 900 }
+        ]
+      },
+      {
+        "matcher": "mcp__.*create_pull_request",
+        "hooks": [
+          { "type": "command", "command": "bash \"${CLAUDE_PLUGIN_ROOT}\"/hooks/pr-guard.sh || exit 2", "timeout": 10 }
         ]
       }
     ],
