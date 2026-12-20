@@ -386,6 +386,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   `planner`, sinais de alerta, síntese e refutação). O projeto pode acrescentar sinais próprios em
   `docs/sinais-de-alerta.md`. O item COMPLEXA da fábrica grava `docs/planos/<id>-validacao.md`. Fora da concessão, nada
   muda.
+- 0.0.90: dentro da concessão, o desenvolvedor só é chamado por falta de informação que só uma pessoa tem (regra de
+  negócio, prioridade, dado externo, credencial), com a pergunta e as opções; o resto vira acompanhamento na `## Escopo`
+  do PR. A mensagem do item diz isso, e no despacho externo o bloqueio desse tipo volta como
+  `estado=bloqueado motivo=falta de informação: <pergunta>`. O orquestrador que lê o `RESULTADO` pode separar esse
+  bloqueio dos outros pelo começo do motivo.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

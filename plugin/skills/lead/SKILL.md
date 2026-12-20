@@ -223,7 +223,7 @@ Sequência de cada nível e da auditoria de testes: `${CLAUDE_PLUGIN_ROOT}/skill
 
 ## Interrupções
 
-Interromper somente por: regra de negócio ambígua e não resolvível, decisão nova de produto ou arquitetura, vulnerabilidade crítica, ação destrutiva ou irreversível não prevista, produção, segredo ou dado pessoal real, falta de acesso ou credencial, três tentativas sem progresso, contrato incompatível não previsto, mudança acima do teto da concessão ou contexto insuficiente para continuar com segurança.
+Interromper somente por: regra de negócio ambígua e não resolvível, decisão nova de produto ou arquitetura, vulnerabilidade crítica, ação destrutiva ou irreversível não prevista, produção, segredo ou dado pessoal real, falta de acesso ou credencial, três tentativas sem progresso, contrato incompatível não previsto, mudança acima do teto da concessão ou contexto insuficiente para continuar com segurança. Dentro da concessão, chamar o desenvolvedor só por falta de informação que só uma pessoa tem; o resto vira acompanhamento (`concessao.md`, Quando chamar o desenvolvedor).
 
 Três tentativas sem progresso vale também abaixo do `iteration_limit` do `iteration-guard.sh`. Antes de reportar, atacar a premissa: duas tentativas da mesma suposição falharam no mesmo gate, escrever a suposição em `SESSION.md`, verificá-la e, se refutada, abandonar a linha inteira. Terceira variação da mesma correção não é tentativa nova.
 
