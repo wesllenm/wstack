@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.88.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.89.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -266,7 +266,7 @@ segurança continuam (`docs/decisions.md`, plugin inerte sem risk.conf).
 .claude-plugin/marketplace.json   marketplace "wstack" (um plugin, em ./plugin)
 plugin/
   .claude-plugin/plugin.json      nome e versão
-  agents/       18 subagentes (wstack:<nome>)
+  agents/       19 subagentes (wstack:<nome>)
   skills/       38 skills (/wstack:<nome>); em lead/playbooks/, 6 playbooks por tipo de tarefa
   hooks/        hooks.json e as travas e verificações
   scripts/      scripts que as skills, os agentes e os hooks chamam
@@ -398,6 +398,7 @@ passam antes do commit e do fim do turno, não que existam. Que testes escrever,
 | `review-failures` | Sonnet | lente de tratamento de erro (condicional) |
 | `review-domain` | Sonnet | lente de modelagem de domínio (condicional) |
 | `review-verifier` | Opus | tenta refutar cada candidato antes de qualquer correção |
+| `plan-verifier` | Opus | tenta refutar o plano de COMPLEXA dentro da concessão com fatos do código, somente leitura |
 | `review-critical` | Opus | revisão independente do nível CRITICA |
 | `security-agent` | Opus | auditoria adversarial de segurança |
 | `database-helper` | Haiku | consulta o banco real via MCP, somente leitura |
@@ -436,7 +437,11 @@ manutenção do aprendizado), lido no momento que a tabela Leitura sob demanda d
 performance com subida iterativa, diagnóstico de runtime, protótipo e a de tarefa sem playbook, com unidades e
 veredito), escolhidas depois da classificação de risco: o risco decide os gates, o tipo decide os passos. A arena
 (`reference/arena.md`) compara propostas paralelas de `planner` em decisão de design cara de reverter, com um
-`planner` juiz que pontua sem ter gerado proposta e a pontuação do lead feita sem ver a dele, e o
+`planner` juiz que pontua sem ter gerado proposta e a pontuação do lead feita sem ver a dele. Em COMPLEXA dentro da
+concessão, onde ninguém aprova o plano, a validação (`reference/plano-complexa.md`) põe no lugar dois candidatos de
+`planner` com instruções opostas, a lista de sinais de alerta tirada das regras das skills
+(`reference/sinais-de-alerta.md`, mais `docs/sinais-de-alerta.md` do projeto) e o `plan-verifier`, que refuta com fatos
+do código; o esboço do plano vira contrato, e o segundo desvio do item volta ao começo com escopo menor. O
 `interrogate.mjs` manda o diff de COMPLEXA e CRITICA para modelos de outro fornecedor que o projeto configure no
 `risk.conf`, com os achados passando pelo `review-verifier`. O relatório diz qual regra de qual skill mudou qual decisão
 (Princípios aplicados), e o `principles.mjs` recusa citação de skill que a sessão não carregou.

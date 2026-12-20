@@ -104,6 +104,8 @@ Para cada item aprovado:
 
 Executa como plano aprovado na nuvem (`nuvem.md`), dentro do escopo do plano: sair dele, diff acima do teto da linha `Concessão:` do plano (`classify-diff.sh` contra a base), ou uma pergunta que só o desenvolvedor responde, é bloqueio dito na primeira linha da resposta, e a sessão termina ali. Entrega por PR da própria branch para a base que a mensagem diz (a branch do PBI, em task de PBI), rotulado com o nível de risco, aberto em draft no primeiro push (`paralelo.md`, Entrega por PR). Antes de encerrar o turno, acompanhar o CI do PR até terminar e corrigir falha e achado confirmado; com merge manual, o turno só termina com o PR pronto (CI verde, sem achado que segura a entrega) ou com o bloqueio, porque é o fim do turno que dispara o push e o e-mail.
 
+Item com nível COMPLEXA (o `classify-diff.sh --paths` com o escopo do plano): antes da primeira edição, a validação de plano (`plano-complexa.md`), com a justificativa em `docs/planos/<id>-validacao.md` no primeiro commit da sessão. Validação que termina em bloqueio é bloqueio do item.
+
 Com `"merge": "auto"`, depois do PR:
 1. Acompanhar o CI até verde, corrigindo a falha.
 2. Revisão independente sobre o diff do PR contra a base, em subagentes que não carregam o contexto da implementação: as lentes e o `review-verifier` pelo pipeline da revisão (`revisao.md`), e o `review-critical` em CRITICA. Achado que segura a entrega (`revisao.md`, etapa 3) se corrige na branch, e novo push volta ao passo 1; o de acompanhamento vai para a `## Escopo` do PR e não segura o merge.

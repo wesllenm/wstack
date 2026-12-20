@@ -382,6 +382,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   instâncias livres na mensagem da sessão que repõe.
 - 0.0.88: o `state` traz `substituido` em cada atividade parada (o `status` e o SessionStart também dizem), e o
   `merge` do item apaga a marca de substituição. Sem mudança para quem não usa o `substituto`.
+- 0.0.89: agente novo `plan-verifier` e validação de plano em COMPLEXA dentro da concessão (dois candidatos do
+  `planner`, sinais de alerta, síntese e refutação). O projeto pode acrescentar sinais próprios em
+  `docs/sinais-de-alerta.md`. O item COMPLEXA da fábrica grava `docs/planos/<id>-validacao.md`. Fora da concessão, nada
+  muda.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

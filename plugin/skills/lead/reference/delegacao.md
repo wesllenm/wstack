@@ -27,7 +27,7 @@ Modelo:
 Ferramentas permitidas:
 ```
 
-**Esboço da fatia.** Em COMPLEXA e CRITICA o `lead` escreve o esboço antes do contrato: primeiro o uso (como o chamador usa a fatia, do ponto de vista de quem consome), depois os tipos e as assinaturas que saem dele, com corpos vazios que a implementação preenche. O `implementer` segue o esboço e sinaliza qualquer desvio no retorno (`desvio do esboço: <o quê> — por quê`), em vez de absorvê-lo em silêncio. Desvio que muda a assinatura pública ou o uso volta ao `lead` antes de seguir. Atrito que se repete na mesma área (o `iteration-guard` avisa) é sinal de esboço errado: descartá-lo e voltar ao plano, não remendar.
+**Esboço da fatia.** Em COMPLEXA e CRITICA o `lead` escreve o esboço antes do contrato: primeiro o uso (como o chamador usa a fatia, do ponto de vista de quem consome), depois os tipos e as assinaturas que saem dele, com corpos vazios que a implementação preenche. O `implementer` segue o esboço e sinaliza qualquer desvio no retorno (`desvio do esboço: <o quê> — por quê`), e a válvula de escape que deixou de usar do mesmo jeito (`válvula de escape: <qual> — por quê`), em vez de absorvê-lo em silêncio. Desvio que muda a assinatura pública ou o uso volta ao `lead` antes de seguir. Atrito que se repete na mesma área (o `iteration-guard` avisa) é sinal de esboço errado: descartá-lo e voltar ao plano, não remendar.
 
 O subagente retorna resumo, arquivos, testes, decisões, desvios do esboço, blockers, resultado e a lista do que criou fora do diff; quando roda em worktree, também o caminho, a branch, o SHA de partida e os commits que fez.
 

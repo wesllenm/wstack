@@ -2114,3 +2114,40 @@ secundária).
 
 **Limites:** a marca que o `merge` não conseguir apagar fica até o próximo `start` do mesmo id, e a saída do `merge`
 diz isso em `marca`.
+
+## 2026-12-20: validação de plano em COMPLEXA dentro da concessão
+
+**Decisão:** em COMPLEXA dentro da concessão (a da sessão ou a da fila da fábrica), o plano passa por seis passos
+antes do registro (`reference/plano-complexa.md` da lead):
+1. `explore` e `recall` na área afetada;
+2. dois `planner` em paralelo, em contextos limpos, um com "menor mudança possível" e outro com "redesenho da
+   fronteira";
+3. cada candidato conferido contra uma lista fixa de sinais de alerta (`reference/sinais-de-alerta.md`, com a regra de
+   origem nas skills, e o `docs/sinais-de-alerta.md` do projeto); sinal sem justificativa descarta o candidato;
+4. síntese num plano só, com a justificativa gravada em `docs/planos/`;
+5. o agente novo `plan-verifier`, só de leitura, tenta refutar o plano com fatos do código, em duas rodadas no
+   máximo;
+6. o esboço do plano vira contrato, e o segundo desvio ou a segunda válvula de escape do item volta ao passo 2 com
+   escopo menor.
+
+Fora da concessão, o desenvolvedor aprova o plano, e nada muda.
+
+**Por quê:** dentro da concessão ninguém aprova o plano de COMPLEXA. Um agente aprovando é o mesmo modelo concordando
+consigo mesmo. Candidatos diferentes, uma lista feita das regras que o desenvolvedor já escolheu e um refutador preso
+a fatos do código substituem essa aprovação sem virar portão de opinião, e o contrato faz o erro de design aparecer
+como atrito medido durante a execução.
+
+**Alternativas descartadas:**
+- aplicar a toda COMPLEXA (fora da concessão o desenvolvedor já aprova, e o custo dobraria);
+- usar a arena inteira, com juiz e pontuação (ela fica para decisão cara de reverter, e a validação já tem o
+  refutador);
+- deixar o `plan-verifier` com Bash (os quatro tipos de achado se provam lendo o código, e sem Bash ele não precisa
+  de trava);
+- uma chave de configuração para o arquivo de sinais do projeto (um caminho fixo em `docs/`, como o
+  `docs/decisions.md`, basta).
+
+**Limites:** é instrução de texto, sem trava: nada impede a sessão de pular um passo, e o relatório é o que mostra se
+ela seguiu. Os sinais do wstack vêm das regras padrão das skills; a lista não lê o `docs/decisions.md` do projeto
+sozinha, e a regra de projeto que deve virar sinal precisa entrar no `docs/sinais-de-alerta.md`. No item da
+fábrica, a justificativa fica num arquivo à parte (`docs/planos/<id>-validacao.md`), porque o plano do item tem o hash
+conferido.
