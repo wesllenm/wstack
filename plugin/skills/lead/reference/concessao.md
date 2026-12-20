@@ -17,7 +17,7 @@ Os passos 1 a 11 do Início continuam iguais. No passo 12, com o nível do plano
 
 Com `card <id>`, a tarefa precisa ser a do card, e a branch traz o id no nome (`feat/<id>-<slug>`); o push-guard pede aprovação para branch sem o id. Pedido que não é do card é tarefa nova, com aprovação única.
 
-COMPLEXA dentro da concessão não usa o plan mode, porque a saída dele é um pedido de aprovação: a pesquisa somente leitura vai para o `planner`, e o plano completo vai para o registro. CRITICA nunca entra em concessão.
+COMPLEXA dentro da concessão não usa o plan mode, porque a saída dele é um pedido de aprovação: a pesquisa somente leitura vai para o `planner`, o plano passa pela validação (`plano-complexa.md`: dois candidatos, sinais de alerta, síntese e o `plan-verifier`), e só então vai para o registro. CRITICA nunca entra em concessão.
 
 Cada tarefa nova da sessão tem plano novo, registrado da mesma forma, enquanto a concessão vale. O plano que vai para outra sessão na nuvem (`enviar-nuvem.sh`) não é deste caso: lá a concessão desta sessão não vale, e o envio exige a linha `Aprovado:` da aprovação única.
 

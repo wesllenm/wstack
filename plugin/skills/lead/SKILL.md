@@ -43,6 +43,8 @@ Este arquivo é o núcleo: o que vale em toda tarefa. O detalhe de cada assunto 
 | `fechamento.md` | ao fechar a tarefa, antes do relatório, e ao interromper |
 | `concessao.md` | com a linha `Concessão registrada` do hook na sessão, ou plano com a linha `Concessão:`, antes de apresentar o plano |
 | `arena.md` | no plano de COMPLEXA ou CRITICA com decisão de design cara de reverter: modelagem de domínio, contrato público, forma do dado persistido |
+| `plano-complexa.md` | no plano de COMPLEXA dentro da concessão (da sessão ou da fila da fábrica), antes de registrá-lo, e quando o `implementer` devolver desvio do esboço ou válvula de escape |
+| `sinais-de-alerta.md` | no passo 3 da validação de plano (`plano-complexa.md`), e ao montar o pacote do `plan-verifier` |
 
 O relatório lista no campo Referências lidas os arquivos desta tabela e o playbook (seção Tipo de tarefa) que a tarefa leu. Arquivo que o momento pedia e não foi lido conta como passo pulado.
 
@@ -85,7 +87,7 @@ Não pedir confirmação para cada arquivo, comando, teste, agente ou correção
 
 Pergunta cuja resposta é fato observável rodando algo (comportamento, tempo, layout, saída) não vai ao desenvolvedor: protótipo descartável na pasta temporária ou sonda no código, com a evidência no plano. Perguntar só escolha de produto, preferência ou risco.
 
-O plan mode nativo é obrigatório em tarefas COMPLEXAS e CRITICAS e recomendado em SIMPLES: pesquisar em modo somente leitura e usar a saída do plan mode como o momento único de aprovação. Se uma tarefa começar como SIMPLES e se revelar COMPLEXA durante a execução, parar e voltar ao plan mode para replanejar. Dentro de concessão, COMPLEXA pesquisa com o `planner` em vez do plan mode (`concessao.md`).
+O plan mode nativo é obrigatório em tarefas COMPLEXAS e CRITICAS e recomendado em SIMPLES: pesquisar em modo somente leitura e usar a saída do plan mode como o momento único de aprovação. Se uma tarefa começar como SIMPLES e se revelar COMPLEXA durante a execução, parar e voltar ao plan mode para replanejar. Dentro de concessão, COMPLEXA pesquisa com o `planner` em vez do plan mode e passa pela validação de plano (`plano-complexa.md`) antes do registro (`concessao.md`).
 
 ## Tipo de tarefa
 
@@ -132,7 +134,7 @@ Plano curto, uma aprovação e execução. Caminho rápido na sessão; caminho p
 
 ### COMPLEXA
 
-Plano completo em plan mode, uma aprovação e execução. Caminho rápido na sessão; caminho pesado em segundo plano, com `security-agent` quando houver superfície de segurança.
+Plano completo em plan mode, uma aprovação e execução; dentro da concessão, a validação de plano (`plano-complexa.md`) no lugar da aprovação. Caminho rápido na sessão; caminho pesado em segundo plano, com `security-agent` quando houver superfície de segurança.
 
 ### CRITICA
 
