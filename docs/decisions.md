@@ -2096,3 +2096,21 @@ cada pulso); deixar quem despacha descartar as mensagens excedentes (a branch e 
 
 **Limites:** o número vem de quem despacha, pela mensagem da sessão que repõe: a `lead` não confere quantas
 instâncias estão livres de verdade.
+
+## 2026-12-20: a marca de substituição no state e no merge
+
+**Decisão:** o `state` traz `substituido` em cada atividade parada: `true` com a marca
+`refs/fabrica/substituido/<id>` no remoto (ou id que não forma a ref), `false` sem ela, `null` quando as marcas não
+puderam ser lidas. O `status` e o SessionStart dizem o mesmo, e o `pulso --check` parte desse campo (sai 3 com
+`null`). O `merge` do item apaga a marca; o `start` continua apagando a que sobrou de um PR fechado sem merge.
+
+**Por quê:** a sessão que lê o `state` (o pulso no despacho interno, o levantamento de pendências) não sabia que o
+parado já tinha tido a substituta e tentava de novo para receber a saída 5. A marca de um item mesclado não serve a
+mais nada.
+
+**Alternativas descartadas:** apagar a marca só no `start` (fica no remoto até o id voltar, o que pode nunca
+acontecer); fazer o `state` falhar sem as marcas (o SessionStart perderia o estado inteiro por uma leitura
+secundária).
+
+**Limites:** a marca que o `merge` não conseguir apagar fica até o próximo `start` do mesmo id, e a saída do `merge`
+diz isso em `marca`.

@@ -149,6 +149,14 @@ m=$(jq -r .mensagem <<< "$out" 2> /dev/null)
 r=$(git --git-dir="$remote" rev-parse -q --verify refs/fabrica/substituido/1); [ -n "$r" ] && [ "$r" = "$(git --git-dir="$remote" rev-parse fabrica/1/a)" ] && ok substituto-marca || fail substituto-marca "$(git --git-dir="$remote" for-each-ref refs/fabrica)"
 e=$(bl substituto 1 2>&1); [ $? = 5 ] && grep -q 'já foi substituído uma vez' <<< "$e" && ok substituto-uma-vez || fail substituto-uma-vez "$e"
 # o parado já substituído não acorda o pulso; os outros parados, sim
+st2=$(bl state); [ "$(jq -r '.activities[] | select(.id == "1") | .substituido' <<< "$st2")" = true ] && [ "$(jq -r '.activities[] | select(.id == "7" or .id == "8") | .substituido' <<< "$st2" | sort -u)" = false ] && ok state-substituido || fail state-substituido "$(jq -c '[.activities[] | {id, parado, substituido}]' <<< "$st2")"
+grep -q 'Já substituída(s) uma vez: 2;' <<< "$(bl state --session)" && grep -q 'já substituído uma vez' <<< "$(bl status)" && ok sessao-substituido || fail sessao-substituido "$(bl state --session)"
+# marcas ilegíveis (o remoto responde às branches, não às marcas): substituido null, o pulso sai 3 e o texto avisa
+mkdir -p "$work/gitfora"
+printf '#!/usr/bin/env bash\ncase "$*" in *"ls-remote origin refs/fabrica/substituido/"*) echo "fatal: remoto fora" >&2; exit 128;; esac\nexec %s "$@"\n' "$(command -v git)" > "$work/gitfora/git"; chmod +x "$work/gitfora/git"
+[ "$(PATH="$work/gitfora:$PATH" bl state | jq -r '.activities[] | select(.id == "1") | .substituido')" = null ] && ok state-substituido-ilegivel || fail state-substituido-ilegivel "$(PATH="$work/gitfora:$PATH" bl state 2>&1 | head -5)"
+e=$(PATH="$work/gitfora:$PATH" bl pulso --check 2>&1); [ $? = 3 ] && grep -q 'não deu para ler as substituições' <<< "$e" && ok pulso-marcas-ilegiveis || fail pulso-marcas-ilegiveis "$e"
+grep -q 'Marcas de substituição ilegíveis no remoto' <<< "$(PATH="$work/gitfora:$PATH" bl state --session)" && ok sessao-marcas-ilegiveis || fail sessao-marcas-ilegiveis "$(PATH="$work/gitfora:$PATH" bl state --session)"
 o=$(bl pulso --check); rc=$?
 jq -e '(.parados_substituidos | index("1") != null) and (.parados | index("1") == null)' <<< "$o" > /dev/null && ok pulso-substituido || fail pulso-substituido "rc=$rc $o"
 # o id que não forma a ref da marca não tem substituta: vai para o desenvolvedor e não acorda o pulso

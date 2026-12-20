@@ -380,6 +380,8 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.87: opção nova `backlog.mjs refill --max <n>`, que inicia no máximo n itens nesta chamada. Sem ela, nada muda.
   No despacho externo com um pool de instâncias dividido entre repositórios, quem despacha passa o número de
   instâncias livres na mensagem da sessão que repõe.
+- 0.0.88: o `state` traz `substituido` em cada atividade parada (o `status` e o SessionStart também dizem), e o
+  `merge` do item apaga a marca de substituição. Sem mudança para quem não usa o `substituto`.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
