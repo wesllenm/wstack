@@ -96,6 +96,13 @@ done
 # "do plugin", e sem o caminho um subagente o procurou com find / (docs/auditoria-texto.md)
 out=$(printf '{"session_id":"s1"}' | env -u CLAUDE_CODE_REMOTE CLAUDE_PLUGIN_ROOT="$plugin" CLAUDE_PROJECT_DIR="$proj" sh -c "$ss" 2> /dev/null)
 printf '%s\n' "$out" | grep -qxF "Scripts do plugin: $plugin/scripts" || { echo "FALHOU: SessionStart não disse a pasta dos scripts: '$out'"; fails=$((fails + 1)); }
+# Trilha de sessão anterior: o SessionStart aponta o /wstack:retomar só quando ela existe, sem copiar o conteúdo
+printf '%s\n' "$out" | grep -q '^Trilha:' && { echo "FALHOU: SessionStart falou de trilha sem .claude/SESSION.md"; fails=$((fails + 1)); }
+printf 'Próximo passo: MARCA-DA-TRILHA\n' > "$proj/.claude/SESSION.md"
+out=$(printf '{"session_id":"s1"}' | env -u CLAUDE_CODE_REMOTE CLAUDE_PLUGIN_ROOT="$plugin" CLAUDE_PROJECT_DIR="$proj" sh -c "$ss" 2> /dev/null)
+rm -f "$proj/.claude/SESSION.md"
+printf '%s\n' "$out" | grep -q '^Trilha: .claude/SESSION.md existe.*/wstack:retomar' || { echo "FALHOU: SessionStart não apontou a retomada com a trilha: '$out'"; fails=$((fails + 1)); }
+printf '%s\n' "$out" | grep -qF 'MARCA-DA-TRILHA' && { echo "FALHOU: SessionStart copiou o conteúdo da trilha"; fails=$((fails + 1)); }
 
 # TaskCompleted: o ask não vale fora do PreToolUse; ausente, o checkpoint-tests recusa fechar a tarefa (código 2)
 tc=$(jq -r '.hooks.TaskCompleted[].hooks[].command | select(contains("checkpoint-tests.sh"))' "$hooks")

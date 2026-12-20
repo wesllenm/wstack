@@ -22,7 +22,8 @@ Antes do relatório final:
 16. em código crítico com mutação configurada, nenhum mutante sobrevivente em linha do diff sem teste ou justificativa de equivalência; relatórios de mutação fora do repositório;
 17. Totais de `docs/review-calibration.md` atualizados com os achados desta revisão e, na primeira tarefa da sessão, o feedback de PR lido ou registrado como não aplicável;
 18. leitura de banco e integração externa do diff com teste de contagem; com `quente:`, `bench-compare.sh` rodado e cada linha ALOCAÇÃO, ESCALA, ORÇAMENTO, EXCEÇÃO, TAMANHO ou REMOVIDO corrigida ou justificada; anomalias da suíte instrumentada com destino; resultados e perfis fora do repositório;
-19. em SIMPLES e COMPLEXA, o caminho pesado voltou e foi triado, ou a pendência está em `SESSION.md` (`revisão pesada pendente`); linhas `CRAP` e `DUPLICADO` do `quality-signals.sh` com destino.
+19. em SIMPLES e COMPLEXA, o caminho pesado voltou e foi triado, ou a pendência está em `SESSION.md` (`revisão pesada pendente`); linhas `CRAP` e `DUPLICADO` do `quality-signals.sh` com destino;
+20. Decisões do `.claude/SESSION.md` copiadas para o relatório e a trilha apagada, para o SessionStart da próxima sessão não apontar retomada de tarefa entregue; ela só fica com pendência que outra sessão precisa (`revisão pesada pendente`, tarefa interrompida), e o relatório diz que fica e por quê.
 
 ## Linha de Registro e conferência do relatório
 

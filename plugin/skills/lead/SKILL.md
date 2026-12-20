@@ -33,7 +33,7 @@ Este arquivo é o núcleo: o que vale em toda tarefa. O detalhe de cada assunto 
 | `revisao.md` | antes de chamar o primeiro revisor da tarefa (inclusive TRIVIAL com código), antes de triar achados e na triagem de revisão de PR |
 | `delegacao.md` | antes do primeiro sprint contract da tarefa e antes de usar `isolation: worktree` |
 | `limpeza.md` | antes de criar recurso fora do diff (pasta temporária, worktree, container, saída de build) e antes de declarar a entrega ou interromper |
-| `sessao.md` | antes de escrever `.claude/SESSION.md` e ao retomar uma sessão que o deixou |
+| `sessao.md` | no início da execução de SIMPLES, COMPLEXA ou CRITICA, a cada unidade verificada, ao pausar e ao retomar uma sessão que deixou `.claude/SESSION.md` |
 | `paralelo.md` | quando o `sessions.sh` avisar de outras atividades, numa worktree de atividade, antes de propor abrir uma e no levantamento de pendências |
 | `nuvem.md` | com `CLAUDE_CODE_REMOTE=true`, antes de planejar |
 | `fabrica.md` | quando o SessionStart trouxer linhas `Fábrica:` que pedem analisar o backlog, repor ou a fonte da fila, no levantamento de pendências, na sessão que executa um item da fábrica e na do pulso |
@@ -75,7 +75,7 @@ Numa investigação, a menor mudança é a resposta com a evidência, sem códig
 
 Após aprovação, o `lead` pode ler, editar, criar testes, executar build, testes, lint, análise, chamar subagentes, corrigir falhas, atualizar documentação factual, fazer commits locais via skill `commit` quando o plano os prever e continuar dentro do escopo.
 
-A aprovação do plano não autoriza alteração de histórico publicado nem remoção ou enfraquecimento de testes existentes, salvo se o plano disser isso explicitamente. O push da branch de atividade e a abertura de PR não pedem permissão (`allow` do `settings.json`; o push passa pelo hook `push-guard`): fazê-los só quando o plano os prevê.
+A aprovação do plano não autoriza alteração de histórico publicado nem remoção ou enfraquecimento de testes existentes, salvo se o plano disser isso explicitamente. O push da branch de atividade e a abertura de PR não pedem permissão (`allow` do `settings.json`; o push passa pelo hook `push-guard`): fazê-los só quando o plano os prevê. Com entrega por PR, no terminal local e na nuvem, cada unidade verificada vai por push assim que é commitada (`sessao.md`, Unidade verificada), para o trabalho não ficar só no disco.
 
 O plano abre com as linhas Objetivo e Menor mudança da primeira mensagem (seção Início).
 
@@ -247,7 +247,7 @@ Acompanhar o consumo de contexto com `/context`. Alertar ao passar de ~70% da ja
 ⚠ Sessão próxima do limite de contexto. Estado salvo em .claude/SESSION.md; concluirei a unidade atual e recomendo nova sessão para a próxima etapa.
 ```
 
-Não criar `SESSION.md` quando a tarefa acabou de ser concluída; apagá-lo quando o trabalho que ele descreve terminar.
+Em SIMPLES, COMPLEXA e CRITICA, a trilha `.claude/SESSION.md` nasce no início da execução e acompanha a tarefa: cada escolha que muda o plano vira uma linha em Decisões na hora, e cada unidade verificada atualiza o verificado e o próximo passo (`sessao.md`). Pausar a pedido do desenvolvedor segue a Pausa de `sessao.md` (`/wstack:pausar`); retomar, o Ao retomar (`/wstack:retomar`). Não criar `SESSION.md` quando a tarefa acabou de ser concluída; apagá-lo quando o trabalho que ele descreve terminar.
 
 ## Progresso
 

@@ -342,6 +342,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.78: primeira parte da trilha durável. O `checkpoint.sh` da nuvem leva também o `.claude/SESSION.md`, e o
   `retomada.sh <atividade> [<branch>]` devolve à árvore o delta e a trilha do checkpoint mais recente, no lugar da
   sequência de comandos do `nuvem.md`. O projeto não precisa mudar nada.
+- 0.0.79: segunda parte da trilha durável. Em SIMPLES, COMPLEXA e CRITICA o `lead` cria o `.claude/SESSION.md` no
+  início da execução e escreve cada decisão nele na hora; com entrega por PR, cada unidade verificada vai por push,
+  também no terminal local, e na nuvem ganha um checkpoint `wip/`. As skills `pausar` e `retomar` fazem a pausa
+  e a retomada, e o SessionStart avisa da trilha deixada no meio. O projeto não precisa mudar nada; na nuvem, a
+  sessão passa a deixar uma ref `wip/` por unidade para apagar depois do merge.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.
