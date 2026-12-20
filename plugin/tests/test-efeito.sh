@@ -143,7 +143,11 @@ h1=$(git -C "$p" rev-parse "$p1:docs/planos/1.md"); c1=$(git -C "$p" rev-parse -
 m=$(jq -r .mensagem <<< "$out" 2> /dev/null)
 [ $rc = 0 ] && grep -qF "Execute o plano aprovado em docs/planos/1.md (branch fabrica/1/a, commit $c1, hash do plano $h1)" <<< "$m" \
   && grep -qF '/wstack:retomar 1 fabrica/1/a' <<< "$m" && grep -qF 'parou sem efeito há 3h (último: commit)' <<< "$m" \
-  && grep -qF 'backlog.mjs merge' <<< "$m" && ok substituto-mensagem || fail substituto-mensagem "rc=$rc $out"
+  && grep -qF 'Nunca faça merge: a fila não tem concessão' <<< "$m" && ok substituto-mensagem || fail substituto-mensagem "rc=$rc $out"
+# com a concessão da fila, a substituta faz o merge, como a sessão do start
+echo '{"threshold": 9, "merge": "auto", "concessao": {"teto": "COMPLEXA", "vence": "2999-12-31"}}' > "$p/.claude/fabrica.json"
+m=$(bl substituto 1 | jq -r .mensagem)
+grep -qF 'faça o merge (backlog.mjs merge)' <<< "$m" && grep -qF 'Saída 8 do merge' <<< "$m" && ok substituto-mensagem-merge || fail substituto-mensagem-merge "$m"
 e=$(bl substituto 3 2>&1); [ $? = 5 ] && grep -q 'não está parado' <<< "$e" && ok substituto-ativo-recusa || fail substituto-ativo-recusa "$e"
 e=$(bl substituto 6 2>&1); [ $? = 5 ] && grep -q 'sem atividade em andamento' <<< "$e" && ok substituto-pronto-recusa || fail substituto-pronto-recusa "$e"
 e=$(bl substituto 7 2>&1); [ $? = 5 ] && grep -q 'mudou desde o commit do plano' <<< "$e" && ok substituto-plano-mudado || fail substituto-plano-mudado "$e"
