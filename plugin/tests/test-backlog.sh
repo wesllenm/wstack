@@ -148,8 +148,22 @@ cat >> "$p/docs/backlog.md" << 'EOF'
 - [ ] 32: Tela de ajuda
 EOF
 echo '[{"id":"30","paths":["src/k/**"]},{"id":"31","paths":["src/l/**"],"risk":"CRITICA"},{"id":"32","paths":["src/m/**"]}]' > "$work/est2.json"
-cfg() { printf '{"merge": "auto", "threshold": %s, "source": %s}\n' "$1" "$2" > "$p/.claude/fabrica.json"; }
+cfg() { printf '{"merge": "auto", "threshold": %s, "source": %s%s}\n' "$1" "$2" "${3:+, \"concessao\": $3}" > "$p/.claude/fabrica.json"; } # cfg <meta> <fonte> [concessão]
 FILE_SRC='{"type": "file", "path": "docs/backlog.md"}'
+CONC='{"teto": "COMPLEXA", "vence": "2999-12-31"}'
+# concessão da fila na main do remoto, onde o merge a lê: commit só com o .claude/fabrica.json, feito sem mexer na
+# árvore (a fabrica.json local continua a do cfg); a main local acompanha, para os pushes dela seguirem em fast-forward
+pubc() { # pubc <concessão em JSON, ou null>
+  local blob tree c idx=$work/pubc.idx
+  blob=$(printf '{"concessao": %s}\n' "$1" | git -C "$p" hash-object -w --stdin)
+  rm -f "$idx"; GIT_INDEX_FILE=$idx git -C "$p" read-tree main
+  GIT_INDEX_FILE=$idx git -C "$p" update-index --add --cacheinfo "100644,$blob,.claude/fabrica.json"
+  tree=$(GIT_INDEX_FILE=$idx git -C "$p" write-tree)
+  c=$(git -C "$p" commit-tree "$tree" -p main -m 'chore: concessão da fila')
+  git -C "$p" update-ref refs/heads/main "$c"
+  [ "$(git -C "$p" symbolic-ref -q --short HEAD)" = main ] && git -C "$p" reset -q
+  git -C "$p" push -q origin main 2> /dev/null
+}
 # ativos agora: 1, 4 e 5 e 20 (iniciados acima) em andamento, 2 pronto para merge (ocupa a vaga) e a sessão local
 cfg 8 "$FILE_SRC"
 out=$(bl state --session)
@@ -159,8 +173,9 @@ grep -q 'abaixo da meta (6 de 8).*sem perguntar.*refill' <<< "$out" && ok auto-r
 r=$(bl refill "$work/est2.json") || fail auto-refill "saiu $?"
 [ "$(jq -c '[.iniciados[].id]' <<< "$r")" = '["30","31"]' ] && [ "$(jq -r '.fora[] | select(.id == "32") | .motivo' <<< "$r")" = 'sem vaga agora' ] && ok auto-refill || fail auto-refill "$r"
 plano=$(git --git-dir="$remote" show fabrica/30/relatorio-de-vendas:docs/planos/30.md 2> /dev/null)
-grep -q '^Aprovado: [0-9-]* pela fábrica automática' <<< "$plano" && grep -q 'a própria sessão faz o merge pelo backlog.mjs merge.*Marcar o item como feito (\[x\]) em docs/backlog.md' <<< "$plano" && ok auto-plano || fail auto-plano "$plano"
-jq -r '.iniciados[0].mensagem' <<< "$r" | grep -q 'backlog.mjs merge.*backlog.mjs refill' && ! jq -r '.iniciados[0].mensagem' <<< "$r" | grep -q 'Nunca faça merge' && ok auto-mensagem || fail auto-mensagem "$r"
+# sem concessão da fila: a fábrica repõe sozinha, mas o merge é do desenvolvedor
+grep -q '^Aprovado: [0-9-]* pela fábrica automática' <<< "$plano" && grep -q 'repõe a fila, e o merge é do desenvolvedor: a fila não tem concessão.*Marcar o item como feito (\[x\]) em docs/backlog.md' <<< "$plano" && ok auto-plano || fail auto-plano "$plano"
+jq -r '.iniciados[0].mensagem' <<< "$r" | grep -q 'backlog.mjs refill.*Nunca faça merge' && ! jq -r '.iniciados[0].mensagem' <<< "$r" | grep -q '(backlog.mjs merge)' && ok auto-mensagem || fail auto-mensagem "$r"
 [ "$(bl refill "$work/est2.json" | jq -c '[.iniciados[].id]')" = '[]' ] && ok auto-meta-cheia || fail auto-meta-cheia 'repôs acima da meta'
 # corrida: outra sessão cria a branch do item entre a conferência e o push (hook do remoto); o item sai com código 4
 cat > "$remote/hooks/pre-receive" << 'EOF'
@@ -183,7 +198,8 @@ pr12() { # pr12 <mergeable_state> [labels] [draft]
 pr12 clean '[{"name":"risco:simples"}]'
 echo '{"login":"fabrica-bot"}' > "$work/gh/user.json"
 echo '{"total_count":0,"state":"pending"}' > "${g}_commits_${H}_status.json"
-cfg 3 "$FILE_SRC"
+cfg 3 "$FILE_SRC" "$CONC"
+pubc "$CONC"
 calls=$work/gh/calls.log
 rm -f "$calls"
 rv=$(bl review 12 --confirmados 0 --risco simples) || fail review "saiu $?"
@@ -191,9 +207,9 @@ grep -q "^POST repos/acme/app/issues/12/comments -f body=Revisão da fábrica no
 bl review 12 --confirmados x --risco simples > /dev/null 2>&1; [ $? = 2 ] && ok review-argumento || fail review-argumento 'aceitou confirmados inválido'
 mark() { printf '{"user":{"login":"%s"},"body":"ok\\n<!-- fabrica-revisao sha=%s confirmados=%s risco=%s%s -->"}' "$1" "$2" "$3" "$4" "${5:-}"; }
 comments() { printf '[%s]\n' "$(IFS=,; echo "$*")" > "${g}_issues_12_comments.json"; }
-merge_nao() { # merge_nao <caso> <trecho do motivo>
+merge_nao() { # merge_nao <caso> <trecho do motivo> [código, padrão 5]
   local o; rm -f "$calls"; o=$(bl merge 12); local rc=$?
-  [ "$rc" = 5 ] && grep -q -- "$2" <<< "$o" && ! grep -q '/merge' "$calls" 2> /dev/null && ok "$1" || fail "$1" "rc=$rc $o"
+  [ "$rc" = "${3:-5}" ] && grep -q -- "$2" <<< "$o" && ! grep -q '/merge' "$calls" 2> /dev/null && ok "$1" || fail "$1" "rc=$rc $o"
 }
 merge_nao merge-sem-ci 'nenhum check de CI'
 echo '{"check_runs":[{"status":"in_progress","conclusion":null}]}' > "${g}_commits_${H}_check-runs.json"
@@ -220,9 +236,22 @@ pr12 clean '[{"name":"risco:critica"}]'; merge_nao merge-critica-sem-revisao 're
 sed -i 's/"ref":"fabrica\/2\/b"/"ref":"feat\/x"/' "${g}_pulls_12.json"; merge_nao merge-fora-da-fabrica 'não é da fábrica'
 pr12 clean '[{"name":"risco:critica"}]'
 comments "$(mark fabrica-bot $H 0 CRITICA ' critica=ok')"
+# pronto, mas fora da concessão da fila: sai 8, e o merge é de uma pessoa
+merge_nao merge-critica-pessoa 'CRITICA acima do teto COMPLEXA da concessão da fila' 8
+pr12 clean '[{"name":"risco:simples"}]'; comments "$(mark fabrica-bot $H 0 COMPLEXA)"
+pubc '{"teto": "SIMPLES", "vence": "2999-12-31"}'; merge_nao merge-acima-do-teto 'COMPLEXA acima do teto SIMPLES' 8
+comments "$(mark fabrica-bot $H 0 SIMPLES)"
+pubc null; merge_nao merge-sem-concessao 'sem concessão da fila válida no .claude/fabrica.json de main no remoto' 8
+pubc '{"teto": "COMPLEXA", "vence": "2000-01-01"}'; merge_nao merge-concessao-vencida 'sem concessão da fila válida' 8
+pubc '{"teto": "CRITICA", "vence": "2999-12-31"}'; merge_nao merge-concessao-critica 'sem concessão da fila válida' 8
+pubc null; cfg 3 "$FILE_SRC" "$CONC"; merge_nao merge-concessao-so-local 'sem concessão da fila válida' 8
+pubc "$CONC"
+# remoto fora: falha (3), não o 8, para a próxima tentativa ainda mesclar
+mv "$remote" "$remote.fora"; rm -f "$calls"; e=$(bl merge 12 2>&1); rc=$?; mv "$remote.fora" "$remote"
+[ "$rc" = 3 ] && grep -q 'não deu para ler a concessão da fila em main no remoto' <<< "$e" && ! grep -q '/merge' "$calls" 2> /dev/null && ok merge-concessao-remoto-fora || fail merge-concessao-remoto-fora "rc=$rc $e"
 rm -f "$calls"; o=$(bl merge 12) || fail merge "saiu $?"
 grep -q "^PUT repos/acme/app/pulls/12/merge -f sha=$H -f merge_method=squash" "$calls" && grep -q '^DELETE repos/acme/app/git/refs/heads/fabrica/2/b' "$calls" && [ "$(jq -r .fonte <<< "$o")" = 'item 2: o PR marca [x] em docs/backlog.md' ] && ok merge || fail merge "$o / $(cat "$calls" 2>&1)"
-cfg 3 '{"type": "github", "label": "agente"}'
+cfg 3 '{"type": "github", "label": "agente"}' "$CONC"
 rm -f "$calls"; bl merge 12 > /dev/null || fail merge-github "saiu $?"
 grep -q '^POST repos/acme/app/issues/2/comments -f body=Entregue no PR https://github.com/acme/app/pull/12' "$calls" && grep -q '^PATCH repos/acme/app/issues/2 -f state=closed' "$calls" && ok merge-github-fecha || fail merge-github-fecha "$(cat "$calls")"
 # branch apagada no merge: o PR mesclado continua sendo atividade do item, que não volta à fila
@@ -273,6 +302,10 @@ r=$(bl refill "$work/est4.json") || fail conc-refill "saiu $?"
 [ "$(jq -r '.fora[] | select(.id == "37") | .motivo' <<< "$r")" = 'sem nível estimado, com a concessão da fila até SIMPLES' ] && ok conc-refill-sem-nivel || fail conc-refill-sem-nivel "$r"
 plano=$(git --git-dir="$remote" show fabrica/35/ajuste-de-texto:docs/planos/35.md 2> /dev/null)
 grep -q '^Concessão: fila até SIMPLES (vence 2999-12-31)' <<< "$plano" && ok conc-plano || fail conc-plano "$plano"
+# com a concessão, a própria sessão faz o merge; a saída 8 (acima do teto) vai para o desenvolvedor
+grep -q 'a própria sessão faz o merge pelo backlog.mjs merge e repõe a fila; acima do teto da concessão, o PR fica pronto para o desenvolvedor' <<< "$plano" && ok conc-plano-merge || fail conc-plano-merge "$plano"
+m=$(jq -r '.iniciados[0].mensagem' <<< "$r")
+grep -q 'faça o merge (backlog.mjs merge)' <<< "$m" && grep -q 'Saída 8 do merge.*PushNotification.*não procure outro caminho de merge' <<< "$m" && ! grep -q 'Nunca faça merge' <<< "$m" && ok conc-mensagem-merge || fail conc-mensagem-merge "$m"
 # no teto: entra
 conc auto 50 2999-12-31
 r=$(bl refill "$work/est4.json")
@@ -289,7 +322,7 @@ r=$(bl refill "$work/est4.json")
 [ "$(jq -c '[.iniciados[].id] | sort' <<< "$r")" = '["36","37"]' ] && ok conc-vencida || fail conc-vencida "$r"
 
 # merge com a revisão de um commit anterior: vale quando só a base entrou desde ele, não quando o item mudou
-cfg 3 "$FILE_SRC"
+cfg 3 "$FILE_SRC" "$CONC"
 git -C "$p" checkout -q -b fabrica/40/r origin/main 2> /dev/null || git -C "$p" checkout -q -b fabrica/40/r main
 mkdir -p "$p/src"; printf 'a\nb\nc\n' > "$p/src/r.js"; git -C "$p" add src/r.js; git -C "$p" commit -qm 'feat: r'
 A=$(git -C "$p" rev-parse HEAD)
@@ -331,11 +364,20 @@ echo '{"run_attempt":2}' > "${g}_actions_runs_777.json"
 rm -f "$calls"; civ ci-cancelado-de-novo 6 && [ ! -s "$calls" ] && ok ci-cancelado-uma-vez || fail ci-cancelado-uma-vez "$o / $(cat "$calls" 2>&1)"
 
 # status: uma linha por PR aberto da fábrica, com os checks e o que é do desenvolvedor
+cp "${g}_pulls.json" "$work/pulls.bak"
+rot12() { jq --arg r "$1" 'map(if .number == 12 then .labels = (if $r == "" then [] else [{name: $r}] end) else . end)' "$work/pulls.bak" > "${g}_pulls.json"; }
+rot12 risco:SIMPLES
 st=$(bl status)
 grep -q '^| Item | PR | Checks | Falta | Seu |$' <<< "$st" && grep -q '^| 1 | sem PR (fabrica/1/a) | — | implementação | nada |$' <<< "$st" && grep -qE '^\| 2 \| #12 \| .*✓ \| revisão registrada e merge da fábrica \| nada \|$' <<< "$st" && ok status-tabela || fail status-tabela "$st"
+# sem concessão no remoto, sem rótulo de risco ou com ele acima do teto, o merge é do desenvolvedor
+seu12() { grep -qE '^\| 2 \| #12 \| .*✓ \| revisão registrada da fábrica \| merge \|$' <<< "$(bl status)" && ok "$1" || fail "$1" "$(bl status)"; }
+pubc null; seu12 status-sem-concessao; pubc "$CONC"
+rot12 risco:CRITICA; seu12 status-acima-do-teto
+rot12 ''; seu12 status-sem-nivel
+mv "$work/pulls.bak" "${g}_pulls.json"
 
 # --- PBI com tasks: branch do PBI, CI rápido por task, completo na task CRITICA e no PBI, fechamento ---
-cfg 20 "$FILE_SRC"
+cfg 20 "$FILE_SRC" "$CONC"
 cat >> "$p/docs/backlog.md" << 'EOF'
 - [ ] 70: Checkout em etapas
 - [ ] 71: Etapa de endereço
@@ -386,7 +428,7 @@ prj 72 fabrica/72/pagamento "$T72" "$PB" '[{"name":"risco:critica"}]'; chk "$T72
 mrg 72
 [ "$rc" = 5 ] && grep -q 'sem o CI completo verde no commit (check "ci-completo", exigido em task CRITICA)' <<< "$o" && ! grep -q 'pulls/72/merge' "$calls" 2> /dev/null && ok pbi-task-critica-sem-completo || fail pbi-task-critica-sem-completo "rc=$rc $o"
 chk "$T72" "$RAP,$COMP"; mrg 72
-[ "$rc" = 0 ] && grep -q "^PUT repos/acme/app/pulls/72/merge -f sha=$T72" "$calls" && ok pbi-task-critica-com-completo || fail pbi-task-critica-com-completo "rc=$rc $o"
+[ "$rc" = 8 ] && grep -q 'CRITICA acima do teto' <<< "$o" && ! grep -q 'pulls/72/merge' "$calls" 2> /dev/null && ok pbi-task-critica-com-completo || fail pbi-task-critica-com-completo "rc=$rc $o"
 # PBI com task aberta: nem fecha nem mescla
 o=$(bl pbi 70); rc=$?
 [ "$rc" = 5 ] && grep -q 'task(s) aberta(s): 71, 72, 73' <<< "$o" && ok pbi-fechar-com-task-aberta || fail pbi-fechar-com-task-aberta "rc=$rc $o"
@@ -414,6 +456,11 @@ prj 80 "$PB" "$PH" main '[{"name":"risco:CRITICA"}]'; chk "$PH" "$RAP"; cmts 80
 mrg 80
 [ "$rc" = 5 ] && grep -q 'sem o CI completo verde no commit (check "ci-completo")' <<< "$o" && ok pbi-merge-sem-completo || fail pbi-merge-sem-completo "rc=$rc $o"
 chk "$PH" "$RAP,$COMP"; mrg 80
+[ "$rc" = 8 ] && grep -q 'CRITICA acima do teto' <<< "$o" && ! grep -q 'pulls/80/merge' "$calls" 2> /dev/null && ok pbi-merge-critica || fail pbi-merge-critica "rc=$rc $o"
+# sem rótulo: a revisão é a das tasks, sem registro no PR, e o PBI fica sem nível de risco
+prj 80 "$PB" "$PH" main; mrg 80
+[ "$rc" = 8 ] && grep -q 'não tem nível de risco' <<< "$o" && ! grep -q 'pulls/80/merge' "$calls" 2> /dev/null && ok pbi-merge-sem-nivel || fail pbi-merge-sem-nivel "rc=$rc $o"
+prj 80 "$PB" "$PH" main '[{"name":"risco:COMPLEXA"}]'; mrg 80
 [ "$rc" = 0 ] && grep -q "^PUT repos/acme/app/pulls/80/merge -f sha=$PH" "$calls" && jq -r .revisao <<< "$o" | grep -q '^das tasks (PRs #71, #72, #73)' && [ "$(jq -r .fonte <<< "$o")" = 'PBI 70: marque [x] em docs/backlog.md' ] && ok pbi-merge || fail pbi-merge "rc=$rc $o"
 # commit próprio no PBI, fora das tasks: pede revisão registrada
 gp fetch -q origin; gp checkout -q -B pbiw "origin/$PB"; commit_em src/co/z.js z 'fix: ajuste no PBI'; PX=$(gp rev-parse HEAD); gp push -q origin "HEAD:$PB" 2> /dev/null
@@ -454,17 +501,17 @@ trap 'kill $srv 2> /dev/null; rm -rf "$work"' EXIT
 for _ in $(seq 50); do [ -s "$work/port" ] && break; sleep 0.1; done
 base="http://127.0.0.1:$(cat "$work/port")"
 slog() { jq -c "select(.key | test(\"$1\"))" "$work/srv.log"; }
-cfg 3 "{\"type\": \"gitlab\", \"project\": \"grupo/app\", \"label\": \"agente\", \"api\": \"$base/gl\"}"
+cfg 3 "{\"type\": \"gitlab\", \"project\": \"grupo/app\", \"label\": \"agente\", \"api\": \"$base/gl\"}" "$CONC"
 [ "$(GITLAB_TOKEN=tok-gl bl list | jq -c '[.[] | [.id, .body, .url]]')" = '[["41","corpo gl","https://gl/41"]]' ] && ok fonte-gitlab || fail fonte-gitlab "$(GITLAB_TOKEN=tok-gl bl list 2>&1)"
 slog 'labels=agente' | grep -q '"auth":"tok-gl"' && ok fonte-gitlab-credencial || fail fonte-gitlab-credencial "$(cat "$work/srv.log")"
 GITLAB_TOKEN=tok-gl bl merge 12 > /dev/null || fail fonte-gitlab-fecha "merge saiu $?"
 slog '^POST /gl/projects/grupo%2Fapp/issues/2/notes' | grep -q 'Entregue no PR' && slog '^PUT /gl/projects/grupo%2Fapp/issues/2$' | grep -q 'state_event' && ok fonte-gitlab-fecha || fail fonte-gitlab-fecha "$(cat "$work/srv.log")"
-cfg 3 "{\"type\": \"azure\", \"organization\": \"org\", \"project\": \"proj\", \"tag\": \"agente\", \"api\": \"$base/az\"}"
+cfg 3 "{\"type\": \"azure\", \"organization\": \"org\", \"project\": \"proj\", \"tag\": \"agente\", \"api\": \"$base/az\"}" "$CONC"
 [ "$(AZURE_DEVOPS_TOKEN=tok-az bl list | jq -c '[.[] | [.id, .title, .body]]')" = '[["52","A52",""],["51","A51","um & dois"]]' ] && ok fonte-azure || fail fonte-azure "$(AZURE_DEVOPS_TOKEN=tok-az bl list 2>&1)"
 slog 'wiql' | grep -q "CONTAINS 'agente'" && slog 'wiql' | grep -q "\"auth\":\"Basic $(printf ':tok-az' | base64)\"" && ok fonte-azure-consulta || fail fonte-azure-consulta "$(slog wiql)"
 bl merge 12 > /dev/null || fail fonte-azure-fecha "merge saiu $?"
 slog '^PATCH /az/org/proj/_apis/wit/workitems/2' | grep -q 'json-patch+json' && slog '^PATCH /az/org/proj/_apis/wit/workitems/2' | grep -q 'System.State.*Done' && ok fonte-azure-fecha || fail fonte-azure-fecha "$(cat "$work/srv.log")"
-cfg 3 "{\"type\": \"bitbucket\", \"workspace\": \"ws\", \"repo\": \"repo\", \"component\": \"agente\", \"api\": \"$base/bb\"}"
+cfg 3 "{\"type\": \"bitbucket\", \"workspace\": \"ws\", \"repo\": \"repo\", \"component\": \"agente\", \"api\": \"$base/bb\"}" "$CONC"
 [ "$(BITBUCKET_TOKEN=tok-bb bl list | jq -c '[.[] | [.id, .body]]')" = '[["61","corpo bb"]]' ] && ok fonte-bitbucket || fail fonte-bitbucket "$(BITBUCKET_TOKEN=tok-bb bl list 2>&1)"
 slog '^GET /bb/' | grep -q 'component.name' && slog '^GET /bb/' | grep -q '"auth":"Bearer tok-bb"' && ok fonte-bitbucket-consulta || fail fonte-bitbucket-consulta "$(slog '^GET /bb/')"
 bl merge 12 > /dev/null || fail fonte-bitbucket-fecha "merge saiu $?"

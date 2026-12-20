@@ -1988,3 +1988,24 @@ fronteira certa, mas a Action ainda não é distribuída; fica para quando for).
 
 **Limites:** trava por texto. PR aberto por `bash -c`, script, `curl` na API, outra ferramenta ou pela interface do
 GitHub passa por fora. O `parado` é um sinal, não um diagnóstico: a sessão pode estar numa espera longa.
+
+## 2026-12-20: merge automático da fábrica só dentro da concessão da fila
+
+**Decisão:** o `backlog.mjs merge` só mescla dentro da concessão da fila (chave `concessao` do `.claude/fabrica.json`),
+lida da branch padrão no remoto como o `push-guard` lê, com o nível do PR (o maior entre o rótulo `risco:*` e o risco
+da revisão registrada) até o teto. Sem concessão válida, sem nível ou acima do teto, sai com o código novo 8: o PR está
+pronto, e o merge é de uma pessoa. CRITICA sempre cai aí, porque o teto máximo é COMPLEXA. No modo automático sem
+concessão, a fábrica continua executando e repondo, mas o merge é do desenvolvedor.
+- **Código 8, não 5:** o 5 é "ainda não está pronto, tente de novo"; com ele, o pulso tentaria o merge de hora em hora.
+  O 8 diz que não há o que tentar: a sessão do item avisa uma vez, repõe a fila, e o pulso não avisa de novo.
+
+**Por quê:** o `"merge": "auto"` era uma concessão sem teto e sem validade, maior que a própria concessão, e mesclava
+CRITICA sem uma pessoa.
+
+**Alternativas descartadas:** bloquear só CRITICA (COMPLEXA continuaria sem teto e sem validade); ler a concessão da
+árvore local (o agente consegue mudá-la).
+
+**Limites:** o PR pronto que espera uma pessoa ocupa vaga da meta, e a sessão do item avisa uma vez só: sem o merge,
+a fábrica para de repor. O rótulo e o risco da revisão vêm do próprio agente. O `push-guard` já mede o diff real no push das
+branches da fábrica, mas a branch do PBI (`pbi/`) fica fora do `branch_prefix`: o nível do PR do PBI é o rótulo que o
+`backlog.mjs pbi` põe, o maior risco registrado nas tasks.

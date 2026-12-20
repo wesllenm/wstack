@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.82.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.83.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -45,11 +45,12 @@ para abrir sessão, cada item vira um subagente `implementer` em segundo plano, 
 sessão da `lead` conduz o resto (revisão, PR, espera do CI, merge e reposição), até `subagentes` itens por vez
 (padrão 2).
 
-Com `"merge": "auto"`, a fábrica é contínua e você não precisa aprovar nada:
+Com `"merge": "auto"`, a fábrica é contínua e você não precisa aprovar nada dentro da concessão da fila (chave
+`concessao`, com teto e validade):
 - **revisão:** a própria sessão do item roda a revisão independente (lentes e verificador sem o contexto da
   implementação, mais a revisão crítica em CRITICA);
 - **merge:** com CI verde e nenhum achado confirmado no mesmo commit, faz o squash merge, apaga a branch e fecha o item
-  na fonte;
+  na fonte; sem concessão, acima do teto ou em CRITICA, o PR fica pronto e o merge é seu;
 - **reposição:** puxa o próximo item enquanto os outros seguem rodando;
 - **pulso:** uma tarefa de hora em hora repõe o que uma sessão caída deixou para trás.
 
@@ -108,6 +109,8 @@ laranja, o ciclo de correção, que a sessão do item repete até ficar pronta o
 - **Merge automático:** o `backlog.mjs merge` só mescla com tudo valendo no commit da cabeça (CI verde, revisão
   registrada por `backlog.mjs review` sem achado confirmado e a crítica em CRITICA, branch em dia com a base), e o
   merge vai preso a esse commit. Sem `"merge": "auto"` no `.claude/fabrica.json` (caminho protegido), ele recusa.
+  Ele só mescla dentro da concessão da fila lida da base no remoto, com o nível do PR até o teto; fora dela, sai 8 e o
+  merge é seu.
   Se depois da revisão só a base entrou na branch (o diff do item continua o mesmo), a revisão anterior vale; mudança
   do próprio item pede revisão nova.
 - **PBI:** tasks com `pbi: <n>` no corpo entram numa branch `pbi/<n>/<slug>` e passam só pelo CI rápido; o PBI

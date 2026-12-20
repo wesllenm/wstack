@@ -4,6 +4,8 @@
 # Uso: test-write-guard.sh [<write-guard.sh>]
 # Código: 0 todos passaram, 1 algum falhou, 2 uso errado.
 set -uo pipefail
+# o HOME falso do teste só vale sem configuração global apontada pelo ambiente (a nuvem define GIT_CONFIG_GLOBAL)
+unset GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_COUNT
 
 guard=${1:-$(dirname "$0")/../hooks/write-guard.sh}
 [ -f "$guard" ] || { echo "write-guard.sh não encontrado" >&2; exit 2; }

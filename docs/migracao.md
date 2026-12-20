@@ -359,6 +359,12 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
 - 0.0.82: o hook novo `pr-guard` recusa abrir PR com head numa ref de checkpoint `wip/`, pelo `gh` e pela ferramenta
   MCP de PR, e o `push-guard` passa a julgar o push da linha seguinte a um comentário (antes, o push para a main
   depois de um `#` pedia aprovação em vez de ser recusado). O projeto não precisa mudar nada.
+- 0.0.83: **mudança de comportamento.** O merge automático da fábrica (`backlog.mjs merge`) só acontece dentro da
+  concessão da fila, lida do `.claude/fabrica.json` da branch padrão no remoto, com o nível do PR até o teto; CRITICA
+  nunca. Fora dela, o `merge` sai com o código novo 8 e o PR fica pronto para o merge de uma pessoa. Um projeto com
+  `"merge": "auto"` e sem a chave `concessao` deixa de mesclar sozinho: para manter o merge automático até COMPLEXA,
+  acrescente `"concessao": {"teto": "COMPLEXA", "vence": "AAAA-MM-DD"}` e faça o merge dessa mudança na branch padrão.
+  O PR pronto que espera o seu merge continua ocupando vaga da meta: sem o merge, a fábrica para de repor.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

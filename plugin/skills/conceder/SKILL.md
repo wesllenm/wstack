@@ -28,5 +28,5 @@ Sem a linha do hook (projeto sem o wstack, hook desligado ou com erro): dizer qu
 
 - CRITICA nunca entra em concessão: o plano dela espera a aprovação.
 - A concessão vale para a sessão em que foi digitada e termina com ela (o hook apaga no fim da sessão). Não passa a subagente, a outra sessão nem a tarefa agendada.
-- A concessão da fila não é de sessão: é a chave `concessao` do `.claude/fabrica.json` (`{"teto": "<nível>", "vence": "AAAA-MM-DD"}`, até o fim do dia em UTC, caminho protegido), que vale para as branches da fábrica depois de chegar à branch padrão no remoto. Com as duas, vale o menor teto.
+- A concessão da fila não é de sessão: é a chave `concessao` do `.claude/fabrica.json` (`{"teto": "<nível>", "vence": "AAAA-MM-DD"}`, até o fim do dia em UTC, caminho protegido), que vale para as branches da fábrica depois de chegar à branch padrão no remoto. Ela também autoriza o merge automático da fábrica até o teto, nunca em CRITICA. Com as duas, vale o menor teto.
 - A concessão não afrouxa nenhum hook: push para a branch padrão, force push, caminho protegido e as demais travas continuam como estão.
