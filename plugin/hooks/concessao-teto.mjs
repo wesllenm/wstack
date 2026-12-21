@@ -5,7 +5,7 @@
 //   - a da sessão (concessao.mjs, activeConcession), digitada pelo desenvolvedor, para todo push da sessão, inclusive
 //     no repositório companheiro (o push-guard passa o projeto em WSTACK_CONCESSAO_PROJECT);
 //   - a da fila: a chave "concessao" do .claude/fabrica.json, {"teto": "<TRIVIAL|SIMPLES|COMPLEXA>", "vence":
-//     "AAAA-MM-DD"}, lida do commit que o remoto tem na branch padrão (git ls-remote; o arquivo da árvore e a ref
+//     "AAAA-MM-DD"} (CRITICA também, só com o Revisor externo ligado no mesmo arquivo: queueMax), lida do commit que o remoto tem na branch padrão (git ls-remote; o arquivo da árvore e a ref
 //     origin/<padrão> local o agente muda), e só para destino dentro do branch_prefix da fábrica (padrão fabrica/).
 //     Vale até o fim do dia vence em UTC. Vencida, sem vence, data inexistente ou fora do formato: não vale. Quando o
 //     remoto não responde ou o commit dele não está aqui, e a árvore ou o origin/<padrão> local declaram a chave, não
@@ -53,12 +53,17 @@ function remoteCommit(dir, branch) {
 const prefixOf = (fabrica) => (typeof fabrica?.branch_prefix === 'string' && /^[A-Za-z0-9._/-]+\/$/.test(fabrica.branch_prefix)
   ? fabrica.branch_prefix : 'fabrica/');
 
+// O teto máximo da fila: CRITICA só com o Revisor externo ligado no mesmo .claude/fabrica.json (revisao_externa, com
+// despacho externo e merge auto), em que o merge de CRITICA pede ainda evidência e release reversível na marca dele
+// (backlog.mjs merge); sem ele, MAX_CEILING. A concessão de sessão nunca passa de MAX_CEILING.
+export const queueMax = (f) => (f?.revisao_externa === true && f?.despacho === 'externo' && f?.merge === 'auto' ? 'CRITICA' : MAX_CEILING);
+
 // A concessão da fila no .claude/fabrica.json do commit remoto da branch padrão, ou null.
 export function queueConcession(fabrica, today = new Date().toISOString().slice(0, 10)) {
   const c = fabrica?.concessao;
   if (!c || typeof c !== 'object' || typeof c.teto !== 'string' || typeof c.vence !== 'string') return null;
   const teto = c.teto.toUpperCase();
-  if (!LEVELS.includes(teto) || LEVELS.indexOf(teto) > LEVELS.indexOf(MAX_CEILING)) return null;
+  if (!LEVELS.includes(teto) || LEVELS.indexOf(teto) > LEVELS.indexOf(queueMax(fabrica))) return null;
   if (!realDay(c.vence) || c.vence < today) return null;
   return { escopo: 'fila', id: '', teto, vence: c.vence, prefix: prefixOf(fabrica) };
 }

@@ -10,8 +10,8 @@
 //   /wstack:conceder tarefa até <TRIVIAL|SIMPLES|COMPLEXA>
 //   /wstack:conceder card <id> até <TRIVIAL|SIMPLES|COMPLEXA>
 //   /wstack:conceder revogar
-// CRITICA nunca entra em concessão. A concessão da fila não é de sessão: é a chave "concessao" do .claude/fabrica.json
-// (concessao-teto.mjs). Só em projeto com o wstack (risk-conf.mjs, confAbsent).
+// CRITICA nunca entra na concessão de sessão. A concessão da fila não é de sessão: é a chave "concessao" do
+// .claude/fabrica.json (concessao-teto.mjs), que aceita CRITICA só com o Revisor externo ligado. Só em projeto com o wstack (risk-conf.mjs, confAbsent).
 // Saída: o contexto que o Claude Code entrega ao modelo (o que foi registrado ou recusado). Código: sempre 0; falha ao
 // gravar não registra nada, e o contexto diz isso.
 import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';

@@ -24,16 +24,20 @@
 //                                               motivo que não passa sozinho vai para fabrica-fora.json na pasta do git
 //   node backlog.mjs review <pr> --confirmados <n> --risco <nível> [--critica]   registra no PR, preso ao commit da
 //                                               cabeça, o resultado da revisão independente
-//   node backlog.mjs ajuste <pr> --achados <n> --risco <nível> [--arquivo <achados>]   só com revisao_externa e fora
-//                                               de uma sessão do Claude Code: o Revisor externo registra no PR, preso
-//                                               ao commit da cabeça, a revisão dele (a única que o merge aceita nesse
-//                                               modo); com achados, devolve a mensagem da sessão que os corrige
+//   node backlog.mjs ajuste <pr> --achados <n> --risco <nível> [--arquivo <achados>] [--evidencia <link ou caminho>]
+//                         [--reversivel]        só com revisao_externa e fora de uma sessão do Claude Code: o Revisor
+//                                               externo registra no PR, preso ao commit da cabeça, a revisão dele (a
+//                                               única que o merge aceita nesse modo); com achados, devolve a mensagem
+//                                               da sessão que os corrige. Em CRITICA, o merge pede na marca a evidência
+//                                               no artefato real e a release reversível sem restaurar banco
 //   node backlog.mjs merge <pr>                 só com merge auto: confere CI, revisão e base, faz o squash merge
 //                                               preso ao commit revisado, apaga a branch e fecha o item na fonte. A
 //                                               revisão de um commit anterior vale quando, dele até a cabeça, só a base
 //                                               entrou (o diff do item contra a base é o mesmo, pelo git patch-id). Só
 //                                               mescla dentro da concessão da fila lida da base no remoto: sem ela, PR
-//                                               sem nível de risco ou risco acima do teto (CRITICA sempre), sai 8
+//                                               sem nível de risco ou risco acima do teto (CRITICA, salvo teto CRITICA
+//                                               com revisao_externa), sai 8. Diff que toca um caminho do que nunca é
+//                                               autônomo (NUNCA, mais o nunca_autonomo do projeto) sai 8 sempre
 //   node backlog.mjs ci <pr> [--esperar <s>] [--intervalo <s>]   estado do CI na cabeça do PR, esperando até <s>
 //                                               segundos (padrão 0: só a foto); job do GitHub Actions cancelado ou
 //                                               estourado na primeira tentativa é reexecutado uma vez
@@ -64,7 +68,8 @@
 // nenhuma fila (o SessionStart só fala com o arquivo; o levantamento de pendências usa state, plan e start sem ele):
 //   { "enabled": true, "threshold": 3, "subagentes": 2, "branch_prefix": "fabrica/", "base": "main",
 //     "merge": "manual" | "auto", "pbi_prefix": "pbi/", "ci_completo": "ci-completo", "parado_horas": 2,
-//     "despacho": "interno" | "externo", "revisao_externa": false (true só com despacho externo),
+//     "despacho": "interno" | "externo", "revisao_externa": false (true só com despacho externo e merge auto),
+//     "nunca_autonomo": [<globs que o merge da fábrica nunca faz sozinho, além dos do plugin>],
 //     "source": { "type": "github", "label": "agente" } | { "type": "file", "path": "docs/backlog.md" }
 //             | { "type": "gitlab", "project": "grupo/projeto", "label": "agente", "api"?: "https://gitlab.com/api/v4" }
 //             | { "type": "azure", "organization": "org", "project": "proj", "tag": "agente", "done_state"?: "Done",
@@ -140,6 +145,7 @@ function config({ required = true } = {}) {
   if (!Number.isInteger(c.parado_horas) || c.parado_horas < 1 || c.parado_horas > 168) die('parado_horas precisa ser inteiro de 1 a 168');
   if (typeof c.revisao_externa !== 'boolean') die('revisao_externa precisa ser true ou false');
   // o Revisor de outro fornecedor roda fora da sessão do item: quem o chama é o orquestrador do despacho externo
+  if (c.nunca_autonomo !== undefined && !(Array.isArray(c.nunca_autonomo) && c.nunca_autonomo.every((g) => typeof g === 'string' && /^\S{1,200}$/.test(g)))) die('nunca_autonomo precisa ser uma lista de globs (texto sem espaço, até 200 caracteres cada)');
   if (c.revisao_externa && (c.despacho !== 'externo' || c.merge !== 'auto')) die('revisao_externa precisa de "despacho": "externo" e "merge": "auto": quem roda o Revisor de outro fornecedor e faz o merge é o orquestrador');
   const s = c.source;
   if (s) {
@@ -513,7 +519,8 @@ function plan(c, file) {
     const pbi = pbiOfEst(e);
     if (open.has(e.id)) { out.depois.push({ id: e.id, motivo: 'já tem atividade aberta' }); continue; }
     if (!e.paths.length) { out.precisa.push({ id: e.id, motivo: 'sem estimativa de caminhos' }); continue; }
-    // com merge auto, CRITICA entra no lote e entrega o PR com a revisão crítica; o merge dela é sempre do desenvolvedor
+    // com merge auto, CRITICA entra no lote e entrega o PR com a revisão crítica; o merge dela é do desenvolvedor, salvo
+    // com teto CRITICA na fila, que só vale com o Revisor externo
     if (e.risk === 'CRITICA' && c.merge !== 'auto') { out.precisa.push({ id: e.id, motivo: 'CRITICA roda sozinha, com o desenvolvedor' }); continue; }
     const dep = e.depends_on.find((d) => open.has(d) || (backlog.has(d) && d !== e.id));
     if (dep) { out.depois.push({ id: e.id, motivo: `depende de ${dep}` }); continue; }
@@ -590,7 +597,7 @@ function startItem(c, est, id, slug, sub = false) {
       '## Pedido', '', item.body.trim() || item.title, '',
       '## Escopo', '', `Estimado na análise do backlog; sair dele pede o desenvolvedor.`, '', ...e.paths.map((p) => `- \`${p}\``), '',
       '## Entrega', '',
-      c.revisao_externa ? `Push da branch ${branch} e PR ${pbi ? `para ${prBase}, ` : ''}rotulado com o nível de risco, com CI verde. A revisão que libera o merge é a do Revisor externo (backlog.mjs ajuste, chamado por quem despacha), e o merge é de quem despacha, dentro da concessão da fila.${close}`
+      c.revisao_externa ? `Push da branch ${branch} e PR ${pbi ? `para ${prBase}, ` : ''}rotulado com o nível de risco, com CI verde. A revisão que libera o merge é a do Revisor externo (backlog.mjs ajuste, chamado por quem despacha), e o merge é de quem despacha, dentro da concessão da fila. Em CRITICA, a marca do Revisor traz também a evidência no artefato real e a release reversível sem restaurar banco.${close}`
         : autoMerge ? `Push da branch ${branch} e PR ${pbi ? `para ${prBase}, ` : ''}rotulado com o nível de risco. Com CI verde, a revisão independente registrada no PR sem achado confirmado (e a revisão crítica, em CRITICA), a própria sessão faz o merge pelo backlog.mjs merge e repõe a fila; acima do teto da concessão, o PR fica pronto para o desenvolvedor.${close}`
         : auto ? `Push da branch ${branch} e PR ${pbi ? `para ${prBase}, ` : ''}rotulado com o nível de risco. Com CI verde, a sessão registra no PR a revisão independente (e a revisão crítica, em CRITICA) e repõe a fila, e o merge é do desenvolvedor: a fila não tem concessão.${close}`
         : `Push da branch ${branch} e PR ${pbi ? `para ${prBase}, ` : ''}rotulado com o nível de risco, com CI verde e sem achado confirmado. O merge é do desenvolvedor.${close}`, '',
@@ -752,16 +759,45 @@ function refill(c, file, sub = false, max = Infinity) {
 const LEVELS = ['TRIVIAL', 'SIMPLES', 'COMPLEXA', 'CRITICA'];
 // O maior nível da lista, '' sem nenhum válido.
 const maxLevel = (xs) => xs.filter((x) => LEVELS.includes(x)).reduce((a, x) => (LEVELS.indexOf(x) > LEVELS.indexOf(a) ? x : a), '');
-// A concessão da fila no .claude/fabrica.json da base no remoto, como o push-guard lê. Remoto que não responde é falha
-// (3), para um soluço de rede não virar o 8, que não se tenta de novo; arquivo ausente ou ilegível conta como sem.
-function remoteConcession(c) {
+// O .claude/fabrica.json da base no remoto, de onde vêm a concessão da fila (como o push-guard lê) e o nunca_autonomo
+// do projeto. Remoto que não responde é falha (3), para um soluço de rede não virar o 8, que não se tenta de novo;
+// arquivo ausente ou ilegível conta como sem (null).
+function remoteFabrica(c) {
   try { git('fetch', '-q', 'origin', c.base); } catch (e) { throw new Fail(`não deu para ler a concessão da fila em ${c.base} no remoto (${e.message})`, 3); }
-  try { return queueConcession(JSON.parse(git('show', 'FETCH_HEAD:.claude/fabrica.json'))); } catch { return null; }
+  try { return JSON.parse(git('show', 'FETCH_HEAD:.claude/fabrica.json')); } catch { return null; }
 }
+const remoteConcession = (c) => queueConcession(remoteFabrica(c));
+
+// O que o merge da fábrica nunca faz sozinho, qualquer que seja o teto: a configuração do agente e a do CI, que mudam o
+// que vigia a própria fábrica. O projeto acrescenta os seus em nunca_autonomo, lidos da árvore e da base no remoto (a
+// da árvore sozinha o agente muda); os do plugin não saem.
+const NUNCA = ['.claude/**', '.github/workflows/**', '.github/actions/**', '.gitlab-ci.yml', '.gitlab/ci/**', 'azure-pipelines.yml',
+  'bitbucket-pipelines.yml', '.circleci/**', 'Jenkinsfile', '**/risk.conf', '**/CLAUDE.md', '**/AGENTS.md', '.mcp.json', '**/CODEOWNERS'];
+const globsOf = (f) => (Array.isArray(f?.nunca_autonomo) ? f.nunca_autonomo.filter((g) => typeof g === 'string' && g) : []);
+// O primeiro arquivo do PR (no renomeado, também o nome antigo) que casa com a lista: { arquivo, glob }, ou null sem
+// nenhum. Lista do GitHub cortada (mais de 3000 arquivos) conta como tocar.
+function neverAuto(c, slug, n, rf) {
+  // glob terminado em / é a pasta inteira (infra/ vale infra/**)
+  const res = [...new Set([...NUNCA, ...globsOf(c), ...globsOf(rf)])].map((g) => [g, globRe(norm(g.endsWith('/') ? `${g}**` : g))]);
+  for (let page = 1; page <= 30; page++) {
+    const files = gh(`repos/${slug}/pulls/${n}/files`, 'per_page=100', `page=${page}`) || [];
+    for (const f of files) {
+      for (const p of [f.filename, f.previous_filename].filter(Boolean)) {
+        const hit = res.find(([, re]) => re.test(p));
+        if (hit) return { arquivo: p, glob: hit[0] };
+      }
+    }
+    if (files.length < 100) return null;
+  }
+  return { arquivo: 'mais de 3000 arquivos (o GitHub não lista todos)', glob: '' };
+}
+const neverTxt = (x) => `o diff toca ${x.arquivo}${x.glob ? ` (${x.glob})` : ''}, do que nunca é autônomo (padrão do plugin e nunca_autonomo do .claude/fabrica.json)`;
 const MARK = /<!-- fabrica-revisao sha=([0-9a-f]{40}) confirmados=(\d+) risco=([A-Z]+)( critica=ok)? -->/;
 // A marca do Revisor externo (backlog.mjs ajuste): com revisao_externa, é a única que o merge e o pulso aceitam; a da
-// revisão interna da fábrica deixa de contar. Mesmo formato de tupla da MARK: [_, sha, achados, risco].
-const MARK_EXT = /<!-- fabrica-revisao-externa sha=([0-9a-f]{40}) achados=(\d+) risco=([A-Z]+) -->/;
+// revisão interna da fábrica deixa de contar. Mesmo formato de tupla da MARK: [_, sha, achados, risco], e mais
+// [4] a evidência no artefato real e [5] a release reversível, que o merge de CRITICA pede.
+const EVID = /^[^\s<>"'`]{1,500}$/;
+const MARK_EXT = /<!-- fabrica-revisao-externa sha=([0-9a-f]{40}) achados=(\d+) risco=([A-Z]+)(?: evidencia=([^\s<>"'`]{1,500}))?( reversivel=sim)? -->/;
 const markRe = (c) => (c.revisao_externa ? MARK_EXT : MARK);
 // As marcas do PR que valem no modo da fila, da mais antiga para a mais nova, só as do usuário do gh.
 const marksOf = (c, slug, n, login) => (gh(`repos/${slug}/issues/${n}/comments`, 'per_page=100') || [])
@@ -805,19 +841,26 @@ function ajuste(c, n, opts) {
     if (/<<<|>>>/.test(texto)) throw new Fail('o arquivo de achados não pode ter <<< nem >>>: eles fecham a cerca dos achados na mensagem da sessão de ajuste', 2);
   }
   if (Number(ach) > 0 && !texto) throw new Fail('com achados, --arquivo <achados> é obrigatório: é o que a sessão de ajuste corrige', 2);
+  const ev = opts['--evidencia'] ?? '', rev = Boolean(opts['--reversivel']);
+  if (ev && !EVID.test(ev)) throw new Fail('--evidencia precisa ser um link ou caminho, sem espaço nem < > " \' `, até 500 caracteres', 2);
   const slug = repoSlug();
   const pr = gh(`repos/${slug}/pulls/${n}`);
   const sha = pr?.head?.sha, ref = pr?.head?.ref || '';
   if (!/^[0-9a-f]{40}$/.test(sha || '')) throw new Fail(`PR ${n} sem commit de cabeça`, 3);
   if (!ref.startsWith(c.branch_prefix) && !ref.startsWith(c.pbi_prefix)) throw new Fail(`a branch ${ref} não é da fábrica`, 2);
-  const body = `Revisão externa no commit ${sha.slice(0, 7)}: ${Number(ach)} achado(s), risco ${risk}.${texto ? `\n\n${texto}` : ''}\n\n<!-- fabrica-revisao-externa sha=${sha} achados=${Number(ach)} risco=${risk} -->`;
+  const extra = `${ev ? `, evidência em ${ev}` : ''}${rev ? ', release reversível sem restaurar banco' : ''}`;
+  const body = `Revisão externa no commit ${sha.slice(0, 7)}: ${Number(ach)} achado(s), risco ${risk}${extra}.${texto ? `\n\n${texto}` : ''}\n\n<!-- fabrica-revisao-externa sha=${sha} achados=${Number(ach)} risco=${risk}${ev ? ` evidencia=${ev}` : ''}${rev ? ' reversivel=sim' : ''} -->`;
   ghSend('POST', `repos/${slug}/issues/${n}/comments`, [`body=${body}`]);
-  const out = { pr: Number(n), sha, achados: Number(ach), risco: risk };
+  const out = { pr: Number(n), sha, achados: Number(ach), risco: risk, evidencia: ev || null, reversivel: rev };
   if (Number(ach) > 0) out.mensagem = ajusteMsg(c, pr, texto);
   return out;
 }
 
 // O texto dos achados no comentário da marca externa: entre a primeira linha e a marca.
+const CRIT_EXT = 'risco CRITICA sem a evidência no artefato real e a release reversível sem restaurar banco na marca do Revisor externo (ajuste --evidencia <link ou caminho> --reversivel)';
+// O teto CRITICA vem do .claude/fabrica.json do remoto, e o modo da revisão (a marca que vale) da árvore, que o agente
+// muda: sem revisao_externa na árvore, a marca interna com critica=ok passaria; CRITICA sem pessoa pede os dois.
+const CRIT_LOCAL = 'CRITICA no teto CRITICA da fila, mas sem revisao_externa no .claude/fabrica.json da árvore: sem o Revisor externo, o merge de CRITICA é de uma pessoa';
 const achadosDe = (body) => String(body).replace(/^[^\n]*\n+/, '').replace(/\n*<!-- fabrica-revisao-externa [^>]*-->\s*$/, '').trim();
 
 // Mensagem da sessão que corrige os achados do Revisor externo na branch do PR (despacho externo: termina no RESULTADO).
@@ -944,16 +987,23 @@ function merge(c, n) {
     if (Number(mark[2]) !== 0) not(c.revisao_externa ? `${mark[2]} achado(s) na revisão externa: a sessão de ajuste corrige e o Revisor revisa de novo` : `${mark[2]} achado(s) confirmado(s) na revisão`);
     if (critica && !mark[4] && !c.revisao_externa) not('risco CRITICA sem a revisão crítica registrada (review --critica)');
   }
+  // também no PBI que vale pelas tasks: CRITICA pede a marca do próprio PR com a evidência e a release reversível
+  if (critica && c.revisao_externa && !(mark?.[4] && mark?.[5])) not(CRIT_EXT);
   // CI completo: o PBI (vai para a base) e a task CRITICA; o projeto marca o job completo pelo nome do check
   if ((kind === 'pbi' || (pbiDaTask && critica)) && !runs.some((r) => r.name === c.ci_completo && r.conclusion === 'success')) {
     not(`sem o CI completo verde no commit (check "${c.ci_completo}"${kind === 'pbi' ? '' : ', exigido em task CRITICA'}): o workflow do projeto roda o completo em PR para ${c.base} e em PR com rótulo risco:CRITICA`);
   }
-  // merge sem pessoa só dentro da concessão da fila, lida da base no remoto (a da árvore o agente muda); o nível é o
-  // maior entre o rótulo e a revisão registrada, e CRITICA fica sempre acima do teto (MAX_CEILING é COMPLEXA)
+  // merge sem pessoa só dentro da concessão da fila, lida da base no remoto (a da árvore o agente muda), e com o diff
+  // fora do que nunca é autônomo; o nível é o maior entre o rótulo e a revisão registrada, e CRITICA só cabe no teto
+  // CRITICA, que só vale com o Revisor externo (queueMax)
   const pessoa = (why) => { throw new Fail(`PR ${n} pronto, mas o merge é do desenvolvedor: ${why}`, 8); };
   const nivel = maxLevel([...labels, mark?.[3]]);
   if (!nivel) pessoa('o PR não tem nível de risco (rótulo risco:<nível> nem revisão registrada)');
-  const conc = remoteConcession(c);
+  const rf = remoteFabrica(c);
+  const nunca = neverAuto(c, slug, n, rf);
+  if (nunca) pessoa(neverTxt(nunca));
+  const conc = queueConcession(rf);
+  if (nivel === 'CRITICA' && conc?.teto === 'CRITICA' && !c.revisao_externa) pessoa(CRIT_LOCAL);
   if (!conc) pessoa(`sem concessão da fila válida no .claude/fabrica.json de ${c.base} no remoto`);
   if (LEVELS.indexOf(nivel) > LEVELS.indexOf(conc.teto)) pessoa(`${nivel} acima do teto ${conc.teto} da concessão da fila`);
   ghSend('PUT', `repos/${slug}/pulls/${n}/merge`, [`sha=${sha}`, 'merge_method=squash']);
@@ -1129,20 +1179,27 @@ function pulseCheck(c) {
       }
       if (!m) { ext.pendente.push({ pr: a.pr.number, item: a.id }); return false; }
       if (Number(m[2]) > 0) { ext.ajustes.push({ pr: a.pr.number, item: a.id, achados: Number(m[2]), mensagem: ajusteMsg(c, pr, achadosDe(m.body)) }); return false; }
+      // CRITICA sem a evidência e a release reversível na marca: o Revisor registra de novo, como o merge pede
+      const crit = [...(a.pr.labels || []).map((l) => /^risco:(\w+)$/i.exec(l)?.[1]?.toUpperCase()), m[3]].includes('CRITICA');
+      if (crit && !(m[4] && m[5])) { ext.pendente.push({ pr: a.pr.number, item: a.id, motivo: CRIT_EXT }); return false; }
       ext.marca[a.pr.number] = m;
       return true;
     });
   }
-  const conc = prontosAll.length ? remoteConcession(c) : null;
+  const rf = prontosAll.length ? remoteFabrica(c) : null;
+  const conc = queueConcession(rf);
   const login = conc ? gh('user')?.login : null;
   if (conc && !login) throw new Fail('não foi possível saber o usuário do gh', 3);
-  // o motivo de o merge ser de uma pessoa, ou null dentro da concessão
+  // o motivo de o merge ser de uma pessoa, ou null dentro da concessão e fora do que nunca é autônomo
   const pessoa = (a) => {
     if (!conc) return `sem concessão da fila válida no .claude/fabrica.json de ${c.base} no remoto`;
     const marca = ext ? ext.marca[a.pr.number] : marksOf(c, repoSlug(), a.pr.number, login).at(-1);
     const nivel = maxLevel([...(a.pr.labels || []).map((l) => /^risco:(\w+)$/i.exec(l)?.[1]?.toUpperCase()), marca?.[3]]);
     if (!nivel) return 'o PR não tem nível de risco (rótulo risco:<nível> nem revisão registrada)';
-    return LEVELS.indexOf(nivel) > LEVELS.indexOf(conc.teto) ? `${nivel} acima do teto ${conc.teto} da concessão da fila` : null;
+    if (LEVELS.indexOf(nivel) > LEVELS.indexOf(conc.teto)) return `${nivel} acima do teto ${conc.teto} da concessão da fila`;
+    if (nivel === 'CRITICA' && !c.revisao_externa) return CRIT_LOCAL;
+    const nunca = neverAuto(c, repoSlug(), a.pr.number, rf);
+    return nunca ? neverTxt(nunca) : null;
   };
   const prontos = [], para_pessoa = [];
   for (const a of prontosAll) {
@@ -1229,7 +1286,8 @@ switch (cmd) {
   case 'ajuste': {
     const opts = {};
     for (let i = 1; i < args.length; i++) {
-      if (['--achados', '--risco', '--arquivo'].includes(args[i]) && args[i + 1] !== undefined) opts[args[i]] = args[++i];
+      if (['--achados', '--risco', '--arquivo', '--evidencia'].includes(args[i]) && args[i + 1] !== undefined) opts[args[i]] = args[++i];
+      else if (args[i] === '--reversivel') opts[args[i]] = true;
       else die(`argumento inválido: ${args[i]}`);
     }
     json(guard(() => ajuste(c, args[0], opts)));
@@ -1262,5 +1320,5 @@ switch (cmd) {
     if (args.length !== 1) die('uso: backlog.mjs merge <pr>');
     json(guard(() => merge(c, args[0])));
     break;
-  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> [--subagente] | refill <estimativas.json> [--subagentes] [--max <n>] | review <pr> --confirmados <n> --risco <nível> [--critica] | ajuste <pr> --achados <n> --risco <nível> [--arquivo <achados>] | merge <pr> | ci <pr> [--esperar <s>] [--intervalo <s>] | status | pulso --check | substituto <id> | pbi <n>');
+  default: die('uso: backlog.mjs state [--session] | list | plan <estimativas.json> [--json] | start <estimativas.json> <id> <slug> [--subagente] | refill <estimativas.json> [--subagentes] [--max <n>] | review <pr> --confirmados <n> --risco <nível> [--critica] | ajuste <pr> --achados <n> --risco <nível> [--arquivo <achados>] [--evidencia <link ou caminho>] [--reversivel] | merge <pr> | ci <pr> [--esperar <s>] [--intervalo <s>] | status | pulso --check | substituto <id> | pbi <n>');
 }

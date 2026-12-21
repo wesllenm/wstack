@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.92.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.93.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -63,7 +63,8 @@ devolve a mensagem de cada item (`refill --max <n>` limita os iniciados às inst
 contar como ação, o que pede um aviso seu: o PR pronto acima do teto da concessão, o item parado que já teve a
 substituta e o item que o `refill` não consegue iniciar. Com `"revisao_externa": true`, quem revisa para o merge é um
 Revisor de outro fornecedor que o orquestrador roda: ele registra a revisão com `backlog.mjs ajuste`, só essa marca
-libera o merge, e os achados voltam como a mensagem de uma sessão de ajuste.
+libera o merge, e os achados voltam como a mensagem de uma sessão de ajuste. Só com ela a concessão da fila aceita
+teto CRITICA, e o merge de CRITICA pede na marca do Revisor a evidência no artefato real e a release reversível.
 
 ```mermaid
 flowchart TB
@@ -119,7 +120,9 @@ laranja, o ciclo de correção, que a sessão do item repete até ficar pronta o
   registrada por `backlog.mjs review` sem achado confirmado e a crítica em CRITICA, branch em dia com a base), e o
   merge vai preso ao mesmo commit. Sem `"merge": "auto"` no `.claude/fabrica.json` (caminho protegido), ele recusa.
   Ele só mescla dentro da concessão da fila lida da base no remoto, com o nível do PR até o teto; fora dela, sai 8 e o
-  merge é seu.
+  merge é seu. Também sai 8, com qualquer teto, o PR que toca a configuração do agente ou do CI (`.claude/**`,
+  `.github/workflows/**`, os pipelines, o `risk.conf`, o `CLAUDE.md` e o `.mcp.json`) ou um glob que você acrescenta em `nunca_autonomo` no
+  `.claude/fabrica.json`.
   Se depois da revisão só a base entrou na branch (o diff do item continua o mesmo), a revisão anterior vale; mudança
   do próprio item pede revisão nova.
 - **PBI:** tasks com `pbi: <n>` no corpo entram numa branch `pbi/<n>/<slug>` e passam só pelo CI rápido; o PBI
