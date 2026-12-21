@@ -125,7 +125,23 @@ function approvedCheckpoint(cmd) {
   return expands(cmd) || /(?:^|[\s;&|()])--aprovado(?=$|[\s;&|()])/.test(flat);
 }
 
+// backlog.mjs ajuste registra a revisão do Revisor externo, a que libera o merge com revisao_externa: é de quem
+// despacha, fora de uma sessão do Claude Code (o próprio script recusa com CLAUDECODE no ambiente). Na sessão, nunca é
+// aprovado, e fora do modo default é negado, como o comando do backlog.mjs que mexe no CLAUDECODE para driblar a recusa.
+// Pega o subcomando logo depois do backlog.mjs, no texto sem aspas, e o CLAUDECODE só junto de um backlog.mjs que o node
+// executa: grep, cat ou mensagem de commit que citam as palavras passam. O subcomando que só aparece por expansão do bash
+// ($'aj'uste) cai na recusa do script.
+function externalReview(cmd) {
+  const flat = cmd.replace(/['"\\`]/g, '');
+  if (/backlog\.mjs\s+ajuste(?=$|[\s;&|()])/.test(flat)) return true;
+  return /CLAUDECODE/.test(flat) && /(?:^|[\s;&|()])node\s+(?:\S+\s+)*?\S*backlog\.mjs(?=$|[\s;&|()])/.test(flat);
+}
+
 export function verdict(cmd, cwd, mode) {
+  if (typeof cmd === 'string' && externalReview(cmd)) {
+    return mode === 'default' ? ''
+      : `DENY backlog.mjs ajuste é do Revisor externo, chamado por quem despacha fora de uma sessão do Claude Code; na sessão, só com o pedido de permissão ao desenvolvedor, no modo default (modo atual: ${typeof mode === 'string' && /^\w{1,40}$/.test(mode) ? mode : 'ausente'})`;
+  }
   if (typeof cmd === 'string' && approvedCheckpoint(cmd)) {
     return mode === 'default' ? ''
       : `DENY checkpoint.sh com --aprovado, ou com expansão do bash que pode virar --aprovado, só com o pedido de permissão ao desenvolvedor, no modo default (modo atual: ${typeof mode === 'string' && /^\w{1,40}$/.test(mode) ? mode : 'ausente'})`;

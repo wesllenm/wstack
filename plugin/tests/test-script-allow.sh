@@ -20,7 +20,7 @@ trap 'rm -rf "$work"' EXIT
 fails=0
 plug=$work/home/.claude/plugins/cache/wstack/wstack/0.0.0
 mkdir -p "$plug/scripts" "$plug/tests" "$plug/cloud" && cp -r "$src" "$plug/hooks"
-for s in classify-diff.sh checkpoint.sh efeito.sh sessions.sh enviar-nuvem.sh nova-atividade.sh review-dispatch.mjs recall.mjs interrogate.mjs slop-check.mjs; do
+for s in classify-diff.sh checkpoint.sh efeito.sh sessions.sh enviar-nuvem.sh nova-atividade.sh review-dispatch.mjs recall.mjs interrogate.mjs slop-check.mjs backlog.mjs; do
   printf '#!/usr/bin/env bash\n' > "$plug/scripts/$s"
 done
 printf '#!/usr/bin/env bash\n' > "$plug/tests/test-path-guard.sh" && printf '#!/usr/bin/env bash\n' > "$plug/cloud/setup.sh"
@@ -63,6 +63,21 @@ done
 for c in "bash $plug/scripts/enviar-nuvem.sh plano" "bash $plug/scripts/nova-atividade.sh x" "node $plug/scripts/recall.mjs termo" \
   "node $plug/scripts/otlp-sink.mjs" "bash $plug/scripts/inexistente.sh" "bash $plug/scripts/interrogate.mjs a b"; do
   expect nada "$c"
+done
+# backlog.mjs ajuste é do Revisor externo, fora da sessão: nunca aprovado; no modo default cai no pedido, fora dele é
+# negado, também com o CLAUDECODE mexido para driblar a recusa do script; os outros subcomandos continuam aprovados
+expect allow "node $plug/scripts/backlog.mjs merge 12"
+expect allow "node $plug/scripts/backlog.mjs review 12 --confirmados 0 --risco simples"
+for c in "node $plug/scripts/backlog.mjs ajuste 12 --achados 0 --risco simples" "node $plug/scripts/backlog.mjs 'ajuste' 12" \
+  "env -u CLAUDECODE node $plug/scripts/backlog.mjs merge 12" "CLAUDECODE= node $plug/scripts/backlog.mjs state"; do
+  expect nada "$c"
+  MODE=auto expect deny "$c"
+  MODE=bypassPermissions expect deny "$c"
+  MODE=ausente expect deny "$c"
+done
+# leitura que só cita as palavras não é o subcomando: passa sem veredito, como qualquer comando fora da forma
+for c in "grep -n ajuste $plug/scripts/backlog.mjs" "grep CLAUDECODE $plug/scripts/backlog.mjs" "cat $plug/scripts/backlog.mjs; echo ajuste"; do
+  MODE=auto expect nada "$c"
 done
 # checkpoint.sh --aprovado publica caminho protegido: nunca aprovado, com ou sem aspas (o bash as tira antes de o script
 # ler o argumento), e em qualquer forma que cite o script; no modo default cai no pedido ao desenvolvedor; em outro modo,

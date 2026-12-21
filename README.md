@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.91.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.92.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -61,7 +61,9 @@ devolve a mensagem de cada item (`refill --max <n>` limita os iniciados às inst
 `motivo=falta de informação: <pergunta>`, a única razão para a sessão chamar alguém), e o
 `backlog.mjs pulso --check` diz ao orquestrador quando há o que fazer (sai 0) ou não (sai 9). O mesmo JSON lista, sem
 contar como ação, o que pede um aviso seu: o PR pronto acima do teto da concessão, o item parado que já teve a
-substituta e o item que o `refill` não consegue iniciar.
+substituta e o item que o `refill` não consegue iniciar. Com `"revisao_externa": true`, quem revisa para o merge é um
+Revisor de outro fornecedor que o orquestrador roda: ele registra a revisão com `backlog.mjs ajuste`, só essa marca
+libera o merge, e os achados voltam como a mensagem de uma sessão de ajuste.
 
 ```mermaid
 flowchart TB
