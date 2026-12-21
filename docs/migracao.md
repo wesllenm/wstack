@@ -404,6 +404,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   e Jenkins, `**/risk.conf`, `**/CLAUDE.md`, `**/AGENTS.md`, `.mcp.json` e `**/CODEOWNERS`) ou um glob da nova chave `nunca_autonomo` do `.claude/fabrica.json`: o PR de fábrica
   que mexia nesses caminhos e era mesclado sozinho agora espera você. Com `revisao_externa`, a concessão da fila aceita
   teto CRITICA, e o `ajuste` ganha `--evidencia` e `--reversivel`, que o merge de CRITICA exige.
+- 0.0.94: skill `verify-app`, com os modos criar (a `verify-<app>` num projeto que já adotou o wstack, pelo
+  `bootstrap.sh --app <app> --so-app`) e manter (o mapa de features a partir do commit que o aviso cita). O aviso do
+  `map-staleness.mjs` passa a citar `/wstack:verify-app manter <app>` no lugar de `/verify-<app> manutenção`, e o
+  modelo da `verify-<app>` aponta para a skill do plugin na seção Manutenção. A `verify-<app>` gerada antes continua
+  com o procedimento antigo na própria seção; para trocar, apontar a seção para `/wstack:verify-app manter <app>`.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

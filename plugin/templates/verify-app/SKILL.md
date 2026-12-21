@@ -3,9 +3,9 @@ name: verify-{{APP}}
 description: >
   Sobe {{APP}} localmente e prova comportamento pela <superfície: API HTTP, interface web, CLI> como um usuário faria:
   subir, checar saúde, exercitar a feature, capturar evidência e desmontar. Usar para reproduzir bug na superfície real,
-  verificar feature ou correção antes do commit e provar o fato de segurança de uma mudança CRITICA. Com o argumento
-  "manutenção", confere o mapa de features contra o código e a aplicação.
-argument-hint: "[feature a verificar | manutenção]"
+  verificar feature ou correção antes do commit e provar o fato de segurança de uma mudança CRITICA. A manutenção do
+  mapa de features é da skill do plugin (/wstack:verify-app manter {{APP}}).
+argument-hint: "[feature a verificar]"
 ---
 
 # Verificar {{APP}}
@@ -62,19 +62,6 @@ execução criou (instâncias e estado temporário), nunca a evidência nem o qu
 
 ## Manutenção
 
-Disparada pelo aviso do `map-staleness.mjs` no início da sessão (`/verify-{{APP}} manutenção`) ou a pedido do
-desenvolvedor. Atualiza o mapa de features, nunca o código do produto.
-
-1. Para cada arquivo de `features/`, um subagente somente leitura (`explore`) compara o arquivo com o código atual e
-   devolve as divergências com `arquivo:linha`: rota ou seletor que mudou, subfeature nova ou removida, pegadinha que
-   não vale mais.
-2. Conferir os commits desde a última mudança em `features/` (`git log --format='%h %s' <sha>..HEAD`, com o SHA do aviso)
-   atrás de feature visível ao usuário que falta no mapa.
-3. Dirigir na aplicação (Launch, Doctor, Drive, Cleanup) cada feature que mudou, para provar a receita nova antes de
-   gravá-la.
-4. Só editar a pasta desta skill. Antes de terminar, `git status --porcelain` só lista caminhos em
-   `.claude/skills/verify-{{APP}}/`; bug de produto encontrado vai para o relatório, nunca vira correção aqui.
-5. Terminar em um dos três resultados, dito na primeira linha do relatório:
-   - **limpo:** mapa em dia, sem commit nem PR;
-   - **alterado:** um commit (e um PR, se o desenvolvedor pedir) com as correções provadas na aplicação;
-   - **bloqueado:** sem commit, com o bloqueio descrito (pré-condição ausente, aplicação que não sobe).
+Do plugin, para o procedimento ficar num lugar só: `/wstack:verify-app manter {{APP}}`, disparada pelo aviso do
+`map-staleness.mjs` no início da sessão ou a pedido do desenvolvedor. Atualiza o mapa de features e esta receita,
+nunca o código do produto.

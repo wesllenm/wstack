@@ -95,7 +95,8 @@ de produto, arquitetura, segurança ou escopo que não dê para inferir.
      Helpers), o mapa de `features/` com as três a cinco features principais, cada uma nas quatro seções do
      `features/README.md`, e o `feature_surface` do `.claude/risk.conf` com os caminhos dessas features. Provar de
      ponta a ponta uma vez antes de entregar, nesta ordem: Launch, Doctor, Drive de uma feature do mapa, Evidence e
-     Cleanup.
+     Cleanup. Os passos são os do modo criar da skill `verify-app`, que também gera a skill depois da adoção; a
+     manutenção do mapa é o modo manter dela.
 3. Arquivo que já existia: mesclar à mão o que o modelo traz e ele não tem (no `settings.json`: `agent`,
    `worktree.baseRef`, o marketplace fixado, `enabledPlugins`, as regras de `Edit` do `ask` e do `deny`), sem apagar o
    que é do projeto. Projeto que já tem lugar para decisões, armadilhas, calibração, rubrica ou pendência aponta as
