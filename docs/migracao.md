@@ -100,8 +100,8 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   princípios citados no relatório (`principles.mjs`).
 - 0.0.14: o núcleo da skill lead cai de 6.926 para 4.939 palavras (`pipeline.md` e `fechamento.md` novos); o `Stop`
   exige o campo `princípios:` na linha de Registro; o bootstrap pergunta se o projeto liga a revisão por outro
-  fornecedor; `interrogate.mjs` e `principles.mjs` ficam robustos ao texto de modelo (acentos, prosa, pontuação,
-  chamada que falhou).
+  fornecedor; `interrogate.mjs` e `principles.mjs` passam a aceitar o texto de modelo com acentos,
+  prosa e pontuação, e a chamada que falhou.
 - 0.0.15: o `Stop` confere os campos `princípios:` e `pedidos:` da linha de Registro contra a transcrição da sessão
   (`principles.mjs --cited` e `permission-asks.mjs`); o `interrogate.mjs` grava `falhou: ...` e sai 4 quando nenhum
   modelo responde, e na CRITICA isso segura o commit.

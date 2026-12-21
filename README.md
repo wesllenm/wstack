@@ -115,7 +115,7 @@ laranja, o ciclo de correção, que a sessão do item repete até ficar pronta o
   e a sessão do item implementa, abre o PR e corrige CI e achados até ficar pronto ou travar.
 - **Merge automático:** o `backlog.mjs merge` só mescla com tudo valendo no commit da cabeça (CI verde, revisão
   registrada por `backlog.mjs review` sem achado confirmado e a crítica em CRITICA, branch em dia com a base), e o
-  merge vai preso a esse commit. Sem `"merge": "auto"` no `.claude/fabrica.json` (caminho protegido), ele recusa.
+  merge vai preso ao mesmo commit. Sem `"merge": "auto"` no `.claude/fabrica.json` (caminho protegido), ele recusa.
   Ele só mescla dentro da concessão da fila lida da base no remoto, com o nível do PR até o teto; fora dela, sai 8 e o
   merge é seu.
   Se depois da revisão só a base entrou na branch (o diff do item continua o mesmo), a revisão anterior vale; mudança
