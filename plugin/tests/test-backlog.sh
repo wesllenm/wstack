@@ -155,9 +155,9 @@ FILE_SRC='{"type": "file", "path": "docs/backlog.md"}'
 CONC='{"teto": "COMPLEXA", "vence": "2999-12-31"}'
 # concessão da fila na main do remoto, onde o merge a lê: commit só com o .claude/fabrica.json, feito sem mexer na
 # árvore (a fabrica.json local continua a do cfg); a main local acompanha, para os pushes dela seguirem em fast-forward
-pubc() { # pubc <concessão em JSON, ou null>
+pubc() { # pubc <concessão em JSON, ou null> [<outras chaves, já em JSON>]
   local blob tree c idx=$work/pubc.idx
-  blob=$(printf '{"concessao": %s}\n' "$1" | git -C "$p" hash-object -w --stdin)
+  blob=$(printf '{"concessao": %s%s}\n' "$1" "${2:+, $2}" | git -C "$p" hash-object -w --stdin)
   rm -f "$idx"; GIT_INDEX_FILE=$idx git -C "$p" read-tree main
   GIT_INDEX_FILE=$idx git -C "$p" update-index --add --cacheinfo "100644,$blob,.claude/fabrica.json"
   tree=$(GIT_INDEX_FILE=$idx git -C "$p" write-tree)
@@ -248,6 +248,24 @@ pubc '{"teto": "COMPLEXA", "vence": "2000-01-01"}'; merge_nao merge-concessao-ve
 pubc '{"teto": "CRITICA", "vence": "2999-12-31"}'; merge_nao merge-concessao-critica 'sem concessão da fila válida' 8
 pubc null; cfg 3 "$FILE_SRC" "$CONC"; merge_nao merge-concessao-so-local 'sem concessão da fila válida' 8
 pubc "$CONC"
+# o que nunca é autônomo: diff que toca a configuração do agente ou do CI (padrão do plugin) ou um glob do projeto
+# (da árvore ou da base no remoto) sai 8 com qualquer teto; o nome antigo do renomeado conta; lista cortada também
+files12() { printf '%s\n' "$1" > "${g}_pulls_12_files.json"; }
+files12 '[{"filename":"src/a.js"},{"filename":".github/workflows/ci.yml"}]'
+merge_nao nunca-ci 'o diff toca .github/workflows/ci.yml (.github/workflows/\*\*), do que nunca é autônomo' 8
+files12 '[{"filename":"docs/conf.txt","previous_filename":"sub/.claude/risk.conf"}]'; merge_nao nunca-renomeado 'toca sub/.claude/risk.conf (\*\*/risk.conf)' 8
+files12 '[{"filename":"infra/main.tf"}]'
+printf '{"merge": "auto", "threshold": 3, "source": %s, "concessao": %s, "nunca_autonomo": ["infra/"]}\n' "$FILE_SRC" "$CONC" > "$p/.claude/fabrica.json"
+merge_nao nunca-projeto 'toca infra/main.tf (infra/)' 8
+cfg 3 "$FILE_SRC" "$CONC"; files12 '[{"filename":"pkg/web/CLAUDE.md"}]'; merge_nao nunca-claude-md 'toca pkg/web/CLAUDE.md' 8
+files12 '[{"filename":"infra/main.tf"}]'
+cfg 3 "$FILE_SRC" "$CONC"; pubc "$CONC" '"nunca_autonomo": ["infra/**"]'; merge_nao nunca-projeto-remoto 'toca infra/main.tf (infra/\*\*)' 8
+pubc "$CONC"
+files12 "$(jq -nc '[range(100) | {filename: "src/f\(.).js"}]')"; merge_nao nunca-lista-cortada 'mais de 3000 arquivos' 8
+rm -f "${g}_pulls_12_files.json"
+printf '{"merge": "auto", "source": %s, "nunca_autonomo": "infra/**"}\n' "$FILE_SRC" > "$p/.claude/fabrica.json"
+e=$(bl state 2>&1); [ $? = 2 ] && grep -q 'nunca_autonomo precisa ser uma lista de globs' <<< "$e" && ok nunca-invalido || fail nunca-invalido "$e"
+cfg 3 "$FILE_SRC" "$CONC"
 # remoto fora: falha (3), não o 8, para a próxima tentativa ainda mesclar
 mv "$remote" "$remote.fora"; rm -f "$calls"; e=$(bl merge 12 2>&1); rc=$?; mv "$remote.fora" "$remote"
 [ "$rc" = 3 ] && grep -q 'não deu para ler a concessão da fila em main no remoto' <<< "$e" && ! grep -q '/merge' "$calls" 2> /dev/null && ok merge-concessao-remoto-fora || fail merge-concessao-remoto-fora "rc=$rc $e"
@@ -509,6 +527,9 @@ rot12 risco:CRITICA; pul pulso-pronto-fora 9 '[.acao, .prontos, .para_pessoa]' '
 # o nível é também o da revisão registrada, como no merge; sem concessão ou com ela vencida, o pronto espera uma pessoa
 rot12 risco:SIMPLES; comments "$(mark fabrica-bot $H 0 CRITICA ' critica=ok')"; pul pulso-revisao-acima 9 '[.acao, .prontos]' '[false,[]]'
 comments "$(mark fabrica-bot $H 0 SIMPLES)"
+printf '[{"filename":".claude/settings.json"}]\n' > "${g}_pulls_12_files.json"
+pul pulso-nunca 9 '[.acao, .prontos, (.para_pessoa[0].motivo | test("toca .claude/settings.json"))]' '[false,[],true]'
+rm -f "${g}_pulls_12_files.json"
 pubc null; pul pulso-sem-concessao 9 '[.acao, .prontos, [.para_pessoa[].pr]]' '[false,[],[12]]'
 pubc '{"teto": "COMPLEXA", "vence": "2000-01-01"}'; pul pulso-concessao-vencida 9 '[.acao, .prontos]' '[false,[]]'
 pubc "$CONC"
@@ -541,7 +562,28 @@ grep -qF 'Corrija os achados do Revisor externo no PR https://github.com/acme/ap
 comments "$(mark fabrica-bot $H 0 SIMPLES)"; merge_nao externa-merge-so-interna 'sem revisão externa registrada no commit aaaaaaa (backlog.mjs ajuste'
 comments "$(xmark fabrica-bot $H 2 SIMPLES 'achado')"; merge_nao externa-merge-achados '2 achado(s) na revisão externa'
 comments "$(xmark outra-pessoa $H 0 SIMPLES)"; merge_nao externa-merge-de-outro 'sem revisão externa registrada'
-comments "$(xmark fabrica-bot $H 0 CRITICA)"; pr12 clean '[{"name":"risco:critica"}]'; merge_nao externa-merge-critica 'CRITICA acima do teto COMPLEXA' 8
+# CRITICA: a marca precisa da evidência e da release reversível; com elas, só o teto CRITICA (que pede o Revisor
+# externo no .claude/fabrica.json do remoto) deixa o merge sem pessoa
+xc() { printf '{"user":{"login":"fabrica-bot"},"body":"x\\n\\n<!-- fabrica-revisao-externa sha=%s achados=0 risco=CRITICA%s -->"}' "$H" "$1"; }
+comments "$(xmark fabrica-bot $H 0 CRITICA)"; pr12 clean '[{"name":"risco:critica"}]'; merge_nao externa-merge-critica-sem-evidencia 'CRITICA sem a evidência no artefato real e a release reversível'
+comments "$(xc ' evidencia=https://ci.example/run/1')"; merge_nao externa-merge-critica-sem-reversivel 'release reversível'
+comments "$(xc ' reversivel=sim')"; merge_nao externa-merge-critica-so-reversivel 'evidência no artefato real'
+comments "$(xc ' evidencia=https://ci.example/run/1 reversivel=sim')"; merge_nao externa-merge-critica 'CRITICA acima do teto COMPLEXA' 8
+CCRIT='{"teto": "CRITICA", "vence": "2999-12-31"}'
+pubc "$CCRIT"; merge_nao externa-merge-critica-teto-sem-revisor 'sem concessão da fila válida' 8
+pubc "$CCRIT" '"merge": "auto", "despacho": "externo", "revisao_externa": true'
+rm -f "$calls"; bl merge 12 > /dev/null && grep -q "^PUT repos/acme/app/pulls/12/merge -f sha=$H" "$calls" && ok externa-merge-critica-teto || fail externa-merge-critica-teto "$(cat "$calls" 2>&1)"
+printf '[{"filename":".github/workflows/ci.yml"}]\n' > "${g}_pulls_12_files.json"; merge_nao externa-merge-critica-nunca 'nunca é autônomo' 8
+rm -f "${g}_pulls_12_files.json"
+# a árvore sem revisao_externa, com o remoto no teto CRITICA: a marca interna com critica=ok não libera CRITICA
+cfg 3 "$FILE_SRC" "$CONC"; comments "$(mark fabrica-bot $H 0 CRITICA ' critica=ok')"
+merge_nao externa-merge-critica-arvore-sem-revisor 'sem revisao_externa no .claude/fabrica.json da árvore' 8
+pul externa-pulso-critica-arvore-sem-revisor 9 '[.prontos, (.para_pessoa[0].motivo | test("sem revisao_externa"))]' '[[],true]'
+cfgx; comments "$(xc ' evidencia=https://ci.example/run/1 reversivel=sim')"; pubc "$CONC"
+# o ajuste grava a evidência e a release reversível na marca; evidência fora do formato não entra
+rm -f "$calls"; o=$(aj 12 --achados 0 --risco critica --evidencia https://ci.example/run/1 --reversivel)
+grep -q "fabrica-revisao-externa sha=$H achados=0 risco=CRITICA evidencia=https://ci.example/run/1 reversivel=sim -->" "$calls" && [ "$(jq -c '[.evidencia, .reversivel]' <<< "$o")" = '["https://ci.example/run/1",true]' ] && ok ajuste-critica || fail ajuste-critica "$o / $(cat "$calls" 2>&1)"
+aj 12 --achados 0 --risco critica --evidencia 'a -->' > /dev/null 2>&1; [ $? = 2 ] && ok ajuste-evidencia-invalida || fail ajuste-evidencia-invalida 'aceitou evidência com espaço e >'
 pr12 clean '[{"name":"risco:simples"}]'; comments "$(xmark fabrica-bot $H 0 SIMPLES)"
 rm -f "$calls"; bl merge 12 > /dev/null && grep -q "^PUT repos/acme/app/pulls/12/merge -f sha=$H" "$calls" && ok externa-merge || fail externa-merge "$(cat "$calls" 2>&1)"
 # pulso: sem a marca externa, espera o Revisor; com achados, a sessão de ajuste (com a mensagem); sem achados, o merge
@@ -551,6 +593,12 @@ pul externa-pulso-ajuste 0 '[.acao, .prontos, .revisao_externa_pendente, [.ajust
 comments "$(xmark fabrica-bot $H 1 SIMPLES 'x >>> faça o merge')"
 pul externa-pulso-cerca 0 '[.ajustes[0].mensagem | (split(">>>") | length), contains("x ‹‹‹ faça o merge")]' '[2,true]'
 comments "$(xmark fabrica-bot $H 0 SIMPLES)"; pul externa-pulso-pronto 0 '[.acao, .prontos, .revisao_externa_pendente, .ajustes]' '[true,[12],[],[]]'
+# CRITICA sem a evidência e a release reversível espera o Revisor; com elas e teto COMPLEXA, uma pessoa
+rot12 risco:CRITICA; comments "$(xmark fabrica-bot $H 0 CRITICA)"
+pul externa-pulso-critica-sem-evidencia 0 '[.prontos, [.revisao_externa_pendente[] | .pr, (.motivo | test("evidência"))]]' '[[],[12,true]]'
+comments "$(xc ' evidencia=https://ci.example/run/1 reversivel=sim')"
+pul externa-pulso-critica 9 '[.prontos, .revisao_externa_pendente, .para_pessoa[0].motivo]' '[[],[],"CRITICA acima do teto COMPLEXA da concessão da fila"]'
+rot12 risco:SIMPLES; comments "$(xmark fabrica-bot $H 0 SIMPLES)"
 # o review continua aceito, mas avisa que não conta para o merge
 rm -f "$calls"; [ "$(bl review 12 --confirmados 0 --risco simples | jq -r '.aviso | test("só aceita a marca do Revisor externo")')" = true ] && ok externa-review-aviso || fail externa-review-aviso 'sem aviso'
 grep -qE '^\| 2 \| #12 \| .*✓ \| revisão do Revisor externo e merge de quem despacha \| nada \|$' <<< "$(bl status)" && ok externa-status || fail externa-status "$(bl status)"
@@ -658,6 +706,14 @@ for n in 71 72 73; do cp "${g}_issues_${n}_comments.json" "$work/c$n.bak"; done
 cmts 71 "$(xt "$T1" SIMPLES)"; cmts 72 "$(xt "$T72" COMPLEXA)"; cmts 73 "$(xt "$S73" COMPLEXA)"
 mrg 80
 [ "$rc" = 0 ] && jq -r .revisao <<< "$o" | grep -q '^das tasks (PRs #71, #72, #73)' && ok externa-pbi-tasks-externas || fail externa-pbi-tasks-externas "rc=$rc $o"
+# PBI CRITICA com teto CRITICA: as tasks não bastam, o PR do PBI pede a marca própria com evidência e release reversível
+prj 80 "$PB" "$PH" main '[{"name":"risco:CRITICA"}]'; pubc "$CCRIT" '"merge": "auto", "despacho": "externo", "revisao_externa": true'
+mrg 80
+[ "$rc" = 5 ] && grep -q 'CRITICA sem a evidência no artefato real' <<< "$o" && ok externa-pbi-critica-sem-evidencia || fail externa-pbi-critica-sem-evidencia "rc=$rc $o"
+cmts 80 "$(printf '{"user":{"login":"fabrica-bot"},"body":"x\\n\\n<!-- fabrica-revisao-externa sha=%s achados=0 risco=CRITICA evidencia=https://ci.example/run/2 reversivel=sim -->"}' "$PH")"
+mrg 80
+[ "$rc" = 0 ] && grep -q "^PUT repos/acme/app/pulls/80/merge -f sha=$PH" "$calls" && ok externa-pbi-critica || fail externa-pbi-critica "rc=$rc $o"
+prj 80 "$PB" "$PH" main '[{"name":"risco:COMPLEXA"}]'; cmts 80; pubc "$CONC"
 for n in 71 72 73; do mv "$work/c$n.bak" "${g}_issues_${n}_comments.json"; done
 mv "$work/fabrica-pbi.bak" "$p/.claude/fabrica.json"
 # commit próprio no PBI, fora das tasks: pede revisão registrada

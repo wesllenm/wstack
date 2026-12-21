@@ -399,6 +399,11 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   que o Revisor de outro fornecedor usa para registrar a revisão. Com a chave, o merge e o pulso só aceitam a marca
   dele, e a do `review` não conta; o `pulso --check` ganha `revisao_externa_pendente` e `ajustes`. Sem a chave, nada
   muda. O `script-allow` passa a negar o `backlog.mjs ajuste` fora do modo default.
+- 0.0.93: o `backlog.mjs merge` passa a sair 8, com qualquer teto, no PR cujo diff toca a configuração do agente ou do
+  CI (`.claude/**`, `.github/workflows/**`, `.github/actions/**`, os pipelines do GitLab, Azure, Bitbucket, CircleCI
+  e Jenkins, `**/risk.conf`, `**/CLAUDE.md`, `**/AGENTS.md`, `.mcp.json` e `**/CODEOWNERS`) ou um glob da nova chave `nunca_autonomo` do `.claude/fabrica.json`: o PR de fábrica
+  que mexia nesses caminhos e era mesclado sozinho agora espera você. Com `revisao_externa`, a concessão da fila aceita
+  teto CRITICA, e o `ajuste` ganha `--evidencia` e `--reversivel`, que o merge de CRITICA exige.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

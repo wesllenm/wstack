@@ -2238,3 +2238,34 @@ expansão do bash escapa do `script-allow`, mas cai na recusa do script, que só
 `script-allow` nega fora do modo default. No modo default, o pedido de permissão é do desenvolvedor. Os achados entram na mensagem da
 sessão de ajuste entre `<<<` e `>>>`: o `ajuste` recusa texto com essas cercas ou com `<!--`, e a mensagem troca as que
 chegarem por outro caminho.
+
+## 2026-12-21: teto CRITICA na fila só com o Revisor externo, e o que nunca é autônomo
+
+**Decisão:** a concessão da fila (`concessao` do `.claude/fabrica.json`) aceita teto CRITICA só quando o mesmo arquivo,
+lido da base no remoto, liga a revisão externa (`revisao_externa`, despacho externo e merge auto). O merge de CRITICA
+pede, além da marca do Revisor sem achados, a evidência no artefato real e a release reversível sem restaurar banco,
+que o Revisor registra com `ajuste --evidencia <link ou caminho> --reversivel`. A concessão de sessão continua sem
+CRITICA. E uma lista do que nunca é autônomo, a configuração do agente e a do CI (`.claude/**`, `.github/workflows/**`,
+`.github/actions/**`, os pipelines, `**/risk.conf`, `**/CLAUDE.md`, `**/AGENTS.md`, `.mcp.json` e `**/CODEOWNERS`), mais os globs do projeto em `nunca_autonomo`, faz o merge sair 8
+com qualquer teto. O `push-guard` lê o teto da fila pela mesma função (`queueConcession`), então o push de branch da
+fábrica com diff CRITICA passa quando o teto é CRITICA, e o merge segue com as travas acima. O teto vem do remoto, mas
+a marca que vale (interna ou externa) vem da árvore, que o agente muda: CRITICA sem pessoa pede `revisao_externa` nos
+dois, senão a marca interna com `critica=ok` passaria. O PBI CRITICA que a revisão das tasks cobre pede a marca própria
+com a evidência.
+
+**Por quê:** CRITICA sem pessoa só faz sentido com uma revisão que não seja o mesmo modelo revisando o próprio trabalho;
+o desenvolvedor decidiu que o teto CRITICA vale só com o Revisor externo ativo. A evidência e a release reversível são
+o que torna o erro de uma CRITICA recuperável. A configuração do agente e do CI é o que vigia a própria fábrica: um PR
+que a muda poderia afrouxar a trava que o deixou entrar, e por isso fica com uma pessoa em qualquer teto.
+
+**Alternativas descartadas:**
+- teto CRITICA também com a revisão interna (o desenvolvedor decidiu que só com o Revisor externo);
+- CRITICA na concessão de sessão (lá não há Revisor externo, e o plano dela espera a aprovação);
+- tratar o `nunca_autonomo` no `push-guard` (o push para a branch da fábrica não publica na base; quem publica é o
+  merge, e é ali que a trava fica);
+- deixar o projeto tirar os globs do plugin (a lista do projeto só acrescenta);
+- ler o `nunca_autonomo` só da árvore (o agente a muda; vale a união da árvore com a base no remoto).
+
+**Limites:** a evidência e a release reversível são o que o Revisor declara; o `backlog.mjs` confere que estão na
+marca, não que são verdade. Os arquivos vêm da lista do GitHub para o PR, que para em 3000: lista cortada conta como
+tocar. O `status` não confere o `nunca_autonomo`; o merge e o pulso conferem.

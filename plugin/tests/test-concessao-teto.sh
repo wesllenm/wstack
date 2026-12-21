@@ -157,6 +157,14 @@ for v in '2026-12-18 true' '2026-12-19 true' '2026-12-17 false' '2026-02-30 fals
   [ "$got" = "${v#* }" ] || fail "queueConcession vence ${v% *} em 2026-12-18: esperado ${v#* }, obtido $got"
 done
 
+# teto CRITICA: só com o Revisor externo ligado no mesmo fabrica.json (revisao_externa, despacho externo, merge auto)
+for v in '"revisao_externa": true, "despacho": "externo", "merge": "auto" true' '"despacho": "externo", "merge": "auto" false' \
+         '"revisao_externa": true, "merge": "auto" false' '"revisao_externa": true, "despacho": "externo" false' \
+         '"revisao_externa": "true", "despacho": "externo", "merge": "auto" false'; do
+  got=$(node -e "import('$plugin/hooks/concessao-teto.mjs').then(m => console.log(m.queueConcession({${v% *}, concessao: {teto: 'CRITICA', vence: '2999-12-31'}}) !== null))")
+  [ "$got" = "${v##* }" ] || fail "queueConcession CRITICA com {${v% *}}: esperado ${v##* }, obtido $got"
+done
+
 if [ "$fails" -eq 0 ]; then echo 'test-concessao-teto: todos os casos passaram'; exit 0; fi
 echo "test-concessao-teto: $fails falha(s)"
 exit 1
