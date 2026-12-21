@@ -395,6 +395,10 @@ modelos e bootstrap determinístico). Diferenças em relação às tabelas abaix
   pela área do diff (`security-agent`, `review-failures`, `review-domain` ou `review-agent`), mais o `review-verifier`.
   Saem a `review-simplicity` e as outras lentes do caminho pesado; as camadas determinísticas continuam. Fora da
   concessão e em COMPLEXA e CRITICA, nada muda.
+- 0.0.92: chave `revisao_externa` no `.claude/fabrica.json` (só com despacho externo e merge automático) e comando `backlog.mjs ajuste`,
+  que o Revisor de outro fornecedor usa para registrar a revisão. Com a chave, o merge e o pulso só aceitam a marca
+  dele, e a do `review` não conta; o `pulso --check` ganha `revisao_externa_pendente` e `ajustes`. Sem a chave, nada
+  muda. O `script-allow` passa a negar o `backlog.mjs ajuste` fora do modo default.
 - Sem origem no harness, e por isso fora das tabelas abaixo (`docs/decisions.md`, entradas de 2026-11-25): o núcleo da
   skill lead com `reference/` e `playbooks/`; as skills `correct`, `how`, `why` e `unslop`; os scripts
   `interrogate.mjs`, `principles.mjs` e `slop-check.mjs`, com os testes deles.

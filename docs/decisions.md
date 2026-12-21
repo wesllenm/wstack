@@ -2208,3 +2208,33 @@ teste confere a tabela: agentes que existem, a ordem e a última linha pegando o
 escolhida, o que só o `review-agent` confere (critério contra teste, chamadores, mutante sobrevivente, autoria de
 teste) fica sem lente LLM; por isso teste existente alterado escolhe o `review-agent`. A lente que falha duas vezes dá
 lugar ao `review-agent`.
+
+## 2026-12-21: revisão externa na fábrica
+
+**Decisão:** com `"revisao_externa": true` no `.claude/fabrica.json`, que exige `"despacho": "externo"` e `"merge": "auto"`, quem revisa
+para o merge é um Revisor de outro fornecedor. O orquestrador o roda no PR pronto, e o Revisor registra a revisão com
+`backlog.mjs ajuste <pr> --achados <n> --risco <nível> [--arquivo <achados>]`: uma marca própria
+(`fabrica-revisao-externa`), presa ao commit da cabeça, com os achados no comentário. Com a chave ligada, só essa marca
+vale no merge e no pulso; sem ela, vale a da revisão interna (`review`), como antes. Com achados, o `ajuste` e o pulso
+devolvem a mensagem de uma sessão que os corrige na branch, dentro do escopo do plano. A sessão do item entrega o PR
+pronto e devolve `estado=pronto`, sem registrar revisão nem fazer merge.
+
+**Por quê:** a revisão interna é o mesmo modelo que implementou revisando o próprio trabalho. Um Revisor de outro
+fornecedor erra de outro jeito, e só vale se a sessão do item não puder escrever a marca que libera o próprio merge.
+Por isso o `ajuste` recusa rodar numa sessão do Claude Code (`CLAUDECODE` no ambiente), e o `script-allow` nunca o
+aprova e o nega fora do modo default, junto com o `backlog.mjs` chamado com o `CLAUDECODE` mexido.
+
+**Alternativas descartadas:**
+- somar as duas marcas, interna e externa (o desenvolvedor decidiu que, ligado o Revisor externo, só a marca dele vale);
+- deixar o Revisor rodar dentro da sessão do item, pelo `interrogate.mjs` (a sessão controlaria a entrada e a saída da
+  revisão que libera o próprio merge);
+- valer também no despacho interno (lá não há processo fora da sessão para rodar o Revisor);
+- valer com merge manual (a marca externa só serve ao merge que o orquestrador faz; no manual, quem revisa é a pessoa);
+- guardar os achados num arquivo do repositório (o comentário no PR fica junto da marca e do commit).
+
+**Limites:** o `backlog.mjs` não sabe quem rodou o `ajuste`: a marca é do mesmo usuário do gh, e que o Revisor seja de
+outro fornecedor e revise de fato é responsabilidade de quem monta o orquestrador. A palavra `ajuste` que só surge por
+expansão do bash escapa do `script-allow`, mas cai na recusa do script, que só se dribla mexendo no `CLAUDECODE`, o que o
+`script-allow` nega fora do modo default. No modo default, o pedido de permissão é do desenvolvedor. Os achados entram na mensagem da
+sessão de ajuste entre `<<<` e `>>>`: o `ajuste` recusa texto com essas cercas ou com `<!--`, e a mensagem troca as que
+chegarem por outro caminho.
