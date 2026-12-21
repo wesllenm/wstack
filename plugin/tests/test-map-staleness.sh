@@ -36,8 +36,16 @@ printf 'z\n' >> "$repo/src/Endpoints/Pedidos.cs" && gitc commit -qam endpoint
 run; [ "$code" = 0 ] || fail "desatualizado: código $code"
 grep -q 'pode estar desatualizado: 1 commit(s)' <<< "$out" || fail "desatualizado: contagem ($out)"
 grep -q 'src/Endpoints/Pedidos.cs' <<< "$out" || fail "desatualizado: sem o arquivo ($out)"
-grep -qF '/verify-web manutenção' <<< "$out" || fail "desatualizado: sem o comando de manutenção ($out)"
+grep -qF '/wstack:verify-app manter web' <<< "$out" || fail "desatualizado: sem o comando de manutenção ($out)"
 grep -qF "a partir de ${sha:0:12}" <<< "$out" || fail "desatualizado: sem o commit de partida ($out)"
+# --desde: o ponto de partida da manutenção, em JSON, com o mesmo commit do aviso
+run --desde verify-web
+[ "$(jq -c '[.sha, .commits, .arquivos]' <<< "$out")" = "[\"$sha\",1,[\"src/Endpoints/Pedidos.cs\"]]" ] || fail "--desde: ($out)"
+run --desde verify-nada; [ "$code" = 2 ] || fail "--desde de skill sem mapa: código $code"
+run --desde '../x'; [ "$code" = 2 ] || fail "--desde fora do formato: código $code"
+# --superficie: os arquivos rastreados da superfície, com o critério na primeira linha
+run --superficie
+[ "$(head -1 <<< "$out")" = '# 1 arquivo(s) da superfície (feature_surface: src/**/Endpoints/**)' ] && [ "$(sed -n 2p <<< "$out")" = src/Endpoints/Pedidos.cs ] || fail "--superficie: ($out)"
 # mapa atualizado depois volta a ficar em dia
 printf -- '- pedidos\n' >> "$repo/.claude/skills/verify-web/features/README.md" && gitc commit -qam 'mapa em dia'
 run; [ -z "$out" ] || fail "mapa atualizado: ainda avisa ($out)"
@@ -45,6 +53,7 @@ run; [ -z "$out" ] || fail "mapa atualizado: ainda avisa ($out)"
 # mapa nunca commitado: avisa para provar e commitar
 mkdir -p "$repo/.claude/skills/verify-api/features" && printf '# Mapa\n' > "$repo/.claude/skills/verify-api/features/README.md"
 run; grep -q 'Mapa de features de verify-api ainda não commitado' <<< "$out" || fail "não commitado: ($out)"
+run --desde verify-api; [ "$(jq -c '[.sha, .commits]' <<< "$out")" = '[null,0]' ] || fail "--desde não commitado: ($out)"
 rm -rf "$repo/.claude/skills/verify-api"
 
 # falha e entrada malformada nunca derrubam a sessão: fora de repositório e risk.conf com linha estranha saem 0
@@ -57,6 +66,7 @@ run; [ "$code" = 0 ] || fail "risk.conf malformado: código $code ($out)"
 : > "$repo/.claude/risk.conf"
 printf 'w\n' > "$repo/src/Interno/Outro.cs" && gitc add -A && gitc commit -qm outro
 run; grep -q 'feature_surface não configurado' <<< "$out" || fail "sem feature_surface: não disse ($out)"
+run --superficie; grep -q '^# .*feature_surface não configurado' <<< "$out" && grep -qx 'src/Interno/Outro.cs' <<< "$out" && ! grep -v '^#' <<< "$out" | grep -q 'risk.conf\|README.md' || fail "--superficie sem feature_surface: ($out)"
 
 if [ "$fails" -eq 0 ]; then echo 'test-map-staleness: todos os casos passaram'; exit 0; fi
 echo "test-map-staleness: $fails falha(s)"

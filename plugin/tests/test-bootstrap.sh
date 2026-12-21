@@ -98,10 +98,22 @@ grep -qx '## Backlog de mecanismo' "$p/docs/review-calibration.md" || fail "revi
 # as seis seções da receita, as regras e a manutenção, na ordem da prova de ponta a ponta
 secoes=$(grep '^## ' "$p/.claude/skills/verify-web/SKILL.md" 2> /dev/null | tr '\n' '|')
 [ "$secoes" = '## Regras|## Launch|## Doctor|## Drive|## Evidence|## Cleanup|## Helpers|## Manutenção|' ] || fail "verify-web: seções fora do esperado ($secoes)"
-grep -qF '/verify-web manutenção' "$p/.claude/skills/verify-web/SKILL.md" || fail "verify-web: manutenção sem o comando com o nome da app"
+grep -qF '/wstack:verify-app manter web' "$p/.claude/skills/verify-web/SKILL.md" || fail "verify-web: manutenção sem o comando do plugin com o nome da app"
 for s in '## Subfeatures' '## Como chegar (visão do usuário)' '## Como dirigir' '## Pegadinhas'; do
   grep -qF "$s" "$p/.claude/skills/verify-web/features/README.md" || fail "mapa de features sem o modelo da seção $s"
 done
+
+# --so-app (skill verify-app, modo criar): no projeto já adotado, só a pasta da verify-<app>, sem tocar o resto
+antes=$(snapshot "$p")
+out=$(boot "$p" --app api --so-app); rc=$?
+[ "$rc" = 0 ] || fail "--so-app saiu $rc ($out)"
+[ "$(grep -c '^criado: ' <<< "$out")" = "$(find "$plugin/templates/verify-app" -type f | wc -l | tr -d ' ')" ] || fail "--so-app criou fora da verify-api ($out)"
+! grep -v '^criado: \.claude/skills/verify-api/' <<< "$out" | grep -q . || fail "--so-app listou outro caminho ($out)"
+grep -qx 'name: verify-api' "$p/.claude/skills/verify-api/SKILL.md" 2> /dev/null || fail "--so-app: verify-api sem o nome"
+[ "$(snapshot "$p" | grep -v 'skills/verify-api/')" = "$antes" ] || fail "--so-app mexeu em arquivo fora da verify-api"
+# de novo: não sobrescreve, sai 1
+out=$(boot "$p" --app api --so-app); [ $? = 1 ] && grep -q '^existe: \.claude/skills/verify-api/SKILL\.md' <<< "$out" || fail "--so-app de novo: ($out)"
+boot "$p" --so-app > /dev/null; [ $? = 2 ] || fail "--so-app sem --app não saiu 2"
 
 # branch padrão do remoto
 p=$(newrepo remoto)

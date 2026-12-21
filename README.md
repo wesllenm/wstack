@@ -11,7 +11,7 @@ instalação do plugin, as sessões, os subagentes e os testes. Você acompanha 
 que sai de lá são branches e PRs no GitHub. Não é preciso instalar nada na sua máquina, nem para começar um projeto do
 zero. O Claude Code local também funciona ([No Claude Code local](#no-claude-code-local)).
 
-**Estado: versão 0.0.93.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
+**Estado: versão 0.0.94.** A migração do harness para o plugin está concluída (unidades 2.2 a 2.4, ver
 `docs/migracao.md`). Ficaram para depois, de propósito:
 - os workflows do GitHub (gates, merge por risco, revisão de PR) e a configuração de MCP do banco, que ficam para
   depois da 0.1.0 (`docs/decisions.md`);
@@ -235,7 +235,8 @@ flowchart LR
    e CRITICA sai da máquina para esse fornecedor. Ligada ou não, a resposta vai para o `docs/decisions.md` do projeto.
 
 4. **Revisar e fazer o merge.** O bootstrap preenche o que consegue detectar nos `<...>` dos modelos; o resto, e a
-   receita da `verify-<app>` (que sai como esqueleto), você completa na mesma sessão. O commit vai para a branch
+   receita da `verify-<app>` (que sai como esqueleto), você completa na mesma sessão. Aplicação que aparece depois da
+   adoção ganha a sua com `/wstack:verify-app criar <app>`. O commit vai para a branch
    `chore/bootstrap-wstack`; o merge na branch padrão fixa a versão do plugin no projeto.
 5. **Trabalhar.** Da sessão seguinte em diante, o setup instala a versão fixada e a sessão já começa como
    `wstack:lead`: você faz o pedido, aprova o plano e faz o merge do PR. O `--check` do setup, rodado no início de
@@ -277,7 +278,7 @@ segurança continuam (`docs/decisions.md`, plugin inerte sem risk.conf).
 plugin/
   .claude-plugin/plugin.json      nome e versão
   agents/       19 subagentes (wstack:<nome>)
-  skills/       38 skills (/wstack:<nome>); em lead/playbooks/, 6 playbooks por tipo de tarefa
+  skills/       39 skills (/wstack:<nome>); em lead/playbooks/, 6 playbooks por tipo de tarefa
   hooks/        hooks.json e as travas e verificações
   scripts/      scripts que as skills, os agentes e os hooks chamam
   cloud/        setup.sh do ambiente da nuvem
@@ -423,7 +424,8 @@ passam antes do commit e do fim do turno, não que existam. Que testes escrever,
 - **Workflow:** `lead` (o processo acima), `commit`, `review-rubric` (régua comum de severidade, evidência e formato
   dos achados), `test-audit` (gate de autoria de testes e auditoria), `recall` (sessões anteriores), `correct`
   (correção do desenvolvedor registrada na hora, com o degrau da escada), `unslop` (texto técnico em PT-BR sem
-  enfeite), `bootstrap` (adoção num projeto), `pausar` e `retomar` (a tarefa para num ponto seguro, com
+  enfeite), `bootstrap` (adoção num projeto), `verify-app` (cria a `verify-<app>` do projeto depois da adoção e mantém o
+  mapa de features dela a partir do commit que o aviso do início da sessão cita), `pausar` e `retomar` (a tarefa para num ponto seguro, com
   a trilha `.claude/SESSION.md` e, na nuvem, o checkpoint `wip/`, e outra sessão continua dali conferindo o
   verificado contra o HEAD), `conceder` (só por `/wstack:conceder`: concessão por escopo com teto
   de risco, registrada pelo hook `concessao`), `blast-radius` (o que a mudança pode quebrar fora do diff e o fato

@@ -2269,3 +2269,26 @@ que a muda poderia afrouxar a trava que o deixou entrar, e por isso fica com uma
 **Limites:** a evidência e a release reversível são o que o Revisor declara; o `backlog.mjs` confere que estão na
 marca, não que são verdade. Os arquivos vêm da lista do GitHub para o PR, que para em 3000: lista cortada conta como
 tocar. O `status` não confere o `nunca_autonomo`; o merge e o pulso conferem.
+
+## 2026-12-21: skill verify-app para criar e manter a verify-<app>
+
+**Decisão:** a skill `verify-app` do plugin tem dois modos. Criar gera a `.claude/skills/verify-<app>/` num projeto que
+já adotou o wstack, pelo `bootstrap.sh --app <app> --so-app` (só a pasta da skill, sem sobrescrever), com as features
+escolhidas na lista do `map-staleness.mjs --superficie` (o `feature_surface` do `risk.conf`), e só termina com a prova
+de ponta a ponta. Manter parte do `map-staleness.mjs --desde verify-<app>`, o mesmo commit que o aviso do início da
+sessão cita, e atualiza o mapa provando na aplicação o que mudou. O procedimento da manutenção sai do modelo da
+`verify-<app>` e fica na skill do plugin; o aviso passa a citar `/wstack:verify-app manter <app>`.
+
+**Por quê:** a `verify-<app>` só nascia no bootstrap, com `--app`: aplicação nova num projeto já adotado ficava sem
+ela, ou dependia de copiar o modelo à mão. E a manutenção morava numa cópia em cada projeto, que não acompanha a versão
+do plugin.
+
+**Alternativas descartadas:**
+- rodar o bootstrap inteiro de novo com `--app` (lista como conflito todo arquivo já adotado e mexe no `.gitignore`);
+- um script novo para o esqueleto (o `bootstrap.sh` já faz a cópia sem sobrescrever e sem gravar por link);
+- manter o procedimento também no modelo (duas cópias que divergem).
+
+**Limites:** a receita e o mapa vêm do repositório e da condução na aplicação, que a skill orienta e nenhum script
+confere. A `verify-<app>` gerada antes desta versão continua com o procedimento antigo na seção Manutenção até alguém
+trocá-la. O modo limpo da manutenção pede um commit no mapa, porque o aviso conta a partir do último commit nele.
+

@@ -6,10 +6,12 @@
 # (comandos, globs, domínios, o "<...>" dos modelos) é preenchido depois pela skill bootstrap, com a aprovação única.
 # Acrescenta ao .gitignore as linhas de estado local do workflow (antes do settings.json, que põe .gitignore no deny).
 # Pede aprovação de propósito: grava no projeto, então fica fora do hook script-allow.
-# Uso: bootstrap.sh [--plan] [--projeto <nome>] [--app <nome>] [--ref <ref do plugin>]
+# Uso: bootstrap.sh [--plan] [--projeto <nome>] [--app <nome> [--so-app]] [--ref <ref do plugin>]
 #   --plan      mostra o que faria, sem gravar nada
 #   --projeto   nome do projeto nos modelos (padrão: nome da pasta do repositório)
 #   --app       gera também o esqueleto .claude/skills/verify-<app>/ (só quando o projeto tem aplicação para subir)
+#   --so-app    só o esqueleto da verify-<app>, sem os outros modelos nem o .gitignore (skill verify-app, modo criar,
+#               no projeto que já adotou o wstack)
 #   --ref       referência do plugin fixada no .claude/settings.json (padrão: v<versão deste plugin>, a tag dela)
 # Roda na raiz do repositório do projeto. Saída: uma linha por arquivo (criado, existe, link) e por linha do .gitignore.
 # Código: 0 tudo criado; 1 algum arquivo já existia ou é link (nada sobrescrito); 2 uso errado; 3 fora de repositório git.
@@ -18,17 +20,19 @@ shopt -u patsub_replacement 2> /dev/null # bash 5.2: "&" na substituição de ${
 
 plugin=$(cd "$(dirname "$0")/.." && pwd -P)
 templates=$plugin/templates
-mode=run projeto="" app="" ref=""
+mode=run projeto="" app="" ref="" so_app=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --plan) mode=plan ;;
     --projeto) [ $# -ge 2 ] || { echo "bootstrap: --projeto sem valor" >&2; exit 2; }; projeto=$2; shift ;;
     --app) [ $# -ge 2 ] || { echo "bootstrap: --app sem valor" >&2; exit 2; }; app=$2; shift ;;
     --ref) [ $# -ge 2 ] || { echo "bootstrap: --ref sem valor" >&2; exit 2; }; ref=$2; shift ;;
-    *) echo "uso: bootstrap.sh [--plan] [--projeto <nome>] [--app <nome>] [--ref <ref>]" >&2; exit 2 ;;
+    --so-app) so_app=1 ;;
+    *) echo "uso: bootstrap.sh [--plan] [--projeto <nome>] [--app <nome> [--so-app]] [--ref <ref>]" >&2; exit 2 ;;
   esac
   shift
 done
+[ -z "$so_app" ] || [ -n "$app" ] || { echo "bootstrap: --so-app pede --app <nome>" >&2; exit 2; }
 
 root=$(git rev-parse --show-toplevel 2> /dev/null) || { echo "bootstrap: fora de um repositório git" >&2; exit 3; }
 cd "$root" || exit 3
@@ -77,6 +81,7 @@ linked() { # algum trecho do caminho (o próprio arquivo ou uma pasta acima, den
 pairs=()
 while IFS= read -r f; do
   rel=${f#"$templates"/}
+  [ -n "$so_app" ] && [[ $rel != verify-app/* ]] && continue
   case "$rel" in
     verify-app/*) [ -n "$app" ] && pairs+=("$f|.claude/skills/verify-$app/${rel#verify-app/}") ;;
     docs/decisions.md) pairs+=("$f|$DOC_decisions") ;;
@@ -91,7 +96,9 @@ conflicts=0
 # .gitignore primeiro: estado local do workflow fora do git (depois do settings.json, editar o .gitignore é deny)
 ignore_lines=(.claude/settings.local.json .claude/.verify-ok .claude/verify-blocked.md .claude/.session/ .claude/worktrees/
   .claude/worktree.env .claude/telemetry/ .claude/SESSION.md)
-if linked .gitignore; then
+if [ -n "$so_app" ]; then
+  : # só a verify-<app>: o .gitignore é do bootstrap completo
+elif linked .gitignore; then
   echo "link: .gitignore (não alterado; acrescentar à mão: ${ignore_lines[*]})"; conflicts=$((conflicts + 1))
 else
   for l in "${ignore_lines[@]}"; do
