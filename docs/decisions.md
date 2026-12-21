@@ -307,7 +307,7 @@ isolado, clonou a `v0.0.11` do GitHub e instalou o commit `b5488ba`, e o `--chec
 ## 2026-11-25: modelos do projeto e bootstrap determinístico
 
 **Decisão:** os arquivos que o projeto mantém ficam em `plugin/templates/` e o `/wstack:bootstrap` os copia por um
-script (`scripts/bootstrap.sh`) que nunca sobrescreve, nunca grava através de link e só troca marcadores de alfabeto
+script (`scripts/bootstrap.sh`) que nunca sobrescreve, nunca grava por link simbólico e só troca marcadores de alfabeto
 fechado; o resto (comandos, globs, domínios) a skill preenche depois da aprovação única. Entram também
 `.claude/project.md` e `.claude/architecture.md`, que o inventário não listava mas a skill lead e o planner citam (a
 tabela Domínios), e `docs/gotchas.md` e `docs/decisions.md`, que o `CLAUDE.md` modelo importa ou cita. A `verify-<app>`
@@ -1678,7 +1678,7 @@ reposição seguinte. O número de itens por vez vem de `subagentes` no `.claude
 - `backlog.mjs ci <pr> --esperar <s>`: espera o CI do commit da cabeça, reexecuta uma vez o job cancelado do GitHub
   Actions e sai com 0 (verde), 6 (vermelho) ou 7 (ainda rodando: a sessão abre outra espera, sem avisar);
 - `backlog.mjs status`: tabela por PR com checks, o que falta e o que cabe ao desenvolvedor;
-- `merge` com revisão de commit anterior: vale se esse commit é ancestral da cabeça e o diff do item contra a base tem
+- `merge` com revisão de commit anterior: vale se o commit revisado é ancestral da cabeça e o diff do item contra a base tem
   o mesmo `git patch-id --stable`, ou seja, só a base entrou. Mudança do próprio item pede `review` de novo.
 
 **Por quê:** a fábrica dependia de abrir uma sessão na nuvem por item, e há ambientes (Projects, sessão sem tarefa
@@ -1954,7 +1954,7 @@ efeito esperado) e, sem efeito no prazo (`efeito.sh` no worktree próprio, ou s�
 pasta), para o subagente e abre um novo com o contrato; a segunda parada vai para o desenvolvedor. Fecha a proposta 5.
 - **Uma substituição:** a segunda parada do mesmo item diz que o problema não é a sessão; outra sessão repetiria.
 - **O hash vem do commit do start:** a sessão parada pode ter mexido no plano, e a substituta não pode aprovar o plano
-  mudado por ela. Reescrever esse commit (amend, rebase) pede force push, que o GitHub registra por branch: com algum
+  mudado por ela. Reescrever o commit do plano (amend, rebase) pede force push, que o GitHub registra por branch: com algum
   na branch, ou sem como conferir, o `substituto` recusa (revisão do PR).
 - **Duas sessões vivas não se atropelam:** a mais lenta perde o push (não é fast-forward) e não pode forçar.
 
